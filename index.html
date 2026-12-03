@@ -953,7 +953,12 @@ function renderScoringTableCard(category,judgeId,judge){
      <div class="scoring-project-label">项目：<strong>${esc(category)}</strong></div>
      <div class="scoring-judge-label">评审：<strong>${esc(judge.name)}</strong>　<span>第 ${judgeSlot||"-"} 评审</span></div>
     </div>
+    <div class="actions" style="margin-top:0">
+     <button class="btn voice-score-btn" onclick="startVoiceScoringForProject('${String(category).replace("\\","\\\\").replace("'","\\'")}','${String(judgeId).replace("\\","\\\\").replace("'","\\'")}')">🎤 语音评分</button>
+    </div>
    </div>
+   <div id="voice-status-${encodeURIComponent(category)}" class="voice-status"></div>
+   <div class="voice-help">🎤 说法示例：<b>「技术32，舞台18，流畅17，创意13，服装9」</b>。也可以直接说「32、18、17、13、9」。系统会自动填入并保存。</div>
 
    <div class="table-wrap scoring-table-wrap">
     <table class="scoring-table">
@@ -989,10 +994,214 @@ function renderScoreRow(p,judgeId){
  const total=values.reduce((a,v)=>a+(parseFloat(v)||0),0);
  return `<tr>
   <td>${esc(p.team||"")}</td>
-  <td class="score-player-name">${esc(p.name||"")}</td>
+  <td class="score-player-name">${esc(p.name||"")}<br><button class="btn voice-score-btn btn-small" onclick="startVoiceScoring('${String(judgeId).replace("\\","\\\\").replace("'","\\'")}','${String(p.id).replace("\\","\\\\").replace("'","\\'")}')">🎤</button></td>
   ${maxes.map((max,i)=>`<td><input class="score-cell" type="number" min="0" max="${max}" step="0.5" value="${values[i]}" onchange="updateScore('${esc(judgeId)}','${esc(p.id)}',${i},this.value)" oninput="updateRowTotal(this)"></td>`).join("")}
   <td class="row-total" id="total-${esc(judgeId)}-${esc(p.id)}">${total.toFixed(1)}</td>
  </tr>`;
+}
+
+
+/* ===== 语音评分 ===== */
+let activeVoiceRecognition=null;
+let activeVoiceButton=null;
+
+function getSpeechRecognition(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ return SR||null;
+}
+
+function normalizeVoiceText(text){
+ return String(text||"")
+  .replace(/[，,。．、；;：:／/]/g," ")
+  .replace(/（/g,"(").replace(/）/g,")")
+  .replace(/\s+/g," ")
+  .trim();
+}
+
+function chineseNumberToArabic(text){
+ const map={零:0,一:1,二:2,两:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};
+ let s=String(text||"").trim();
+ if(!s)return null;
+ if(/^\d+(?:\.\d+)?$/.test(s))return parseFloat(s);
+ if(/^半$/.test(s))return 0.5;
+ let n=0;
+ if(s.includes("百")){
+  const parts=s.split("百");
+  const left=parts[0]||"一";
+  n+=(map[left]??parseInt(left,10)||0)*100;
+  s=parts[1]||"";
+ }
+ if(s.includes("十")){
+  const parts=s.split("十");
+  const tens=parts[0]?((map[parts[0]]??parseInt(parts[0],10))||0):1;
+  n+=tens*10;
+  s=parts[1]||"";
+ }else if(s){
+  let digits="";
+  for(const ch of s){
+   if(map[ch]!==undefined) digits+=map[ch];
+   else if(/[0-9]/.test(ch)) digits+=ch;
+  }
+  if(digits)n+=parseInt(digits,10);
+ }
+ return Number.isFinite(n)&&n>0?n:null;
+}
+
+function extractVoiceScores(text){
+ const raw=normalizeVoiceText(text);
+ const aliases=[
+  ["技术难度",["技术难度","技术","难度"]],
+  ["舞台效果",["舞台效果","舞台"]],
+  ["流畅度",["流畅度","流畅"]],
+  ["创意",["创意"]],
+  ["服装",["服装","衣服"]]
+ ];
+ const result=[null,null,null,null,null];
+
+ // 优先解析「项目名称 + 数字」。
+ aliases.forEach(([label,words],idx)=>{
+  for(const word of words){
+   const re=new RegExp(word+"\\s*[:：]?\\s*([0-9]+(?:\\.5)?|[零一二两三四五六七八九十百]+(?:点五)?|半)","i");
+   const m=raw.match(re);
+   if(m){
+    let v=m[1].replace("点五",".5");
+    v=chineseNumberToArabic(v);
+    if(v!==null)result[idx]=v;
+    break;
+   }
+  }
+ });
+
+ // 如果没有项目名称，则接受纯数字顺序：技术、舞台、流畅、创意、服装。
+ if(result.every(v=>v===null)){
+  const nums=[];
+  const tokenRe=/([0-9]+(?:\.5)?|[零一二两三四五六七八九十百]+(?:点五)?|半)/g;
+  let m;
+  while((m=tokenRe.exec(raw))!==null){
+   let v=m[1].replace("点五",".5");
+   v=chineseNumberToArabic(v);
+   if(v!==null)nums.push(v);
+  }
+  if(nums.length>=5) return nums.slice(0,5);
+ }
+
+ return result;
+}
+
+function voiceStatusFor(category){
+ const el=document.getElementById("voice-status-"+encodeURIComponent(category));
+ return el;
+}
+
+function setVoiceStatus(category,msg,show=true){
+ const el=voiceStatusFor(category);
+ if(!el)return;
+ el.textContent=msg;
+ el.classList.toggle("show",show);
+}
+
+function stopActiveVoice(){
+ if(activeVoiceRecognition){
+  try{activeVoiceRecognition.stop();}catch(e){}
+  activeVoiceRecognition=null;
+ }
+ if(activeVoiceButton){
+  activeVoiceButton.classList.remove("listening");
+  activeVoiceButton.textContent="🎤 语音评分";
+  activeVoiceButton=null;
+ }
+}
+
+function startVoiceScoring(judgeId,pid){
+ const p=participant(pid);
+ if(!p)return;
+ const category=participantProjects(p).find(c=>{
+  const row=(state.judgeAssignments||[]).find(x=>x.category===c);
+  return row?.judges?.includes(judgeId);
+ })||"";
+ startVoiceRecognition(judgeId,pid,category);
+}
+
+function startVoiceScoringForProject(category,judgeId){
+ const participants=state.participants.filter(p=>participantInCategory(p,category));
+ if(!participants.length){alert("这个项目目前没有参赛选手");return;}
+ // 项目按钮默认针对第一位尚未完整评分的选手；若全部完成，则从第一位开始。
+ const target=participants.find(p=>{
+  const s=scoreFor(judgeId,p.id);
+  return !s || (s.values||[]).some(v=>v===0||v===""||v===null||v===undefined);
+ })||participants[0];
+ startVoiceRecognition(judgeId,target.id,category);
+}
+
+function startVoiceRecognition(judgeId,pid,category){
+ const SR=getSpeechRecognition();
+ if(!SR){
+  alert("你的浏览器不支持语音输入。建议使用 Chrome 或 Edge，并确认网站使用 HTTPS。");
+  return;
+ }
+
+ stopActiveVoice();
+
+ const button=(typeof event!=="undefined" && event)?event.currentTarget:null;
+ if(button){
+  activeVoiceButton=button;
+  button.classList.add("listening");
+  button.textContent="🔴 正在听…";
+ }
+
+ setVoiceStatus(category,"🎤 正在聆听，请说：技术32，舞台18，流畅17，创意13，服装9",true);
+
+ const recognition=new SR();
+ activeVoiceRecognition=recognition;
+ recognition.lang="zh-CN";
+ recognition.continuous=false;
+ recognition.interimResults=false;
+ recognition.maxAlternatives=3;
+
+ recognition.onresult=e=>{
+  const text=Array.from(e.results).map(r=>r[0]?.transcript||"").join(" ");
+  const vals=extractVoiceScores(text);
+  const maxes=[35,20,20,15,10];
+  const labels=["技术难度","舞台效果","流畅度","创意","服装"];
+
+  if(vals.filter(v=>v!==null).length<5){
+   setVoiceStatus(category,"⚠️ 没有完整识别到5项。识别结果：「"+text+"」；建议说「技术32，舞台18，流畅17，创意13，服装9」。",true);
+   return;
+  }
+
+  const errors=[];
+  vals.forEach((v,i)=>{
+   if(v<0||v>maxes[i]||Math.round(v*2)!==v*2)errors.push(labels[i]+"="+v);
+  });
+  if(errors.length){
+   setVoiceStatus(category,"⚠️ 分数超出范围："+errors.join("、"),true);
+   return;
+  }
+
+  vals.forEach((v,i)=>updateScore(judgeId,pid,i,v));
+  const p=participant(pid);
+  setVoiceStatus(category,"✅ 已录入："+p.name+" → "+vals.join(" / ")+"（技术 / 舞台 / 流畅 / 创意 / 服装）",true);
+  renderAllAssignedScoringTables(getAssignedProjectsForJudge(judgeId),judgeId);
+ };
+
+ recognition.onerror=e=>{
+  let msg="语音输入失败";
+  if(e.error==="not-allowed")msg="⚠️ 浏览器没有麦克风权限，请允许麦克风使用。";
+  else if(e.error==="no-speech")msg="⚠️ 没有听到声音，请再按一次🎤。";
+  else if(e.error==="audio-capture")msg="⚠️ 找不到麦克风，请检查设备。";
+  else if(e.error==="network")msg="⚠️ 语音识别网络服务异常，请检查网络后重试。";
+  setVoiceStatus(category,msg,true);
+ };
+
+ recognition.onend=()=>{
+  if(activeVoiceRecognition===recognition)activeVoiceRecognition=null;
+  if(activeVoiceButton){
+   activeVoiceButton.classList.remove("listening");
+   activeVoiceButton.textContent="🎤 语音评分";
+   activeVoiceButton=null;
+  }
+ };
+ recognition.start();
 }
 
 function updateScore(judgeId,pid,index,value){
