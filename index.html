@@ -258,7 +258,9 @@ const competitionGroups=[
   "公开组 团体舞台赛"
  ]}
 ];
-const competitionCategories=competitionGroups.flatMap(g=>g.items);\nmigrateParticipants();
+const competitionCategories=competitionGroups.flatMap(g=>g.items);
+
+migrateParticipants();
 
 function renderHome(){
  pageTitle("比赛评审系统");
@@ -490,9 +492,17 @@ function deleteParticipant(id){
 function importParticipants(){ document.getElementById("participantFile").click(); }
 
 function downloadParticipantTemplate(){
- const csv="\uFEFF号码,队伍,选手名字,联络号码,个人舞台赛,双人舞台赛,团体赛\nA001,民艺A队,张玮伦,0167136647,7岁-9岁 男子组 个人舞台赛,小学组 双人舞台赛,小学低年组 团体舞台赛\n";
- const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
- const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="选手名单导入模版.csv"; a.click(); URL.revokeObjectURL(a.href);
+ const rows=[
+  ["队伍","选手名字","联络号码","个人舞台赛","双人舞台赛","团体赛"],
+  ["民艺A队","张玮伦","0167136647","7岁-9岁 男子组 个人舞台赛","小学组 双人舞台赛","小学低年组 团体舞台赛"]
+ ];
+ const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\r\n");
+ const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);
+ a.download="选手名单模版.csv";
+ a.click();
+ URL.revokeObjectURL(a.href);
 }
 
 function handleParticipantFile(file){
