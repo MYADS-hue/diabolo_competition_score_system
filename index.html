@@ -1138,9 +1138,10 @@ function renderScoringEntry(){
  const judgeId=state.activeJudgeId||"";
  const judge=judges.find(j=>j.id===judgeId);
  const assigned=judge ? getAssignedProjectsForJudge(judge.id) : [];
- const category=state.activeScoringProject||"";
- const validCategory=judge && assigned.includes(category) ? category : "";
- if(category && !validCategory) state.activeScoringProject="";
+ const allProjects=[];
+ (competitionGroups||[]).forEach(g=>(g.items||[]).forEach(cat=>{
+  if(cat && !allProjects.includes(cat)) allProjects.push(cat);
+ }));
 
  document.getElementById("content").innerHTML=`
   <div class="scoring-page">
@@ -1152,57 +1153,120 @@ function renderScoringEntry(){
     <div class="scoring-title-row">
      <div>
       <h2>📝 评审输入</h2>
-      <div class="muted">通过两个筛选器直接进入对应项目的评分表。</div>
+      <div class="muted">提供两种进入评分表的方式。</div>
      </div>
     </div>
 
-    <div class="scoring-filter-grid">
-     <div class="field">
-      <label>① 选择评审</label>
+    <div class="scoring-entry-block">
+     <div class="scoring-entry-title">① Filter 评审</div>
+     <div class="field" style="max-width:520px;margin-top:12px">
+      <label>选择评审</label>
       <select id="scoringJudgeSelect" onchange="selectScoringJudge(this.value)">
        <option value="">请选择评审</option>
        ${judges.map(j=>`<option value="${esc(j.id)}" ${j.id===judgeId?"selected":""}>${esc(j.name)}</option>`).join("")}
       </select>
      </div>
 
-     <div class="field">
-      <label>② 选择项目</label>
-      <select id="scoringProjectSelect" onchange="selectScoringProject(this.value)" ${judge && assigned.length ? "" : "disabled"}>
-       <option value="">${judge ? (assigned.length ? "请选择项目" : "该评审暂无安排项目") : "请先选择评审"}</option>
-       ${assigned.map(cat=>`<option value="${esc(cat)}" ${cat===validCategory?"selected":""}>${esc(cat)}</option>`).join("")}
+     ${judge ? `
+      <div class="scoring-project-list-title">${esc(judge.name)} 负责的项目</div>
+      ${assigned.length ? `
+       <div class="assigned-project-grid">
+        ${assigned.map(category=>{
+         const count=state.participants.filter(p=>participantInCategory(p,category)).length;
+         const safe=String(category).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+         return `
+          <button type="button" class="assigned-project-card" onclick="openJudgeProject('${safe}')">
+           <div class="assigned-project-card-title">${esc(category)}</div>
+           <div class="assigned-project-card-meta">${count} 位参赛选手</div>
+           <div class="assigned-project-card-action">点选进入评分表 →</div>
+          </button>`;
+        }).join("")}
+       </div>
+      ` : `<div class="scoring-hint" style="margin-top:14px">这个评审目前没有安排项目，请先到「评审名单」设置。</div>`}
+     ` : `
+      <div class="scoring-hint" style="margin-top:14px">请选择评审后，这里会显示该评审负责的项目。点选项目即可跳转到评分表。</div>
+     `}
+    </div>
+
+    <div class="scoring-entry-divider"></div>
+
+    <div class="scoring-entry-block">
+     <div class="scoring-entry-title">② Filter 项目</div>
+     <div class="field" style="max-width:520px;margin-top:12px">
+      <label>选择项目</label>
+      <select id="scoringDirectProjectSelect" onchange="openDirectProjectScoring(this.value)">
+       <option value="">请选择项目</option>
+       ${allProjects.map(cat=>`<option value="${esc(cat)}">${esc(cat)}</option>`).join("")}
       </select>
      </div>
+     <div class="scoring-hint" style="margin-top:12px">选择项目后，直接跳转到该项目的评分表。</div>
     </div>
-
-    ${!judge ? `
-     <div class="scoring-hint" style="margin-top:18px">请先选择评审，第二个筛选器会自动显示该评审负责的比赛项目。</div>
-    ` : !assigned.length ? `
-     <div class="scoring-hint" style="margin-top:18px">这个评审目前没有安排项目，请先到「评审名单」设置。</div>
-    ` : `
-     <div class="scoring-filter-info" style="margin-top:16px">
-      当前评审：<strong>${esc(judge.name)}</strong>　·　负责 ${assigned.length} 个项目
-     </div>
-    `}
    </div>
-
-   ${validCategory ? `
-    <div class="card" style="margin-top:18px">
-     <div class="scoring-title-row">
-      <div>
-       <div class="scoring-project-label">③ 评分表</div>
-       <h2 style="margin:6px 0">${esc(validCategory)}</h2>
-       <div class="scoring-judge-label">评审：<strong>${esc(judge.name)}</strong></div>
-      </div>
-     </div>
-     <div class="notice" style="margin-top:14px">
-      ⌨️ 输入分数后按 <strong>Enter</strong> 自动跳到下一格；↑ / ↓ 可移动；每格支持 0.5 分。
-     </div>
-     <div id="scoringTableArea" style="margin-top:16px">
-      ${renderScoringTableCard(validCategory,judgeId,judge)}
-     </div>
-    </div>
-   ` : ""}
   </div>`;
+}
+
+function openJudgeProject(category){
+ const judgeId=state.activeJudgeId||"";
+ if(!judgeId || !getAssignedProjectsForJudge(judgeId).includes(category)) return;
+ state.activeScoringProject=category;
+ save();
+ showPage("scoringDetail");
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function openDirectProjectScoring(category){
+ if(!category) return;
+ state.activeScoringProject=category;
+ // 如果当前评审本身负责这个项目，就继续使用当前评审；否则让评分页面选择该项目的评审。
+ const currentJudge=state.activeJudgeId||"";
+ if(!currentJudge || !getAssignedProjectsForJudge(currentJudge).includes(category)){
+  state.activeJudgeId="";
+ }
+ save();
+ showPage("scoringDetail");
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function renderScoringProjectPicker(judge){
+ const assigned=getAssignedProjectsForJudge(judge.id);
+ return `
+  <div class="card" style="margin-top:18px">
+   <div class="scoring-title-row">
+    <div>
+     <h2>① Filter 评审</h2>
+     <div class="muted">评审：<strong>${esc(judge.name)}</strong></div>
+    </div>
+    <span class="assigned-count">${assigned.length} 个项目</span>
+   </div>
+   <div class="scoring-hint">点选项目后直接进入评分表。</div>
+  </div>`;
+}
+
+function selectScoringJudge(judgeId){
+ state.activeJudgeId=judgeId||"";
+ state.activeScoringProject="";
+ save();
+ showPage("scoring");
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function selectScoringProject(category){
+ openJudgeProject(category);
+}
+
+function backToHome(){
+ state.activeScoringProject="";
+ state.activeJudgeId="";
+ save();
+ showPage("home");
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function backToScoringProjects(){
+ state.activeScoringProject="";
+ save();
+ showPage("scoring");
+ window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function renderScoringProjectPicker(judge){
@@ -1260,15 +1324,56 @@ function renderScoringPage(){
  pageTitle("评分页面");
  const judgeId=state.activeJudgeId||"";
  const category=state.activeScoringProject||"";
- const judge=state.judges?.find(j=>j.id===judgeId);
+ const judges=state.judges||[];
+ const judge=judges.find(j=>j.id===judgeId);
+ const assignment=(state.judgeAssignments||[]).find(x=>x.category===category);
+ const assignedJudgeIds=(assignment?.judges||[]).filter(Boolean);
+ const assignedJudges=assignedJudgeIds.map(id=>judges.find(j=>j.id===id)).filter(Boolean);
 
- if(!judge || !category || !getAssignedProjectsForJudge(judgeId).includes(category)){
-  state.activeScoringProject="";
+ if(!category){
   showPage("scoring");
   return;
  }
 
- const assignment=(state.judgeAssignments||[]).find(x=>x.category===category);
+ // 由「② Filter 项目」进入时，如果尚未指定评审，在评分页面选择该项目的评审。
+ if(!judge){
+  document.getElementById("content").innerHTML=`
+   <div class="scoring-page">
+    <div class="card">
+     <div class="actions" style="margin-top:0;margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap">
+      <button type="button" class="btn" onclick="backToScoringProjects()">← 返回评审输入</button>
+      <button type="button" class="btn btn-secondary" onclick="backToHome()">⌂ 返回主页面</button>
+     </div>
+     <div class="scoring-title-row">
+      <div>
+       <div class="scoring-project-label">② Filter 项目 → 评分表</div>
+       <h2 style="margin:6px 0">${esc(category)}</h2>
+       <div class="muted">请选择要进行评分的评审。</div>
+      </div>
+     </div>
+     ${assignedJudges.length ? `
+      <div class="field" style="max-width:520px;margin-top:18px">
+       <label>选择评审</label>
+       <select onchange="selectJudgeForDirectProject(this.value)">
+        <option value="">请选择评审</option>
+        ${assignedJudges.map(j=>`<option value="${esc(j.id)}">${esc(j.name)}</option>`).join("")}
+       </select>
+      </div>
+     ` : `
+      <div class="scoring-hint" style="margin-top:18px">这个项目目前还没有安排评审，请先到「评审名单」设置。</div>
+     `}
+    </div>
+   </div>`;
+  return;
+ }
+
+ if(!getAssignedProjectsForJudge(judgeId).includes(category)){
+  state.activeJudgeId="";
+  save();
+  renderScoringPage();
+  return;
+ }
+
  const judgeSlot=(assignment?.judges||[]).indexOf(judgeId)+1;
  const count=(state.participants||[]).filter(p=>participantInCategory(p,category)).length;
 
@@ -1276,24 +1381,34 @@ function renderScoringPage(){
   <div class="scoring-page">
    <div class="card">
     <div class="actions" style="margin-top:0;margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap">
-     <button type="button" class="btn" onclick="backToScoringProjects()">← 返回项目选择</button>
+     <button type="button" class="btn" onclick="backToScoringProjects()">← 返回评审输入</button>
      <button type="button" class="btn btn-secondary" onclick="backToHome()">⌂ 返回主页面</button>
     </div>
     <div class="scoring-title-row">
      <div>
-      <div class="scoring-project-label">③ 评分页面</div>
+      <div class="scoring-project-label">③ 评分表</div>
       <h2 style="margin:6px 0">${esc(category)}</h2>
       <div class="scoring-judge-label">评审：<strong>${esc(judge.name)}</strong>　·　第 ${judgeSlot||"-"} 评审　·　${count} 位选手</div>
      </div>
     </div>
     <div class="notice" style="margin-top:14px">
-     ⌨️ 输入分数后按 <strong>Enter</strong> 自动跳到下一格，手机键盘保持开启；↑ / ↓ 可移动；每格支持 0.5 分。
+     ⌨️ 输入分数后按 <strong>Enter</strong> 自动跳到下一格；↑ / ↓ 可移动；每格支持 0.5 分。
     </div>
     <div id="scoringTableArea" style="margin-top:16px">
      ${renderScoringTableCard(category,judgeId,judge)}
     </div>
    </div>
   </div>`;
+}
+
+function selectJudgeForDirectProject(judgeId){
+ if(!judgeId || !state.activeScoringProject) return;
+ const category=state.activeScoringProject;
+ if(!getAssignedProjectsForJudge(judgeId).includes(category)) return;
+ state.activeJudgeId=judgeId;
+ save();
+ showPage("scoringDetail");
+ window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function renderScoringTableCard(category,judgeId,judge){
