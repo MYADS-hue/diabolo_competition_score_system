@@ -1035,14 +1035,14 @@ function renderScoringProjectPicker(judge){
 function selectScoringProject(category){
  state.activeScoringProject=category;
  save();
- renderScoring();
+ showPage("scoringDetail");
  window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function backToScoringProjects(){
  state.activeScoringProject="";
  save();
- renderScoring();
+ showPage("scoring");
  window.scrollTo({top:0,behavior:"smooth"});
 }
 
@@ -1055,6 +1055,7 @@ function getAssignedProjectsForJudge(judgeId){
 }
 
 function renderScoringDetail(){
+ pageTitle("评分页面");
  const judgeId=state.activeJudgeId||"";
  const category=state.activeScoringProject||"";
  const judge=state.judges?.find(j=>j.id===judgeId);
@@ -1187,7 +1188,7 @@ function resetAll(){if(confirm("确定清除本机全部测试数据并恢复示
 function showPage(nextPage){
  page=nextPage;
  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
- ({home:renderHome,competition:renderCompetition,participants:renderParticipants,judges:renderJudges,scoring:renderScoring,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,results:renderResults}[page]||renderHome)();
+ ({home:renderHome,competition:renderCompetition,participants:renderParticipants,judges:renderJudges,scoring:renderScoring,scoringDetail:renderScoringDetail,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,results:renderResults}[page]||renderHome)();
 }
 function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
