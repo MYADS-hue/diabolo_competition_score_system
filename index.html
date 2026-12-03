@@ -144,7 +144,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .scoring-table td{text-align:center}
 .scoring-table td:nth-child(2),.scoring-table td:nth-child(3){text-align:left}
 .scoring-table th small{font-weight:500;color:#7b6a5a}
-.score-cell{width:72px;text-align:center;padding:8px 4px}
+.score-cell{text-align:center;width:72px;text-align:center;padding:8px 4px}
 .score-cell:focus{outline:3px solid #93c5fd;outline-offset:-2px;background:#fff5e9}
 .sync-bar{display:flex;align-items:center;gap:8px;font-size:12px}
 .sync-dot{width:9px;height:9px;border-radius:50%;background:#94a3b8;display:inline-block}
@@ -174,7 +174,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .scoring-table th:nth-child(6),
 .scoring-table th:nth-child(7){width:11%}
 .scoring-table th:nth-child(8){width:13%}
-.score-cell{width:68px;height:42px;font-size:15px;border:1px solid #cbd5e1;border-radius:7px;text-align:center;-moz-appearance:textfield}.score-cell::-webkit-outer-spin-button,.score-cell::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.score-cell{text-align:center;width:68px;height:42px;font-size:15px;border:1px solid #cbd5e1;border-radius:7px;text-align:center;-moz-appearance:textfield}.score-cell::-webkit-outer-spin-button,.score-cell::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .scoring-table tbody tr:hover{background:#fffaf3}
 .scoring-note{padding-top:2px}
 
@@ -210,7 +210,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
   .scoring-table th:nth-child(7){width:11%}
   .scoring-table th:nth-child(8){width:10%}
   .score-player-name{min-width:0;font-size:10px;word-break:break-all}
-  .score-cell{width:100%;height:34px;min-width:0;padding:2px 0;font-size:12px;border-radius:5px}
+  .score-cell{text-align:center;width:100%;height:34px;min-width:0;padding:2px 0;font-size:12px;border-radius:5px}
   .row-total{font-size:12px}
   .scoring-note{font-size:9px;line-height:1.3;margin-top:5px}
 }
@@ -230,7 +230,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .scoring-table td:nth-child(2){text-align:left;width:14%;font-weight:700}
 .scoring-table th:nth-child(3),.scoring-table th:nth-child(4),.scoring-table th:nth-child(5),.scoring-table th:nth-child(6),.scoring-table th:nth-child(7){width:11%}
 .scoring-table th:nth-child(8){width:9%}
-.score-cell{width:82px;height:42px;margin:auto;padding:0 6px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;text-align:center;font-size:16px;font-weight:600;outline:none;box-sizing:border-box;-moz-appearance:textfield}
+.score-cell{text-align:center;width:82px;height:42px;margin:auto;padding:0 6px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;text-align:center;font-size:16px;font-weight:600;outline:none;box-sizing:border-box;-moz-appearance:textfield}
 .score-cell:focus{border-color:#d97706;box-shadow:0 0 0 3px rgba(59,130,246,.13);background:#fff5e9}
 .row-total{font-size:18px;font-weight:800}
 .scoring-note{font-size:12px;color:#7b6a5a;margin-top:10px}
@@ -239,7 +239,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
  .scoring-page>.card{padding:24px 28px}
  .scoring-table th{font-size:15px;height:58px}
  .scoring-table td{height:68px;font-size:14px}
- .score-cell{width:90px;height:44px;font-size:17px}
+ .score-cell{text-align:center;width:90px;height:44px;font-size:17px}
 }
 
 @media(max-width:650px){
@@ -267,7 +267,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
  .scoring-table td:nth-child(2){width:13%;word-break:break-all}
  .scoring-table th:nth-child(3),.scoring-table th:nth-child(4),.scoring-table th:nth-child(5),.scoring-table th:nth-child(6),.scoring-table th:nth-child(7){width:11.5%}
  .scoring-table th:nth-child(8){width:8.5%}
- .score-cell{width:100%;height:34px;padding:7px 1px;font-size:12px;border-radius:5px;line-height:18px}
+ .score-cell{text-align:center;width:100%;height:34px;padding:7px 1px;font-size:12px;border-radius:5px;line-height:18px}
  .row-total{font-size:11px}
  .scoring-note{font-size:8px;margin-top:4px;line-height:1.2}
 }
@@ -287,7 +287,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .scoring-table th{background:#fff0dc!important;color:#8a4b08!important}
 .scoring-table tbody tr:hover{background:#fffaf3!important}
 .scoring-table td{border-top-color:#f0e2d2}
-.score-cell{background:#fffdf9;border-color:#d9c4ad;color:#3f2a18}
+.score-cell{text-align:center;background:#fffdf9;border-color:#d9c4ad;color:#3f2a18}
 .score-cell:focus{border-color:#d97706!important;box-shadow:0 0 0 3px rgba(217,119,6,.14)!important;background:#fff7ed!important}
 .judge-section{background:#fff5e9!important;border-color:#ffd9aa!important}
 
@@ -1305,17 +1305,41 @@ function renderScoreRow(p,judgeId){
 }
 
 function updateScore(judgeId,pid,index,value){
- const maxes=[35,20,20,15,10];
- let v=parseFloat(String(value).replace(/[^0-9.]/g,''));
- if(isNaN(v))v=0;
- v=Math.max(0,Math.min(maxes[index],v));
- v=Math.round(v*2)/2;
- let s=state.scores.find(x=>x.j===judgeId&&x.p===pid);
- if(!s){s={j:judgeId,p:pid,values:[0,0,0,0,0]};state.scores.push(s);}
- s.values[index]=v;
- save();
- const totalEl=document.getElementById(`total-${judgeId}-${pid}`);
- if(totalEl) totalEl.textContent=s.values.reduce((a,x)=>a+(parseFloat(x)||0),0).toFixed(1);
+ const p=state.participants.find(x=>x.id===pid);
+ if(!p) return;
+ const n=Number(value);
+ const safe=Number.isFinite(n) ? n : 0;
+ if(!p.scores) p.scores={};
+ if(!p.scores[judgeId]) p.scores[judgeId]={values:[0,0,0,0,0],deduction:0};
+ if(!Array.isArray(p.scores[judgeId].values)) p.scores[judgeId].values=[0,0,0,0,0];
+ p.scores[judgeId].values[index]=safe;
+ // 先更新本地状态，不重新 render 评分表，避免输入框闪烁/失焦。
+ saveLocalOnly();
+ scheduleCloudSync();
+ updateVisibleRowTotal(pid,judgeId);
+}
+
+let scoreSyncTimer=null;
+function saveLocalOnly(){
+ try{
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+ }catch(e){}
+}
+function scheduleCloudSync(){
+ clearTimeout(scoreSyncTimer);
+ scoreSyncTimer=setTimeout(()=>{ try{ save(); }catch(e){} },500);
+}
+function updateVisibleRowTotal(pid,judgeId){
+ const p=state.participants.find(x=>x.id===pid);
+ if(!p) return;
+ const s=p.scores?.[judgeId];
+ if(!s) return;
+ const total=(s.values||[]).reduce((a,b)=>a+Number(b||0),0);
+ const row=document.querySelector(`tr[data-score-row="${CSS.escape(judgeId+"-"+pid)}"]`);
+ if(row){
+  const totalCell=row.querySelector(".score-row-total");
+  if(totalCell) totalCell.textContent=total.toFixed(1);
+ }
 }
 
 function handleScoreFocus(input){
