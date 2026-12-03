@@ -313,6 +313,14 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
  .scoring-filter-grid{grid-template-columns:1fr;gap:12px}
  .scoring-filter-grid .field{width:100%}
 }
+
+.direct-judge-grid{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:14px;max-width:900px}
+.direct-judge-card{border:1px solid #d8c7ad;background:#fffaf1;border-radius:14px;padding:18px 16px;text-align:center;cursor:pointer;transition:.18s;box-shadow:0 2px 8px rgba(60,40,20,.06)}
+.direct-judge-card:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(60,40,20,.1);border-color:#c38b4a}
+.direct-judge-slot{font-size:14px;color:#8a6846;font-weight:700;margin-bottom:7px}
+.direct-judge-name{font-size:22px;font-weight:800;color:#3d2a1b}
+.direct-judge-action{font-size:14px;color:#a66b32;margin-top:10px;font-weight:700}
+@media(max-width:700px){.direct-judge-grid{grid-template-columns:1fr;max-width:none}.direct-judge-card{padding:14px}.direct-judge-name{font-size:19px}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1352,12 +1360,21 @@ function renderScoringPage(){
       </div>
      </div>
      ${assignedJudges.length ? `
-      <div class="field" style="max-width:520px;margin-top:18px">
-       <label>选择评审</label>
-       <select onchange="selectJudgeForDirectProject(this.value)">
-        <option value="">请选择评审</option>
-        ${assignedJudges.map(j=>`<option value="${esc(j.id)}">${esc(j.name)}</option>`).join("")}
-       </select>
+      <div style="margin-top:20px">
+       <div class="scoring-project-list-title">请选择评审进入对应评分表</div>
+       <div class="direct-judge-grid" style="margin-top:14px">
+        ${assignedJudgeIds.map((id,index)=>{
+         const j=judges.find(x=>x.id===id);
+         if(!j) return "";
+         const safe=String(j.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+         return `
+          <button type="button" class="direct-judge-card" onclick="selectJudgeForDirectProject('${safe}')">
+           <div class="direct-judge-slot">评审${index+1}</div>
+           <div class="direct-judge-name">${esc(j.name)}</div>
+           <div class="direct-judge-action">进入评分表 →</div>
+          </button>`;
+        }).join("")}
+       </div>
       </div>
      ` : `
       <div class="scoring-hint" style="margin-top:18px">这个项目目前还没有安排评审，请先到「评审名单」设置。</div>
