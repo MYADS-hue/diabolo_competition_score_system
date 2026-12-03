@@ -141,6 +141,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 }
 
 </style>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <div class="app">
@@ -338,7 +339,7 @@ function renderParticipants(){
     <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
     <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
     <button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
-    <input id="participantFile" type="file" accept=".csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
+    <input id="participantFile" type="file" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
    </div>
   </div>
 
@@ -508,27 +509,44 @@ function downloadParticipantTemplate(){
 
 function handleParticipantFile(file){
  if(!file)return;
- const reader=new FileReader();
- reader.onload=e=>{
-  const text=e.target.result.replace(/^\uFEFF/,"");
-  const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  if(lines.length<2){alert("导入资料为空");return;}
+ const ext=(file.name.split(".").pop()||"").toLowerCase();
+
+ const processRows=(rows)=>{
+  if(!rows || rows.length<2){alert("导入资料为空");return;}
+
+  const header=rows[0].map(x=>String(x??"").trim());
+  const idx=(name)=>header.indexOf(name);
+  const iTeam=idx("队伍"), iName=idx("选手名字"), iPhone=idx("联络号码");
+  const iPersonal=idx("个人舞台赛"), iDouble=idx("双人舞台赛"), iGroup=idx("团体赛");
+  const iNumber=idx("号码");
+
+  if(iTeam<0 || iName<0){
+   alert("找不到正确的名单格式。请使用「选手名单模版.xlsx」。");
+   return;
+  }
+
   const validPersonal=new Set(competitionGroups[0].items);
   const validDouble=new Set(competitionGroups[1].items);
   const validTeam=new Set(competitionGroups[2].items);
 
-  const valid=lines.slice(1).map(line=>{
-   const parts=line.split(",").map(x=>x.trim());
-   const personal=parts[4]||"", dbl=parts[5]||"", teamProject=parts[6]||"";
+  const valid=rows.slice(1).map(row=>{
+   const val=i=>i>=0 ? String(row[i]??"").trim() : "";
+   const personal=val(iPersonal), dbl=val(iDouble), teamProject=val(iGroup);
    return {
-    number:parts[0]||"",team:parts[1]||"",name:parts[2]||"",phone:parts[3]||"",
+    number:val(iNumber),
+    team:val(iTeam),
+    name:val(iName),
+    phone:val(iPhone),
     personalCategory:validPersonal.has(personal)?personal:"",
     doubleCategory:validDouble.has(dbl)?dbl:"",
     teamCategory:validTeam.has(teamProject)?teamProject:""
    };
   }).filter(r=>r.team&&r.name&&(r.personalCategory||r.doubleCategory||r.teamCategory));
 
-  if(!valid.length){alert("没有找到有效资料。请按照新的模版填写：队伍、选手名字、联络号码、个人舞台赛、双人舞台赛、团体赛。");return;}
+  if(!valid.length){
+   alert("没有找到有效资料。请确认比赛项目栏有选择，并使用系统提供的 Excel 模版。");
+   return;
+  }
 
   valid.forEach(r=>{
    r.categories=[r.personalCategory,r.doubleCategory,r.teamCategory].filter(Boolean);
@@ -540,7 +558,47 @@ function handleParticipantFile(file){
   migrateParticipants();
   save(); renderParticipants(); alert(`成功导入 ${valid.length} 位选手`);
  };
- reader.readAsText(file,"UTF-8");
+
+ if(ext==="xlsx" || ext==="xls"){
+  if(typeof XLSX==="undefined"){
+   alert("Excel 导入组件尚未加载，请刷新页面后再试。");
+   return;
+  }
+  const reader=new FileReader();
+  reader.onload=e=>{
+   try{
+    const wb=XLSX.read(new Uint8Array(e.target.result),{type:"array"});
+    const ws=wb.Sheets["选手名单"] || wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:false});
+    processRows(rows);
+   }catch(err){
+    console.error(err);
+    alert("Excel 读取失败，请确认使用的是系统提供的「选手名单模版.xlsx」。");
+   }
+  };
+  reader.readAsArrayBuffer(file);
+ }else{
+  const reader=new FileReader();
+  reader.onload=e=>{
+   const text=e.target.result.replace(/^\uFEFF/,"");
+   const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   const rows=lines.map(line=>{
+    const out=[]; let cur="", quoted=false;
+    for(let i=0;i<line.length;i++){
+     const ch=line[i];
+     if(ch==='"'){
+      if(quoted && line[i+1]==='"'){cur+='"';i++;}
+      else quoted=!quoted;
+     }else if(ch==="," && !quoted){out.push(cur.trim());cur="";}
+     else cur+=ch;
+    }
+    out.push(cur.trim());
+    return out;
+   });
+   processRows(rows);
+  };
+  reader.readAsText(file,"UTF-8");
+ }
 }
 
 function importJudges(){ document.getElementById("judgeFile").click(); }
