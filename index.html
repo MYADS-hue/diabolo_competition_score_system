@@ -22,6 +22,95 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .small{font-size:12px;color:var(--muted)}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 @media(max-width:900px){.sidebar{width:210px}.main{margin-left:210px;padding:18px}.grid4{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:650px){.sidebar{position:relative;width:100%;height:auto}.app{display:block}.main{margin-left:0}.grid4{grid-template-columns:1fr}.topbar{align-items:flex-start;gap:10px;flex-direction:column}.score-grid{grid-template-columns:1fr}.score-grid>div{border-bottom:1px solid var(--line)!important}.field{min-width:100%}table{display:block;overflow-x:auto}}
+
+.category-filter-wrap{margin-top:18px}
+.field-label{font-size:13px;font-weight:700;color:#475569;margin-bottom:9px}
+.category-filters{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.category-filter-card{border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
+.category-filter-card.active{border-color:var(--blue);box-shadow:0 4px 14px #2563eb18}
+.category-filter-btn{width:100%;border:0;background:#f8fafc;color:#172033;padding:14px 12px;font-size:16px;font-weight:800;cursor:pointer}
+.category-filter-card.active .category-filter-btn{background:var(--blue);color:#fff}
+.category-filter-options{display:none;padding:10px;gap:7px;flex-direction:column}
+.category-filter-card.active .category-filter-options{display:flex}
+.sub-category-btn{width:100%;text-align:left;border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 10px;cursor:pointer;font-size:13px;color:#334155}
+.sub-category-btn:hover{background:#f1f5f9}
+.sub-category-btn.selected{background:#dbeafe;border-color:var(--blue);color:#1d4ed8;font-weight:800}
+.selected-category{margin-top:10px;padding:11px 13px;border-radius:10px;background:#f8fafc;color:#64748b;font-size:13px}
+.selected-category strong{color:#1d4ed8}
+@media(max-width:900px){.category-filters{grid-template-columns:1fr}}
+
+
+.top-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn-small{padding:6px 9px;font-size:12px;margin-right:5px}
+.btn-success{background:#16a34a;color:#fff;border-color:#16a34a}
+.participant-filter{margin-top:18px;padding:14px;background:#f8fafc;border-radius:12px}
+.participant-filter label{display:block;font-weight:700;margin-bottom:8px}
+.participant-filter select{width:100%;max-width:650px}
+.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.muted{color:#64748b;font-size:13px;margin-top:4px}
+.empty{text-align:center;color:#94a3b8;padding:30px!important}
+.participant-form{border:2px solid #dbeafe}
+
+
+.dual-list-layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.list-section{border-radius:18px;padding:14px}
+.participant-section{background:#eef6ff;border:1px solid #cfe3ff}
+.judge-section{background:#fff5e9;border:1px solid #ffd9aa}
+.list-section-head{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 12px}
+.list-section-head h2{margin:0 0 4px}
+.section-desc{font-size:12px;color:#64748b}
+.inner-card{margin:0 0 12px;background:rgba(255,255,255,.92)}
+.judge-project-header{margin-bottom:12px}
+.judge-group{border:1px solid #f0d6b5;border-radius:12px;overflow:hidden;margin-bottom:12px;background:#fff}
+.judge-group-title{font-weight:800;background:#fff0dc;padding:10px 12px;color:#8a4b08}
+.judge-project-row{display:grid;grid-template-columns:minmax(220px,1fr) 1.2fr;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid #f1f1f1}
+.judge-project-name{font-size:13px;font-weight:600}
+.judge-selects{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.judge-selects select{width:100%;font-size:12px}
+.judge-form-box{padding:2px 0 10px}
+.judge-list{display:flex;flex-wrap:wrap;gap:7px;border-top:1px solid #eee;padding-top:10px}
+.judge-chip{display:inline-flex;align-items:center;gap:5px;background:#fff7ed;border:1px solid #fed7aa;border-radius:20px;padding:6px 9px;font-size:12px}
+.judge-chip button{border:0;background:transparent;cursor:pointer;color:#7c2d12}
+@media(max-width:1050px){
+ .dual-list-layout{grid-template-columns:1fr}
+}
+@media(max-width:650px){
+ .judge-project-row{grid-template-columns:1fr}
+ .judge-selects{grid-template-columns:1fr}
+ .list-section-head{align-items:flex-start;gap:10px;flex-direction:column}
+}
+
+
+.scoring-page{max-width:1400px;margin:0 auto}
+.scoring-control-card{margin-bottom:16px}
+.scoring-controls{max-width:380px}
+.scoring-hint{margin-top:12px;padding:14px;border-radius:10px;background:#f8fafc;color:#64748b}
+.assigned-project-title{display:flex;justify-content:space-between;align-items:center;margin-top:18px;margin-bottom:10px;font-size:14px}
+.assigned-count{font-size:12px;color:#64748b}
+.assigned-project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.assigned-project-btn{border:1px solid #cbd5e1;background:#f8fafc;border-radius:11px;padding:12px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:5px}
+.assigned-project-btn:hover,.assigned-project-btn.selected{background:#dbeafe;border-color:#3b82f6;color:#1d4ed8}
+.assigned-project-btn small{font-size:11px;color:#64748b}
+.scoring-input-card{margin-top:16px}
+.scoring-title-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:15px}
+.scoring-project-label{font-size:17px;margin-bottom:6px}
+.scoring-judge-label{font-size:13px;color:#64748b}
+.scoring-judge-label strong{color:#1d4ed8}
+.scoring-table-wrap{overflow-x:auto}
+.scoring-table{min-width:1050px}
+.scoring-table th{white-space:nowrap;text-align:center}
+.scoring-table td{text-align:center}
+.scoring-table td:nth-child(2),.scoring-table td:nth-child(3){text-align:left}
+.scoring-table th small{font-weight:500;color:#64748b}
+.score-cell{width:72px;text-align:center;padding:8px 4px}
+.score-player-name{font-weight:700;min-width:100px}
+.row-total{font-weight:800;font-size:15px}
+.scoring-note{margin-top:12px;color:#64748b;font-size:12px}
+@media(max-width:700px){
+ .scoring-title-row{align-items:flex-start;flex-direction:column}
+ .assigned-project-grid{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body>
@@ -32,7 +121,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
   <div class="nav">
     <button data-page="home" class="active">🏠 首页</button>
     <button data-page="competition">🏆 比赛管理</button>
-    <button data-page="participants">👥 参赛名单</button>
+    <button data-page="participants">👥 选手及评审名单</button>
     <button data-page="scoring">📝 评审输入</button>
     <button data-page="deductions">⚠️ 失误扣分</button>
     <button data-page="average">📊 平均法</button>
@@ -49,12 +138,21 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 <script>
 const KEY="diabolo_score_system_v2";
 const defaultState={
- competition:{name:"2026 战铃巅峰 · 峇株站",category:"团体舞台赛",judges:3},
+ competition:{name:"2026 战铃巅峰 · 峇株站",category:"7岁-9岁 男子组 个人舞台赛",judges:3},
  participants:[
-  {id:"A001",name:"民艺A队"},{id:"A002",name:"民艺B队"},{id:"A003",name:"先锋队"},{id:"A004",name:"华南队"},{id:"A005",name:"培群队"},{id:"A006",name:"测试队"}
+  {id:"A001",team:"民艺A队",name:"选手1",category:"7岁-9岁 男子组 个人舞台赛",number:"A001"},
+  {id:"A002",team:"民艺B队",name:"选手2",category:"7岁-9岁 女子组 个人舞台赛",number:"A002"},
+  {id:"A003",team:"先锋队",name:"选手3",category:"小学组 双人舞台赛",number:"A003"},
+  {id:"A004",team:"华南队",name:"选手4",category:"小学低年组 团体舞台赛",number:"A004"},
+  {id:"A005",team:"培群队",name:"选手5",category:"中学组团体舞台赛",number:"A005"},
+  {id:"A006",team:"测试队",name:"选手6",category:"公开组团体舞台赛",number:"A006"}
  ],
  scores:[],
- deductions:[]
+ deductions:[],
+ judges:[],
+ judgeAssignments:[],
+ activeJudgeId:"",
+ activeScoringProject:""
 };
 let state=JSON.parse(localStorage.getItem(KEY)||"null")||structuredClone(defaultState);
 const criteria=[["技术难度",35],["舞台效果",20],["流畅度",20],["创意",15],["服装",10]];
@@ -85,6 +183,32 @@ function seatData(){
   return {p,rs,sum,average:avg(p),firsts};
  }).filter(x=>x.sum!==null).sort((a,b)=>a.sum-b.sum||b.average-a.average||b.firsts-a.firsts||b.p.id.localeCompare(a.p.id))
 }
+
+const competitionGroups=[
+ {name:"个人舞台赛",items:[
+  "7岁-9岁 男子组 个人舞台赛",
+  "7岁-9岁 女子组 个人舞台赛",
+  "10岁-12岁 男子组 个人舞台赛",
+  "10岁-12岁 女子组 个人舞台赛",
+  "13岁-15岁 男子组 个人舞台赛",
+  "13岁-15岁 女子组 个人舞台赛",
+  "16岁-18岁 男子组 个人舞台赛",
+  "16岁-18岁 女子组 个人舞台赛",
+  "19岁以上 个人舞台赛"
+ ]},
+ {name:"双人舞台赛",items:[
+  "小学组 双人舞台赛",
+  "公开组 双人舞台赛"
+ ]},
+ {name:"团体舞台赛",items:[
+  "小学低年组 团体舞台赛",
+  "小学高年组 团体舞台赛",
+  "中学组 团体舞台赛",
+  "公开组 团体舞台赛"
+ ]}
+];
+const competitionCategories=competitionGroups.flatMap(g=>g.items);
+
 function renderHome(){
  pageTitle("比赛评审系统");
  const scored=state.scores.length;
@@ -103,33 +227,470 @@ function renderHome(){
 }
 function renderCompetition(){
  pageTitle("比赛管理");
- document.getElementById("content").innerHTML=`<div class="card"><h2>比赛资料</h2>
- <div class="row"><div class="field"><label>比赛名称</label><input id="compName" value="${esc(state.competition.name)}"></div><div class="field"><label>比赛项目</label><input id="compCat" value="${esc(state.competition.category)}"></div><div class="field"><label>评审人数</label><input value="3" disabled></div></div>
- <div class="actions"><button class="btn btn-primary" onclick="saveComp()">保存比赛资料</button><button class="btn btn-danger" onclick="resetAll()">清除本机测试数据</button></div>
- <div class="notice" style="margin-top:16px">当前阶段数据保存在本浏览器。正式比赛版本确认无误后，再接入 Supabase，让多台评审设备实时同步。</div></div>`;
+ const activeIndex=Math.max(0,competitionGroups.findIndex(g=>g.items.includes(state.competition.category)));
+ document.getElementById("content").innerHTML=`<div class="card"><h2>⚙️ 比赛设置</h2>
+ <div class="row">
+  <div class="field"><label>比赛名称</label><input id="compName" value="${esc(state.competition.name)}"></div>
+  <div class="field"><label>评审人数</label><input value="3" disabled></div>
+ </div>
+
+ <div class="category-filter-wrap">
+  <div class="field-label">比赛项目</div>
+  <div class="category-filters">
+   ${competitionGroups.map((g,i)=>`
+    <div class="category-filter-card ${i===activeIndex?"active":""}" id="categoryCard${i}">
+     <button type="button" class="category-filter-btn" onclick="toggleCategoryFilter(${i})">${esc(g.name)}</button>
+     <div class="category-filter-options">
+      ${g.items.map(x=>`<button type="button" class="sub-category-btn ${state.competition.category===x?"selected":""}" onclick="selectCompetitionCategory(${JSON.stringify(x)},${i})">${esc(x)}</button>`).join("")}
+     </div>
+    </div>`).join("")}
+  </div>
+  <div class="selected-category">目前选择：<strong id="selectedCategoryText">${esc(state.competition.category)}</strong></div>
+  <input type="hidden" id="compCat" value="${esc(state.competition.category)}">
+ </div>
+
+ <div class="actions"><button class="btn btn-primary" onclick="saveComp()">保存比赛设置</button><button class="btn btn-danger" onclick="resetAll()">清除本机测试数据</button></div>
+ <div class="notice" style="margin-top:16px">现在将「个人舞台赛 / 双人舞台赛 / 团体舞台赛」分成3个独立 Filter。点击大类别后，只显示该类别的比赛项目。</div>
+ </div>`;
 }
-function saveComp(){state.competition.name=document.getElementById("compName").value.trim();state.competition.category=document.getElementById("compCat").value.trim();save();renderHome();alert("已保存")}
+
+function toggleCategoryFilter(index){
+ document.querySelectorAll(".category-filter-card").forEach((el,i)=>el.classList.toggle("active",i===index));
+}
+
+function selectCompetitionCategory(category,index){
+ state.competition.category=category;
+ document.getElementById("compCat").value=category;
+ document.getElementById("selectedCategoryText").textContent=category;
+ document.querySelectorAll(".category-filter-card").forEach((el,i)=>el.classList.toggle("active",i===index));
+ document.querySelectorAll(".sub-category-btn").forEach(btn=>btn.classList.toggle("selected",btn.textContent.trim()===category));
+}
+
+function saveComp(){
+ state.competition.name=document.getElementById("compName").value.trim();
+ state.competition.category=document.getElementById("compCat").value;
+ save();
+ renderHome();
+ alert("比赛设置已保存");
+}
+function participantCategories(){
+ const cats=[];
+ competitionGroups.forEach(g=>g.items.forEach(x=>cats.push({group:g.name,name:x})));
+ return cats;
+}
+
 function renderParticipants(){
- pageTitle("参赛名单");
- document.getElementById("content").innerHTML=`<div class="card"><h2>新增参赛者 / 队伍</h2><div class="row"><div class="field"><label>编号</label><input id="pid" placeholder="例如 A007"></div><div class="field"><label>姓名 / 队伍名称</label><input id="pname" placeholder="请输入"></div><div style="align-self:end"><button class="btn btn-primary" onclick="addParticipant()">新增</button></div></div></div>
- <div class="card"><h2>参赛名单（${state.participants.length}）</h2><table><thead><tr><th>编号</th><th>姓名 / 队伍</th><th>已评分评审数</th><th>操作</th></tr></thead><tbody>${state.participants.map(p=>`<tr><td>${esc(p.id)}</td><td>${esc(p.name)}</td><td>${[1,2,3].filter(j=>scoreFor(j,p.id)).length}/3</td><td><button class="btn btn-danger" onclick="removeParticipant('${esc(p.id)}')">删除</button></td></tr>`).join("")}</tbody></table></div>`;
+ pageTitle("选手及评审名单");
+ const cats=participantCategories();
+ const activeCat=state.competition.category || cats[0].name;
+
+ document.getElementById("content").innerHTML=`
+ <div class="dual-list-layout">
+  <div class="list-section participant-section">
+   <div class="list-section-head">
+    <div>
+     <h2>👥 选手名单</h2>
+     <div class="section-desc">管理参赛队伍、选手、项目及号码</div>
+    </div>
+   </div>
+   <div class="card inner-card">
+    <div class="top-actions">
+     <button class="btn btn-primary" onclick="importParticipants()">📥 导入资料</button>
+     <button class="btn" onclick="downloadParticipantTemplate()">📄 下载模版</button>
+     <button class="btn btn-success" onclick="openParticipantForm()">➕ 新增选手</button>
+     <input id="participantFile" type="file" accept=".csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
+    </div>
+    <div class="participant-filter">
+     <label>选择项目</label>
+     <select id="participantCategoryFilter" onchange="filterParticipantsByCategory(this.value)">
+      ${competitionGroups.map(g=>`<optgroup label="${esc(g.name)}">${g.items.map(x=>`<option value="${esc(x)}" ${activeCat===x?"selected":""}>${esc(x)}</option>`).join("")}</optgroup>`).join("")}
+     </select>
+    </div>
+    <div class="table-wrap">
+     <table>
+      <thead><tr><th>号码</th><th>队伍</th><th>选手名字</th><th>参与项目</th><th>操作</th></tr></thead>
+      <tbody id="participantTableBody"></tbody>
+     </table>
+    </div>
+    <div class="muted" id="participantCount"></div>
+   </div>
+   <div id="participantFormWrap"></div>
+  </div>
+
+  <div class="list-section judge-section">
+   <div class="list-section-head">
+    <div>
+     <h2>⚖️ 评审名单</h2>
+     <div class="section-desc">设置每个项目的 3 位评审</div>
+    </div>
+    <button class="btn btn-success" onclick="openJudgeForm()">➕ 增加评审</button>
+   </div>
+
+   <div class="card inner-card" id="judgeFormWrap"></div>
+
+   <div class="card inner-card">
+    <div class="judge-project-header">
+     <h3>各项目评审安排</h3>
+     <div class="section-desc">每个项目必须指定 3 位评审；可使用 Filter 选择已有评审。</div>
+    </div>
+    <div class="judge-project-list">
+     ${competitionGroups.map(g=>`
+      <div class="judge-group">
+       <div class="judge-group-title">${esc(g.name)}</div>
+       ${g.items.map(cat=>`
+        <div class="judge-project-row">
+         <div class="judge-project-name">${esc(cat)}</div>
+         <div class="judge-selects">
+          ${[0,1,2].map(i=>`
+           <select onchange="setJudgeForProject(${JSON.stringify(cat)},${i},this.value)">
+            <option value="">评审 ${i+1}</option>
+            ${state.judges.map(j=>`<option value="${esc(j.id)}" ${getProjectJudge(cat,i)===j.id?"selected":""}>${esc(j.name)}</option>`).join("")}
+           </select>
+          `).join("")}
+         </div>
+        </div>
+       `).join("")}
+      </div>
+     `).join("")}
+    </div>
+   </div>
+  </div>
+ </div>`;
+
+ renderParticipantTable(activeCat);
 }
-function addParticipant(){const id=document.getElementById("pid").value.trim(),name=document.getElementById("pname").value.trim();if(!id||!name)return alert("请填写编号和名称");if(participant(id))return alert("编号已存在");state.participants.push({id,name});save();renderParticipants()}
-function removeParticipant(id){if(!confirm("确定删除该参赛者？相关评分和扣分记录也会删除。"))return;state.participants=state.participants.filter(p=>p.id!==id);state.scores=state.scores.filter(s=>s.participant!==id);state.deductions=state.deductions.filter(d=>d.participant!==id);save();renderParticipants()}
+
+function renderParticipantTable(category){
+ const list=state.participants.filter(p=>p.category===category);
+ const tbody=document.getElementById("participantTableBody");
+ const count=document.getElementById("participantCount");
+ if(!tbody)return;
+ count.textContent=`${category} · 共 ${list.length} 位选手 / 队伍`;
+ tbody.innerHTML=list.length?list.map(p=>`
+  <tr>
+   <td><strong>${esc(p.number||p.id||"")}</strong></td>
+   <td>${esc(p.team||"")}</td>
+   <td>${esc(p.name||"")}</td>
+   <td>${esc(p.category||"")}</td>
+   <td>
+    <button class="btn btn-small" onclick="editParticipant('${esc(p.id)}')">编辑</button>
+    <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(p.id)}')">删除</button>
+   </td>
+  </tr>`).join(""):`<tr><td colspan="5" class="empty">这个项目目前没有参赛资料</td></tr>`;
+}
+
+function filterParticipantsByCategory(category){ renderParticipantTable(category); }
+
+function openParticipantForm(editId=""){
+ const p=state.participants.find(x=>x.id===editId);
+ const cats=participantCategories();
+ const current=p||{id:"",team:"",name:"",category:state.competition.category||cats[0].name,number:""};
+ document.getElementById("participantFormWrap").innerHTML=`
+ <div class="card participant-form">
+  <h2>${p?"✏️ 编辑选手":"➕ 新增选手"}</h2>
+  <div class="row">
+   <div class="field"><label>号码</label><input id="pfNumber" value="${esc(current.number||current.id||"")}" placeholder="例如 A001"></div>
+   <div class="field"><label>队伍</label><input id="pfTeam" value="${esc(current.team||"")}" placeholder="例如 民艺队"></div>
+   <div class="field"><label>选手名字</label><input id="pfName" value="${esc(current.name||"")}" placeholder="例如 陈小明"></div>
+  </div>
+  <div class="field"><label>参与项目</label>
+   <select id="pfCategory">${competitionGroups.map(g=>`<optgroup label="${esc(g.name)}">${g.items.map(x=>`<option value="${esc(x)}" ${current.category===x?"selected":""}>${esc(x)}</option>`).join("")}</optgroup>`).join("")}</select>
+  </div>
+  <div class="actions"><button class="btn btn-primary" onclick="saveParticipant('${esc(editId)}')">保存</button><button class="btn" onclick="cancelParticipantForm()">取消</button></div>
+ </div>`;
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function cancelParticipantForm(){ const el=document.getElementById("participantFormWrap"); if(el)el.innerHTML=""; }
+
+function saveParticipant(editId=""){
+ const number=document.getElementById("pfNumber").value.trim();
+ const team=document.getElementById("pfTeam").value.trim();
+ const name=document.getElementById("pfName").value.trim();
+ const category=document.getElementById("pfCategory").value;
+ if(!number||!team||!name||!category){alert("请完整填写：号码、队伍、选手名字、参与项目");return;}
+ if(editId){
+  const p=state.participants.find(x=>x.id===editId);
+  if(p){p.number=number;p.team=team;p.name=name;p.category=category;}
+ }else state.participants.push({id:"P"+Date.now(),number,team,name,category});
+ save(); renderParticipants();
+}
+
+function editParticipant(id){openParticipantForm(id)}
+
+function deleteParticipant(id){
+ const p=state.participants.find(x=>x.id===id); if(!p)return;
+ if(!confirm(`确定删除「${p.name}」吗？`))return;
+ state.participants=state.participants.filter(x=>x.id!==id);
+ state.scores=state.scores.filter(x=>x.p!==id);
+ state.deductions=state.deductions.filter(x=>x.p!==id);
+ save(); renderParticipants();
+}
+
+function importParticipants(){ document.getElementById("participantFile").click(); }
+
+function downloadParticipantTemplate(){
+ const csv="\uFEFF号码,队伍,选手名字,参与项目\nA001,民艺队,陈小明,7岁-9岁 男子组 个人舞台赛\nA002,民艺队,陈小美,7岁-9岁 女子组 个人舞台赛\n";
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="选手名单导入模版.csv"; a.click(); URL.revokeObjectURL(a.href);
+}
+
+function handleParticipantFile(file){
+ if(!file)return;
+ const reader=new FileReader();
+ reader.onload=e=>{
+  const text=e.target.result.replace(/^\uFEFF/,"");
+  const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(lines.length<2){alert("导入资料为空");return;}
+  const validCats=new Set(participantCategories().map(x=>x.name));
+  const valid=lines.slice(1).map(line=>{const parts=line.split(",").map(x=>x.trim());return{number:parts[0]||"",team:parts[1]||"",name:parts[2]||"",category:parts.slice(3).join(",").trim()};}).filter(r=>r.number&&r.team&&r.name&&validCats.has(r.category));
+  if(!valid.length){alert("没有找到有效资料。请按照下载模版填写。");return;}
+  valid.forEach(r=>{const old=state.participants.find(p=>(p.number||p.id)===r.number);if(old)Object.assign(old,r);else state.participants.push({id:"P"+Date.now()+Math.random().toString(36).slice(2,6),...r});});
+  save(); renderParticipants(); alert(`成功导入 ${valid.length} 位选手`);
+ };
+ reader.readAsText(file,"UTF-8");
+}
+
+/* ===== 评审管理 ===== */
+function getProjectJudge(category,index){
+ const row=state.judgeAssignments?.find(x=>x.category===category);
+ return row?.judges?.[index]||"";
+}
+
+function setJudgeForProject(category,index,judgeId){
+ if(!state.judgeAssignments)state.judgeAssignments=[];
+ let row=state.judgeAssignments.find(x=>x.category===category);
+ if(!row){row={category,judges:["","",""]};state.judgeAssignments.push(row);}
+ row.judges[index]=judgeId;
+ save();
+}
+
+function openJudgeForm(editId=""){
+ const j=state.judges.find(x=>x.id===editId);
+ const wrap=document.getElementById("judgeFormWrap");
+ if(!wrap)return;
+ wrap.innerHTML=`
+  <div class="judge-form-box">
+   <h3>${j?"✏️ 编辑评审":"➕ 增加评审"}</h3>
+   <div class="row">
+    <div class="field"><label>评审名字</label><input id="jfName" value="${esc(j?.name||"")}" placeholder="例如 王老师"></div>
+    <div class="field"><label>联络号码</label><input id="jfPhone" value="${esc(j?.phone||"")}" placeholder="例如 012-3456789"></div>
+   </div>
+   <div class="actions"><button class="btn btn-primary" onclick="saveJudge('${esc(editId)}')">保存</button><button class="btn" onclick="cancelJudgeForm()">取消</button></div>
+  </div>
+  ${state.judges.length?`<div class="judge-list">${state.judges.map(x=>`<span class="judge-chip"><span><strong>${esc(x.name)}</strong> · ${esc(x.phone||"")}</span><button onclick="editJudge('${esc(x.id)}')">编辑</button><button onclick="deleteJudge('${esc(x.id)}')">×</button></span>`).join("")}</div>`:""}
+ `;
+}
+
+function cancelJudgeForm(){document.getElementById("judgeFormWrap").innerHTML="";}
+
+function saveJudge(editId=""){
+ const name=(document.getElementById("jfName").value||"").trim();
+ const phone=(document.getElementById("jfPhone").value||"").trim();
+ if(!name||!phone){alert("请填写评审名字和联络号码");return;}
+
+ if(!state.judges)state.judges=[];
+ if(editId){
+  const j=state.judges.find(x=>x.id===editId);
+  if(j){j.name=name;j.phone=phone;}
+ }else{
+  state.judges.push({id:"J"+Date.now(),name,phone});
+ }
+ save();
+ renderParticipants();
+}
+
+function editJudge(id){openJudgeForm(id)}
+
+function deleteJudge(id){
+ const j=state.judges.find(x=>x.id===id);if(!j)return;
+ if(!confirm(`确定删除评审「${j.name}」吗？`))return;
+ state.judges=state.judges.filter(x=>x.id!==id);
+ if(state.judgeAssignments)state.judgeAssignments.forEach(x=>x.judges=x.judges.map(v=>v===id?"":v));
+ save();renderParticipants();
+}
+
+function judgeForSelectedProject(category,index){
+ const row=state.judgeAssignments?.find(x=>x.category===category);
+ return row?.judges?.[index]||"";
+}
+
 function renderScoring(){
  pageTitle("评审输入");
- document.getElementById("content").innerHTML=`<div class="card"><h2>📝 评审评分</h2><div class="row"><div class="field"><label>评审员</label><select id="judge"><option value="1">评审 1</option><option value="2">评审 2</option><option value="3">评审 3</option></select></div><div class="field"><label>参赛者 / 队伍</label><select id="sp">${state.participants.map(p=>`<option value="${esc(p.id)}">${esc(p.id)} · ${esc(p.name)}</option>`).join("")}</select></div></div>
- <div id="scoreArea" style="margin-top:18px"></div><div class="actions"><button class="btn btn-primary" onclick="submitScore()">💾 提交评分</button><button class="btn btn-secondary" onclick="clearScoreForm()">清空</button></div></div>
- <div class="card"><h2>评分说明</h2><div class="notice">每位评审总分100分。失误扣分不在此页面重复输入；请到「⚠️ 失误扣分」统一记录。</div></div>`;
- document.getElementById("judge").onchange=loadScoreForm;document.getElementById("sp").onchange=loadScoreForm;loadScoreForm();
+
+ const judges=state.judges||[];
+ const judgeOptions=judges.map(j=>`<option value="${esc(j.id)}">${esc(j.name)}</option>`).join("");
+
+ document.getElementById("content").innerHTML=`
+ <div class="scoring-page">
+
+  <div class="card scoring-control-card">
+   <h2>📝 评审输入</h2>
+   <div class="scoring-controls">
+    <div class="field">
+     <label>评审</label>
+     <select id="scoringJudge" onchange="selectScoringJudge(this.value)">
+      <option value="">请选择评审</option>
+      ${judgeOptions}
+     </select>
+    </div>
+   </div>
+   <div id="judgeProjectArea"></div>
+  </div>
+
+  <div id="scoringTableArea"></div>
+ </div>`;
+
+ renderJudgeProjectArea();
 }
-function loadScoreForm(){
- const j=Number(document.getElementById("judge").value),p=document.getElementById("sp").value,s=scoreFor(j,p)||{};
- document.getElementById("scoreArea").innerHTML=`<div class="score-grid"><div class="head">评分项目</div><div class="head">满分</div><div class="head">评审输入</div>${criteria.map(([k,max],i)=>`<div>${k}</div><div>${max}</div><div><input id="s${i}" type="number" min="0" max="${max}" step="0.5" value="${s[k]??""}" placeholder="0-${max}" oninput="updateScoreTotal()"></div>`).join("")}</div><div class="total-box"><span>原始总分</span><strong id="liveTotal">${rawTotal(s)}</strong><span>/ 100</span></div>`;
+
+function selectScoringJudge(judgeId){
+ state.activeJudgeId=judgeId;
+ save();
+ renderJudgeProjectArea();
 }
-function updateScoreTotal(){let t=criteria.reduce((a,[,max],i)=>a+Math.min(max,Math.max(0,Number(document.getElementById("s"+i).value)||0)),0);document.getElementById("liveTotal").textContent=t.toFixed(1).replace(".0","")}
-function submitScore(){const j=Number(document.getElementById("judge").value),p=document.getElementById("sp").value,s={judge:j,participant:p};criteria.forEach(([k,max],i)=>{const v=Number(document.getElementById("s"+i).value);if(!Number.isFinite(v)||v<0||v>max)throw alert(k+" 分数必须在 0-"+max+" 之间"),new Error();s[k]=v});const idx=state.scores.findIndex(x=>x.judge===j&&x.participant===p);if(idx>=0)state.scores[idx]=s;else state.scores.push(s);save();alert("评分已保存");loadScoreForm()}
-function clearScoreForm(){criteria.forEach(([,],i)=>{const e=document.getElementById("s"+i);if(e)e.value=""});updateScoreTotal()}
+
+function renderJudgeProjectArea(){
+ const area=document.getElementById("judgeProjectArea");
+ const judgeId=state.activeJudgeId||"";
+ const judge=state.judges?.find(j=>j.id===judgeId);
+
+ if(!judge){
+  area.innerHTML=`<div class="scoring-hint">请先选择评审，系统会自动显示该评审已经安排的比赛项目。</div>`;
+  return;
+ }
+
+ const assigned=[];
+ (state.judgeAssignments||[]).forEach(row=>{
+  if((row.judges||[]).includes(judgeId)) assigned.push(row.category);
+ });
+
+ area.innerHTML=`
+  <div class="assigned-project-title">
+   <span>评审：<strong>${esc(judge.name)}</strong></span>
+   <span class="assigned-count">已安排 ${assigned.length} 个项目</span>
+  </div>
+  <div class="assigned-project-grid">
+   ${assigned.length?assigned.map(cat=>`
+    <button class="assigned-project-btn" onclick="selectScoringProject(${JSON.stringify(cat)})">
+     <span>${esc(cat)}</span><small>进入评分 →</small>
+    </button>`).join(""):`<div class="scoring-hint">目前没有安排给你的比赛项目，请到「选手及评审名单」设置评审。</div>`}
+  </div>`;
+}
+
+function selectScoringProject(category){
+ state.activeScoringProject=category;
+ save();
+ renderScoringTable();
+ document.querySelectorAll(".assigned-project-btn").forEach(btn=>{
+  btn.classList.toggle("selected",btn.textContent.includes(category));
+ });
+}
+
+function renderScoringTable(){
+ const area=document.getElementById("scoringTableArea");
+ if(!area)return;
+
+ const judgeId=state.activeJudgeId||"";
+ const category=state.activeScoringProject||"";
+ const judge=state.judges?.find(j=>j.id===judgeId);
+
+ if(!judge||!category){
+  area.innerHTML="";
+  return;
+ }
+
+ const participants=state.participants.filter(p=>p.category===category);
+ const assigned=(state.judgeAssignments||[]).find(x=>x.category===category);
+ const judgeSlot=(assigned?.judges||[]).indexOf(judgeId)+1;
+
+ area.innerHTML=`
+  <div class="card scoring-input-card">
+   <div class="scoring-title-row">
+    <div>
+     <div class="scoring-project-label">项目：<strong>${esc(category)}</strong></div>
+     <div class="scoring-judge-label">评审：<strong>${esc(judge.name)}</strong>　<span>第 ${judgeSlot||"-"} 评审</span></div>
+    </div>
+    <button class="btn" onclick="backToScoringProjects()">← 返回项目</button>
+   </div>
+
+   <div class="table-wrap scoring-table-wrap">
+    <table class="scoring-table">
+     <thead>
+      <tr>
+       <th>号码</th>
+       <th>队伍</th>
+       <th>选手</th>
+       <th>技术难度<br><small>35</small></th>
+       <th>舞台效果<br><small>20</small></th>
+       <th>流畅度<br><small>20</small></th>
+       <th>创意<br><small>15</small></th>
+       <th>服装<br><small>10</small></th>
+       <th>总分</th>
+      </tr>
+     </thead>
+     <tbody>
+      ${participants.length?participants.map(p=>renderScoreRow(p,judgeId)).join(""):`<tr><td colspan="9" class="empty">这个比赛项目目前没有参赛选手</td></tr>`}
+     </tbody>
+    </table>
+   </div>
+   <div class="scoring-note">每一项可输入 0.5 分。五项合计满分 100 分；失误扣分在「失误扣分」页面独立记录。</div>
+  </div>`;
+}
+
+function getScoreValue(judgeId,pid,criterionIndex){
+ const s=state.scores.find(x=>x.j===judgeId&&x.p===pid);
+ return s?.values?.[criterionIndex]??"";
+}
+
+function renderScoreRow(p,judgeId){
+ const maxes=[35,20,20,15,10];
+ const values=maxes.map((max,i)=>getScoreValue(judgeId,p.id,i));
+ const total=values.reduce((a,v)=>a+(parseFloat(v)||0),0);
+ return `<tr>
+  <td><strong>${esc(p.number||p.id||"")}</strong></td>
+  <td>${esc(p.team||"")}</td>
+  <td class="score-player-name">${esc(p.name||"")}</td>
+  ${maxes.map((max,i)=>`<td><input class="score-cell" type="number" min="0" max="${max}" step="0.5" value="${values[i]}" onchange="updateScore('${esc(judgeId)}','${esc(p.id)}',${i},this.value)" oninput="updateRowTotal(this)"></td>`).join("")}
+  <td class="row-total" id="total-${esc(judgeId)}-${esc(p.id)}">${total.toFixed(1)}</td>
+ </tr>`;
+}
+
+function updateScore(judgeId,pid,index,value){
+ const maxes=[35,20,20,15,10];
+ let v=parseFloat(value);
+ if(isNaN(v))v=0;
+ v=Math.max(0,Math.min(maxes[index],v));
+ v=Math.round(v*2)/2;
+
+ let s=state.scores.find(x=>x.j===judgeId&&x.p===pid);
+ if(!s){s={j:judgeId,p:pid,values:[0,0,0,0,0]};state.scores.push(s);}
+ s.values[index]=v;
+ save();
+
+ const input=document.activeElement;
+ if(input&&input.classList.contains("score-cell")&&String(input.value)!==String(v))input.value=v;
+ const totalEl=document.getElementById(`total-${judgeId}-${pid}`);
+ if(totalEl)totalEl.textContent=s.values.reduce((a,x)=>a+(parseFloat(x)||0),0).toFixed(1);
+}
+
+function updateRowTotal(input){
+ const row=input.closest("tr");
+ if(!row)return;
+ const total=row.querySelectorAll(".score-cell");
+ let sum=0;
+ total.forEach(x=>sum+=parseFloat(x.value)||0);
+ const cell=row.querySelector(".row-total");
+ if(cell)cell.textContent=sum.toFixed(1);
+}
+
+function backToScoringProjects(){
+ state.activeScoringProject="";
+ save();
+ renderJudgeProjectArea();
+ document.getElementById("scoringTableArea").innerHTML="";
+}
+
 function renderDeductions(){
  pageTitle("失误扣分");
  document.getElementById("content").innerHTML=`<div class="card"><h2>⚠️ 统一失误扣分记录</h2><div class="notice">失误扣分独立于五项评分，由统一扣分记录处理。每次可扣0.5分或1分，无上限；同一失误不会因为有3位评审而重复扣3次。</div>
