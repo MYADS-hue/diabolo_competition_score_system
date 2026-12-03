@@ -157,6 +157,64 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
  .assigned-project-grid{grid-template-columns:1fr}
 }
 
+
+/* ===== 评分页面排版优化 ===== */
+.scoring-page .card{padding:18px}
+.scoring-page .scoring-title-row{margin-bottom:10px}
+.scoring-page .scoring-project-label{font-size:14px;color:#64748b}
+.scoring-page .scoring-page h2{font-size:22px}
+.scoring-page .notice{padding:10px 14px;font-size:13px}
+.scoring-table{table-layout:fixed;min-width:0}
+.scoring-table th,.scoring-table td{padding:8px 6px}
+.scoring-table th:nth-child(1){width:11%}
+.scoring-table th:nth-child(2){width:14%}
+.scoring-table th:nth-child(3),
+.scoring-table th:nth-child(4),
+.scoring-table th:nth-child(5),
+.scoring-table th:nth-child(6),
+.scoring-table th:nth-child(7){width:11%}
+.scoring-table th:nth-child(8){width:13%}
+.score-cell{width:68px;height:42px;font-size:15px;border:1px solid #cbd5e1;border-radius:7px}
+.scoring-table tbody tr:hover{background:#f8fafc}
+.scoring-note{padding-top:2px}
+
+/* 手机：评分页完全使用屏幕宽度，不产生横向滚动 */
+@media(max-width:650px){
+  body:has(.scoring-page){overflow:hidden}
+  body:has(.scoring-page) .sidebar{display:none}
+  body:has(.scoring-page) .main{margin-left:0;padding:8px 8px 10px;max-width:none;height:100vh;overflow:hidden}
+  body:has(.scoring-page) .topbar{margin-bottom:7px;min-height:32px;flex-direction:row;align-items:center}
+  body:has(.scoring-page) .topbar h1{font-size:22px}
+  body:has(.scoring-page) .topbar .status{font-size:10px;padding:5px 8px}
+  .scoring-page{width:100%;max-width:none}
+  .scoring-page .card{margin-top:0;padding:9px 7px;border-radius:12px;box-shadow:none}
+  .scoring-page .actions{margin-bottom:7px!important}
+  .scoring-page .actions .btn{padding:7px 10px;font-size:12px}
+  .scoring-page .scoring-title-row{margin-bottom:5px}
+  .scoring-page .scoring-project-label{font-size:12px;margin-bottom:2px}
+  .scoring-page h2{font-size:17px!important;line-height:1.25;margin:2px 0!important}
+  .scoring-page .scoring-judge-label{font-size:11px;line-height:1.4}
+  .scoring-page .notice{margin-top:7px!important;padding:6px 8px;font-size:10px;line-height:1.35;border-radius:7px}
+  .scoring-table-wrap{overflow:visible}
+  .scoring-table{width:100%;display:table;font-size:10px;table-layout:fixed}
+  .scoring-table thead{display:table-header-group}
+  .scoring-table th{font-size:9px;padding:5px 1px;line-height:1.15}
+  .scoring-table th small{font-size:8px}
+  .scoring-table td{padding:4px 1px;white-space:normal;line-height:1.1}
+  .scoring-table th:nth-child(1){width:12%}
+  .scoring-table th:nth-child(2){width:13%}
+  .scoring-table th:nth-child(3),
+  .scoring-table th:nth-child(4),
+  .scoring-table th:nth-child(5),
+  .scoring-table th:nth-child(6),
+  .scoring-table th:nth-child(7){width:11%}
+  .scoring-table th:nth-child(8){width:10%}
+  .score-player-name{min-width:0;font-size:10px;word-break:break-all}
+  .score-cell{width:100%;height:34px;min-width:0;padding:2px 0;font-size:12px;border-radius:5px}
+  .row-total{font-size:12px}
+  .scoring-note{font-size:9px;line-height:1.3;margin-top:5px}
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
