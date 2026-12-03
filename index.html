@@ -773,7 +773,7 @@ function renderJudges(){
    <div class="judge-project-list">
     ${competitionGroups.map(g=>`<div class="judge-group"><div class="judge-group-title">${esc(g.name)}</div>
      ${g.items.map(cat=>`<div class="judge-project-row"><div class="judge-project-name">${esc(cat)}</div><div class="judge-selects">
-      ${[0,1,2].map(i=>`<select onchange="setJudgeForProject(${JSON.stringify(cat)},${i},this.value)"><option value="">评审 ${i+1}</option>${state.judges.map(j=>`<option value="${esc(j.id)}" ${getProjectJudge(cat,i)===j.id?"selected":""}>${esc(j.name)}</option>`).join("")}</select>`).join("")}
+      ${[0,1,2].map(i=>`<select onchange="setJudgeForProject('${String(cat).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',${i},this.value)"><option value="">评审 ${i+1}</option>${state.judges.map(j=>`<option value="${esc(j.id)}" ${getProjectJudge(cat,i)===j.id?"selected":""}>${esc(j.name)}</option>`).join("")}</select>`).join("")}
      </div></div>`).join("")}
     </div>`).join("")}
    </div>
