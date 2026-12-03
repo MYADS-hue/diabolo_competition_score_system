@@ -304,6 +304,15 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .score-team-name,.score-player-name{text-align:center!important;vertical-align:middle!important}
 .score-input-cell{text-align:center!important;vertical-align:middle!important}
 .score-cell{display:block;margin:0 auto;text-align:center!important;vertical-align:middle!important;line-height:1.2;padding:0 6px}
+
+.scoring-filter-grid{display:grid;grid-template-columns:minmax(260px,420px) minmax(260px,420px);gap:18px;align-items:end;margin-top:18px}
+.scoring-filter-grid .field{max-width:none;margin-top:0!important}
+.scoring-filter-grid select{width:100%}
+.scoring-filter-info{padding:12px 14px;border-radius:10px;background:#f7efe2;color:#6f4b2b;border:1px solid #ead9bd}
+@media (max-width:700px){
+ .scoring-filter-grid{grid-template-columns:1fr;gap:12px}
+ .scoring-filter-grid .field{width:100%}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1128,38 +1137,76 @@ function renderScoringEntry(){
  const judges=state.judges||[];
  const judgeId=state.activeJudgeId||"";
  const judge=judges.find(j=>j.id===judgeId);
+ const assigned=judge ? getAssignedProjectsForJudge(judge.id) : [];
+ const category=state.activeScoringProject||"";
+ const validCategory=judge && assigned.includes(category) ? category : "";
+ if(category && !validCategory) state.activeScoringProject="";
 
  document.getElementById("content").innerHTML=`
   <div class="scoring-page">
    <div class="actions" style="margin:0 0 14px 0">
     <button type="button" class="btn btn-secondary scoring-home-btn" onclick="backToHome()">← 返回主页面</button>
    </div>
+
    <div class="card scoring-control-card">
     <div class="scoring-title-row">
      <div>
       <h2>📝 评审输入</h2>
-      <div class="muted">请按照「① 选择评审 → ② 选择项目 → ③ 评分页面」操作。</div>
+      <div class="muted">通过两个筛选器直接进入对应项目的评分表。</div>
      </div>
     </div>
 
-    <div class="field" style="max-width:420px;margin-top:18px">
-     <label>① 选择评审</label>
-     <select id="scoringJudgeSelect" onchange="selectScoringJudge(this.value)">
-      <option value="">请选择评审</option>
-      ${judges.map(j=>`<option value="${esc(j.id)}" ${j.id===judgeId?"selected":""}>${esc(j.name)}</option>`).join("")}
-     </select>
+    <div class="scoring-filter-grid">
+     <div class="field">
+      <label>① 选择评审</label>
+      <select id="scoringJudgeSelect" onchange="selectScoringJudge(this.value)">
+       <option value="">请选择评审</option>
+       ${judges.map(j=>`<option value="${esc(j.id)}" ${j.id===judgeId?"selected":""}>${esc(j.name)}</option>`).join("")}
+      </select>
+     </div>
+
+     <div class="field">
+      <label>② 选择项目</label>
+      <select id="scoringProjectSelect" onchange="selectScoringProject(this.value)" ${judge && assigned.length ? "" : "disabled"}>
+       <option value="">${judge ? (assigned.length ? "请选择项目" : "该评审暂无安排项目") : "请先选择评审"}</option>
+       ${assigned.map(cat=>`<option value="${esc(cat)}" ${cat===validCategory?"selected":""}>${esc(cat)}</option>`).join("")}
+      </select>
+     </div>
     </div>
+
+    ${!judge ? `
+     <div class="scoring-hint" style="margin-top:18px">请先选择评审，第二个筛选器会自动显示该评审负责的比赛项目。</div>
+    ` : !assigned.length ? `
+     <div class="scoring-hint" style="margin-top:18px">这个评审目前没有安排项目，请先到「评审名单」设置。</div>
+    ` : `
+     <div class="scoring-filter-info" style="margin-top:16px">
+      当前评审：<strong>${esc(judge.name)}</strong>　·　负责 ${assigned.length} 个项目
+     </div>
+    `}
    </div>
 
-   ${judge ? renderScoringProjectPicker(judge) : `
+   ${validCategory ? `
     <div class="card" style="margin-top:18px">
-     <div class="scoring-hint">请先选择评审，系统会自动筛选并显示该评审负责的比赛项目。</div>
+     <div class="scoring-title-row">
+      <div>
+       <div class="scoring-project-label">③ 评分表</div>
+       <h2 style="margin:6px 0">${esc(validCategory)}</h2>
+       <div class="scoring-judge-label">评审：<strong>${esc(judge.name)}</strong></div>
+      </div>
+     </div>
+     <div class="notice" style="margin-top:14px">
+      ⌨️ 输入分数后按 <strong>Enter</strong> 自动跳到下一格；↑ / ↓ 可移动；每格支持 0.5 分。
+     </div>
+     <div id="scoringTableArea" style="margin-top:16px">
+      ${renderScoringTableCard(validCategory,judgeId,judge)}
+     </div>
     </div>
-   `}
+   ` : ""}
   </div>`;
 }
 
 function renderScoringProjectPicker(judge){
+ // 旧版项目卡片入口保留函数，评分输入页面现在改用「项目筛选器」。
  const assigned=getAssignedProjectsForJudge(judge.id);
  return `
   <div class="card" style="margin-top:18px">
@@ -1170,23 +1217,7 @@ function renderScoringProjectPicker(judge){
     </div>
     <span class="assigned-count">${assigned.length} 个项目</span>
    </div>
-
-   ${assigned.length ? `
-    <div class="assigned-project-grid" style="margin-top:16px">
-     ${assigned.map(category=>{
-      const count=(state.participants||[]).filter(p=>participantInCategory(p,category)).length;
-      const safeCategory=String(category).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
-      return `
-       <button type="button" class="assigned-project-card" onclick="selectScoringProject('${safeCategory}')">
-        <div class="assigned-project-card-title">${esc(category)}</div>
-        <div class="assigned-project-card-meta">${count} 位参赛选手</div>
-        <div class="assigned-project-card-action">进入评分 →</div>
-       </button>`;
-     }).join("")}
-    </div>
-   ` : `
-    <div class="scoring-hint">这个评审目前没有安排项目，请先到「评审名单」设置项目评审。</div>
-   `}
+   <div class="scoring-hint">请选择上方的项目筛选器进入评分表。</div>
   </div>`;
 }
 
@@ -1200,10 +1231,13 @@ function selectScoringJudge(judgeId){
 
 function selectScoringProject(category){
  const judgeId=state.activeJudgeId||"";
- if(!judgeId || !getAssignedProjectsForJudge(judgeId).includes(category)) return;
- state.activeScoringProject=category;
+ if(!judgeId || !getAssignedProjectsForJudge(judgeId).includes(category)){
+  state.activeScoringProject="";
+ }else{
+  state.activeScoringProject=category;
+ }
  save();
- showPage("scoringDetail");
+ showPage("scoring");
  window.scrollTo({top:0,behavior:"smooth"});
 }
 
