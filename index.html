@@ -203,13 +203,29 @@ const defaultState={
  activeJudgeId:"",
  activeScoringProject:""
 };
-let state=JSON.parse(localStorage.getItem(KEY)||"null")||structuredClone(defaultState);
+function cloneDefaultState(){return JSON.parse(JSON.stringify(defaultState));}
+function normalizeState(input){
+ const base=cloneDefaultState();
+ const src=(input&&typeof input==="object")?input:{};
+ const out={...base,...src};
+ out.competition={...base.competition,...(src.competition||{})};
+ out.participants=Array.isArray(src.participants)?src.participants:base.participants;
+ out.scores=Array.isArray(src.scores)?src.scores:[];
+ out.deductions=Array.isArray(src.deductions)?src.deductions:[];
+ out.judges=Array.isArray(src.judges)?src.judges:[];
+ out.judgeAssignments=Array.isArray(src.judgeAssignments)?src.judgeAssignments:[];
+ out.activeJudgeId=src.activeJudgeId||"";
+ out.activeScoringProject=src.activeScoringProject||"";
+ return out;
+}
+let state=normalizeState(JSON.parse(localStorage.getItem(KEY)||"null"));
 const criteria=[["技术难度",35],["舞台效果",20],["流畅度",20],["创意",15],["服装",10]];
 let cloudSaveTimer=null;
 let cloudSyncEnabled=false;
 let cloudSyncing=false;
 let supabaseClient=null;
 let cloudChannel=null;
+let page="home";
 const SUPABASE_CONFIG={url:"https://fdeerkaghtdekjrfsupx.supabase.co",anonKey:"sb_publishable_DvS1DeHj9DtyydLJNmLKsQ_jfgSky5B",table:"competition_state",rowId:1};
 function setSyncStatus(text,kind=""){const el=document.getElementById("syncStatusText");const dot=document.getElementById("syncDot");if(el)el.textContent=text;if(dot)dot.className="sync-dot "+kind;}
 function save(){
@@ -322,7 +338,7 @@ async function initCloudSync(){
 
   if(cloudStateIsValid){
    cloudSyncing=true;
-   state=cloudData;
+   state=normalizeState(cloudData);
    migrateParticipants();
    localStorage.setItem(KEY,JSON.stringify(state));
    cloudSyncing=false;
@@ -335,7 +351,7 @@ async function initCloudSync(){
    .on("postgres_changes",{event:"UPDATE",schema:"public",table:SUPABASE_CONFIG.table,filter:`id=eq.${SUPABASE_CONFIG.rowId}`},payload=>{
     if(!payload.new?.data)return;
     cloudSyncing=true;
-    state=payload.new.data;
+    state=normalizeState(payload.new.data);
     migrateParticipants();
     localStorage.setItem(KEY,JSON.stringify(state));
     cloudSyncing=false;
@@ -382,6 +398,7 @@ function showSyncHelp(){
 }
 
 function renderHome(){
+ state=normalizeState(state);
  pageTitle("比赛评审系统");
  const scored=state.scores.length;
  document.getElementById("content").innerHTML=`
@@ -1368,7 +1385,7 @@ function renderResults(){
  <div class="notice">正式成绩建议以「最终得分」及「席次总和」为核心查看；原始分与失误扣分均保留，方便复核。</div>
  <div style="margin-top:16px">${rows.length?`<table><thead><tr><th>名次</th><th>编号 / 队伍</th><th>评审1最终</th><th>评审2最终</th><th>评审3最终</th><th>席次</th><th>席次总和</th><th>平均最终分</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${i<3?"rank"+(i+1):""}"><td>${i+1}</td><td>${esc(r.p.id)} · ${esc(r.p.name)}</td>${allFinal(r.p.id).map(x=>`<td>${x.toFixed(1)}</td>`).join("")}<td>${r.rs.join(" + ")}</td><td><b>${r.sum}</b></td><td>${r.average.toFixed(2)}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">尚无完整的3位评审评分</div>`}</div></div>`;
 }
-function resetAll(){if(confirm("确定清除本机全部测试数据并恢复示例数据？")){localStorage.removeItem(KEY);state=structuredClone(defaultState);location.reload()}}
+function resetAll(){if(confirm("确定清除本机全部测试数据并恢复示例数据？")){localStorage.removeItem(KEY);state=cloneDefaultState();localStorage.setItem(KEY,JSON.stringify(state));location.reload()}}
 function showPage(nextPage){
  page=nextPage;
  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
