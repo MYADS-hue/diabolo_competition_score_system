@@ -145,6 +145,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .scoring-table td:nth-child(2),.scoring-table td:nth-child(3){text-align:left}
 .scoring-table th small{font-weight:500;color:#64748b}
 .score-cell{width:72px;text-align:center;padding:8px 4px}
+.score-cell:focus{outline:3px solid #93c5fd;outline-offset:-2px;background:#eff6ff}
+.sync-bar{display:flex;align-items:center;gap:8px;font-size:12px}
+.sync-dot{width:9px;height:9px;border-radius:50%;background:#94a3b8;display:inline-block}
+.sync-dot.online{background:#22c55e}.sync-dot.syncing{background:#f59e0b}.sync-dot.error{background:#ef4444}
 .score-player-name{font-weight:700;min-width:100px}
 .row-total{font-weight:800;font-size:15px}
 .scoring-note{margin-top:12px;color:#64748b;font-size:12px}
@@ -155,6 +159,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <div class="app">
@@ -174,7 +179,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
   </div>
 </aside>
 <main class="main">
-<div class="topbar"><h1 id="pageTitle">比赛评审系统</h1><div class="status">● 系统运行中</div></div>
+<div class="topbar"><h1 id="pageTitle">比赛评审系统</h1><div class="sync-bar"><span id="syncDot" class="sync-dot"></span><span id="syncStatusText">本机模式</span><button class="btn btn-small" onclick="showSyncHelp()">☁️ 手机同步</button></div></div>
 <div id="content"></div>
 </main>
 </div>
@@ -200,7 +205,20 @@ const defaultState={
 };
 let state=JSON.parse(localStorage.getItem(KEY)||"null")||structuredClone(defaultState);
 const criteria=[["技术难度",35],["舞台效果",20],["流畅度",20],["创意",15],["服装",10]];
-function save(){localStorage.setItem(KEY,JSON.stringify(state))}
+let cloudSaveTimer=null;
+let cloudSyncEnabled=false;
+let cloudSyncing=false;
+let supabaseClient=null;
+let cloudChannel=null;
+const SUPABASE_CONFIG={url:"",anonKey:"",table:"competition_state",rowId:1};
+function setSyncStatus(text,kind=""){const el=document.getElementById("syncStatusText");const dot=document.getElementById("syncDot");if(el)el.textContent=text;if(dot)dot.className="sync-dot "+kind;}
+function save(){
+ localStorage.setItem(KEY,JSON.stringify(state));
+ if(cloudSyncEnabled && !cloudSyncing){
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer=setTimeout(pushStateToCloud,350);
+ }
+}
 function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
 function pageTitle(t){document.getElementById("pageTitle").textContent=t}
 function participant(id){return state.participants.find(p=>p.id===id)}
@@ -277,6 +295,78 @@ const competitionGroups=[
 const competitionCategories=competitionGroups.flatMap(g=>g.items);
 
 migrateParticipants();
+
+async function initCloudSync(){
+ if(!SUPABASE_CONFIG.url || !SUPABASE_CONFIG.anonKey){
+  setSyncStatus("本机模式"," ");
+  return;
+ }
+ try{
+  if(!window.supabase?.createClient)throw new Error("Supabase SDK 未加载");
+  supabaseClient=window.supabase.createClient(SUPABASE_CONFIG.url,SUPABASE_CONFIG.anonKey);
+  setSyncStatus("连接中...","syncing");
+  const {data,error}=await supabaseClient.from(SUPABASE_CONFIG.table).select("data").eq("id",SUPABASE_CONFIG.rowId).maybeSingle();
+  if(error)throw error;
+  if(data?.data){
+   cloudSyncing=true;
+   state=data.data;
+   migrateParticipants();
+   localStorage.setItem(KEY,JSON.stringify(state));
+   cloudSyncing=false;
+   showPage(page||"home");
+  }else{
+   await pushStateToCloud();
+  }
+  cloudSyncEnabled=true;
+  cloudChannel=supabaseClient.channel("competition-state-sync")
+   .on("postgres_changes",{event:"UPDATE",schema:"public",table:SUPABASE_CONFIG.table,filter:`id=eq.${SUPABASE_CONFIG.rowId}`},payload=>{
+    if(!payload.new?.data)return;
+    cloudSyncing=true;
+    state=payload.new.data;
+    migrateParticipants();
+    localStorage.setItem(KEY,JSON.stringify(state));
+    cloudSyncing=false;
+    showPage(page||"home");
+    setSyncStatus("已同步","online");
+   }).subscribe(status=>{
+    if(status==="SUBSCRIBED")setSyncStatus("手机同步中","online");
+   });
+ }catch(e){
+  cloudSyncEnabled=false;
+  setSyncStatus("云端连接失败","error");
+  console.error("Cloud sync error",e);
+ }
+}
+async function pushStateToCloud(){
+ if(!supabaseClient)return;
+ try{
+  setSyncStatus("同步中...","syncing");
+  const {error}=await supabaseClient.from(SUPABASE_CONFIG.table).upsert({id:SUPABASE_CONFIG.rowId,data:state,updated_at:new Date().toISOString()});
+  if(error)throw error;
+  setSyncStatus("手机同步中","online");
+ }catch(e){setSyncStatus("同步失败","error");console.error("Cloud push error",e)}
+}
+function handleScoreKeydown(e,input){
+ if(e.key!=="Enter")return;
+ e.preventDefault();
+ updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
+ focusNextScoreCell(input);
+}
+function focusNextScoreCell(input){
+ const cells=[...document.querySelectorAll(`.score-cell[data-jpid="${CSS.escape(input.dataset.jpid)}"]`)];
+ const idx=cells.indexOf(input);
+ if(idx>=0 && idx<cells.length-1){
+  const next=cells[idx+1];
+  setTimeout(()=>{next.focus();next.select?.();},30);
+ }
+}
+function handleScoreChange(input){
+ updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
+ focusNextScoreCell(input);
+}
+function showSyncHelp(){
+ alert("手机同步需要 Supabase。\n\n请把 Supabase Project URL 和 anon public key 填入代码里的 SUPABASE_CONFIG，并建立 competition_state 表：id=1、data=jsonb、updated_at=timestamptz。电脑和手机打开同一个网站即可同步。\n\n如果你把 Project URL 和 anon key 发给我，我可以继续帮你把这一版接好。\n\n注意：不要发送 service_role key，只需要 anon public key。");
+}
 
 function renderHome(){
  pageTitle("比赛评审系统");
@@ -995,7 +1085,7 @@ function renderScoreRow(p,judgeId){
  return `<tr>
   <td>${esc(p.team||"")}</td>
   <td class="score-player-name">${esc(p.name||"")}<br><button class="btn voice-score-btn btn-small" onclick="startVoiceScoring('${String(judgeId).replace("\\","\\\\").replace("'","\\'")}','${String(p.id).replace("\\","\\\\").replace("'","\\'")}')">🎤</button></td>
-  ${maxes.map((max,i)=>`<td><input class="score-cell" type="number" min="0" max="${max}" step="0.5" value="${values[i]}" onchange="updateScore('${esc(judgeId)}','${esc(p.id)}',${i},this.value)" oninput="updateRowTotal(this)"></td>`).join("")}
+  ${maxes.map((max,i)=>`<td><input class="score-cell" type="number" min="0" max="${max}" step="0.5" value="${values[i]}" data-jpid="${esc(judgeId)}-${esc(p.id)}" data-judge="${esc(judgeId)}" data-pid="${esc(p.id)}" data-index="${i}" onchange="handleScoreChange(this)" onkeydown="handleScoreKeydown(event,this)" oninput="updateRowTotal(this)"></td>`).join("")}
   <td class="row-total" id="total-${esc(judgeId)}-${esc(p.id)}">${total.toFixed(1)}</td>
  </tr>`;
 }
@@ -1274,6 +1364,7 @@ function showPage(nextPage){
 function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
 renderHome();
+initCloudSync();
 </script>
 </body>
 </html>
