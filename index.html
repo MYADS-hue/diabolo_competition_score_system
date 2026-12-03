@@ -36,6 +36,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .selected-project-banner{padding:14px 16px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;margin-bottom:14px}
 .project-full-list{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
 .project-full-list h3{margin:0;padding:14px 16px;background:#f8fafc;border-bottom:1px solid var(--line)}
+.assigned-project-summary{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.assigned-project-tag{display:inline-flex;padding:7px 11px;border-radius:999px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:13px;font-weight:700}
+
 .project-full-list table{margin:0}
 @media(max-width:1000px){.competition-project-board{grid-template-columns:1fr}}
 
@@ -556,7 +559,8 @@ function renderScoring(){
  pageTitle("评审输入");
 
  const judges=state.judges||[];
- const judgeOptions=judges.map(j=>`<option value="${esc(j.id)}">${esc(j.name)}</option>`).join("");
+ const activeJudge=state.activeJudgeId||"";
+ const judgeOptions=judges.map(j=>`<option value="${esc(j.id)}" ${j.id===activeJudge?"selected":""}>${esc(j.name)}</option>`).join("");
 
  document.getElementById("content").innerHTML=`
  <div class="scoring-page">
@@ -583,8 +587,17 @@ function renderScoring(){
 
 function selectScoringJudge(judgeId){
  state.activeJudgeId=judgeId;
+ state.activeScoringProject="";
  save();
- renderJudgeProjectArea();
+ renderScoring();
+}
+
+function getAssignedProjectsForJudge(judgeId){
+ const result=[];
+ (state.judgeAssignments||[]).forEach(row=>{
+  if((row.judges||[]).includes(judgeId)) result.push(row.category);
+ });
+ return result;
 }
 
 function renderJudgeProjectArea(){
@@ -593,62 +606,63 @@ function renderJudgeProjectArea(){
  const judge=state.judges?.find(j=>j.id===judgeId);
 
  if(!judge){
-  area.innerHTML=`<div class="scoring-hint">请先选择评审，系统会自动显示该评审已经安排的比赛项目。</div>`;
+  area.innerHTML=`<div class="scoring-hint">请先选择评审，系统会自动显示「评审名单」中已经安排给该评审的比赛项目及评分表。</div>`;
+  document.getElementById("scoringTableArea").innerHTML="";
   return;
  }
 
- const assigned=[];
- (state.judgeAssignments||[]).forEach(row=>{
-  if((row.judges||[]).includes(judgeId)) assigned.push(row.category);
- });
+ const assigned=getAssignedProjectsForJudge(judgeId);
 
  area.innerHTML=`
   <div class="assigned-project-title">
    <span>评审：<strong>${esc(judge.name)}</strong></span>
    <span class="assigned-count">已安排 ${assigned.length} 个项目</span>
   </div>
-  <div class="assigned-project-grid">
-   ${assigned.length?assigned.map(cat=>`
-    <button class="assigned-project-btn" onclick="selectScoringProject(${JSON.stringify(cat)})">
-     <span>${esc(cat)}</span><small>进入评分 →</small>
-    </button>`).join(""):`<div class="scoring-hint">目前没有安排给你的比赛项目，请到「选手及评审名单」设置评审。</div>`}
-  </div>`;
+  ${assigned.length?`
+   <div class="assigned-project-summary">
+    ${assigned.map(cat=>`<span class="assigned-project-tag">${esc(cat)}</span>`).join("")}
+   </div>
+  `:`<div class="scoring-hint">目前没有安排给你的比赛项目，请先到「评审名单」设置。</div>`}`;
+
+ // 选定评审后，直接显示该评审被安排的所有项目评分表
+ renderAllAssignedScoringTables(assigned,judgeId);
 }
 
-function selectScoringProject(category){
- state.activeScoringProject=category;
- save();
- renderScoringTable();
- document.querySelectorAll(".assigned-project-btn").forEach(btn=>{
-  btn.classList.toggle("selected",btn.textContent.includes(category));
- });
-}
-
-function renderScoringTable(){
+function renderAllAssignedScoringTables(assigned,judgeId){
  const area=document.getElementById("scoringTableArea");
  if(!area)return;
 
- const judgeId=state.activeJudgeId||"";
- const category=state.activeScoringProject||"";
- const judge=state.judges?.find(j=>j.id===judgeId);
-
- if(!judge||!category){
+ if(!assigned.length){
   area.innerHTML="";
   return;
  }
 
+ const judge=state.judges?.find(j=>j.id===judgeId);
+ area.innerHTML=assigned.map(category=>renderScoringTableCard(category,judgeId,judge)).join("");
+}
+
+function renderScoringTable(){
+ const judgeId=state.activeJudgeId||"";
+ const category=state.activeScoringProject||"";
+ const judge=state.judges?.find(j=>j.id===judgeId);
+ if(!judge||!category)return;
+
+ const area=document.getElementById("scoringTableArea");
+ if(area) area.innerHTML=renderScoringTableCard(category,judgeId,judge);
+}
+
+function renderScoringTableCard(category,judgeId,judge){
  const participants=state.participants.filter(p=>p.category===category);
  const assigned=(state.judgeAssignments||[]).find(x=>x.category===category);
  const judgeSlot=(assigned?.judges||[]).indexOf(judgeId)+1;
 
- area.innerHTML=`
-  <div class="card scoring-input-card">
+ return `
+  <div class="card scoring-input-card" id="score-project-${encodeURIComponent(category)}">
    <div class="scoring-title-row">
     <div>
      <div class="scoring-project-label">项目：<strong>${esc(category)}</strong></div>
      <div class="scoring-judge-label">评审：<strong>${esc(judge.name)}</strong>　<span>第 ${judgeSlot||"-"} 评审</span></div>
     </div>
-    <button class="btn" onclick="backToScoringProjects()">← 返回项目</button>
    </div>
 
    <div class="table-wrap scoring-table-wrap">
