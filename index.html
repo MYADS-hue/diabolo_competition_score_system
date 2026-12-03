@@ -261,9 +261,9 @@ function migrateParticipants(){
 }
 
 
-function scoreFor(j,p){return state.scores.find(s=>s.judge===j&&s.participant===p)}
+function scoreFor(j,p){return state.scores.find(s=>(s.j===j&&s.p===p)||(s.judge===j&&s.participant===p))}
 function deductionsFor(p){return state.deductions.filter(d=>d.participant===p).reduce((a,b)=>a+Number(b.amount),0)}
-function rawTotal(s){return criteria.reduce((a,[k])=>a+Number(s[k]||0),0)}
+function rawTotal(s){if(!s)return 0;if(Array.isArray(s.values))return s.values.reduce((a,v)=>a+Number(v||0),0);return criteria.reduce((a,[k])=>a+Number(s[k]||0),0)}
 function finalScore(j,p){const s=scoreFor(j,p);return s?rawTotal(s)-deductionsFor(p):null}
 function allFinal(p){return [1,2,3].map(j=>finalScore(j,p))}
 function avg(p){const a=allFinal(p).filter(x=>x!==null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
@@ -968,6 +968,14 @@ function judgeForSelectedProject(category,index){
  return row?.judges?.[index]||"";
 }
 
+function getAssignedProjectsForJudge(judgeId){
+ const result=[];
+ (state.judgeAssignments||[]).forEach(row=>{
+  if((row.judges||[]).includes(judgeId) && row.category) result.push(row.category);
+ });
+ return [...new Set(result)];
+}
+
 function renderScoringEntry(){
  pageTitle("评审输入");
  const judges=state.judges||[];
@@ -975,25 +983,30 @@ function renderScoringEntry(){
  const judge=judges.find(j=>j.id===judgeId);
 
  document.getElementById("content").innerHTML=`
-  <div class="card">
-   <h2>📝 评审输入</h2>
-   <p class="muted">请按照「选择评审 → 选择项目 → 进入评分页面」操作。</p>
+  <div class="scoring-page">
+   <div class="card scoring-control-card">
+    <div class="scoring-title-row">
+     <div>
+      <h2>📝 评审输入</h2>
+      <div class="muted">请按照「① 选择评审 → ② 选择项目 → ③ 评分页面」操作。</div>
+     </div>
+    </div>
 
-   <div class="field" style="max-width:420px;margin-top:16px">
-    <label>① 选择评审</label>
-    <select id="scoringJudgeSelect" onchange="selectScoringJudge(this.value)">
-     <option value="">请选择评审</option>
-     ${judges.map(j=>`<option value="${esc(j.id)}" ${j.id===judgeId?"selected":""}>${esc(j.name)}</option>`).join("")}
-    </select>
+    <div class="field" style="max-width:420px;margin-top:18px">
+     <label>① 选择评审</label>
+     <select id="scoringJudgeSelect" onchange="selectScoringJudge(this.value)">
+      <option value="">请选择评审</option>
+      ${judges.map(j=>`<option value="${esc(j.id)}" ${j.id===judgeId?"selected":""}>${esc(j.name)}</option>`).join("")}
+     </select>
+    </div>
    </div>
-  </div>
 
-  ${judge ? renderScoringProjectPicker(judge) : `
-   <div class="card" style="margin-top:18px">
-    <div class="scoring-hint">请先选择评审，系统会显示该评审负责的比赛项目。</div>
-   </div>
-  `}
- `;
+   ${judge ? renderScoringProjectPicker(judge) : `
+    <div class="card" style="margin-top:18px">
+     <div class="scoring-hint">请先选择评审，系统会自动筛选并显示该评审负责的比赛项目。</div>
+    </div>
+   `}
+  </div>`;
 }
 
 function renderScoringProjectPicker(judge){
@@ -1011,9 +1024,10 @@ function renderScoringProjectPicker(judge){
    ${assigned.length ? `
     <div class="assigned-project-grid" style="margin-top:16px">
      ${assigned.map(category=>{
-      const count=state.participants.filter(p=>participantInCategory(p,category)).length;
+      const count=(state.participants||[]).filter(p=>participantInCategory(p,category)).length;
+      const safeCategory=String(category).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
       return `
-       <button class="assigned-project-card" onclick="selectScoringProject('${String(category).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}')">
+       <button type="button" class="assigned-project-card" onclick="selectScoringProject('${safeCategory}')">
         <div class="assigned-project-card-title">${esc(category)}</div>
         <div class="assigned-project-card-meta">${count} 位参赛选手</div>
         <div class="assigned-project-card-action">进入评分 →</div>
@@ -1021,29 +1035,33 @@ function renderScoringProjectPicker(judge){
      }).join("")}
     </div>
    ` : `
-    <div class="scoring-hint">这个评审目前没有安排项目，请先到「评审名单」设置。</div>
+    <div class="scoring-hint">这个评审目前没有安排项目，请先到「评审名单」设置项目评审。</div>
    `}
-  </div>
- `;
+  </div>`;
 }
 
 function selectScoringJudge(judgeId){
- state.activeJudgeId=judgeId;
+ state.activeJudgeId=judgeId||"";
  state.activeScoringProject="";
  save();
  showPage("scoring");
+ window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function selectScoringProject(category){
+ const judgeId=state.activeJudgeId||"";
+ if(!judgeId || !getAssignedProjectsForJudge(judgeId).includes(category)) return;
  state.activeScoringProject=category;
  save();
  showPage("scoringDetail");
+ window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function backToScoringProjects(){
  state.activeScoringProject="";
  save();
  showPage("scoring");
+ window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function renderScoringPage(){
@@ -1052,50 +1070,70 @@ function renderScoringPage(){
  const category=state.activeScoringProject||"";
  const judge=state.judges?.find(j=>j.id===judgeId);
 
- if(!judge || !category){
+ if(!judge || !category || !getAssignedProjectsForJudge(judgeId).includes(category)){
+  state.activeScoringProject="";
   showPage("scoring");
   return;
  }
 
+ const assignment=(state.judgeAssignments||[]).find(x=>x.category===category);
+ const judgeSlot=(assignment?.judges||[]).indexOf(judgeId)+1;
+ const count=(state.participants||[]).filter(p=>participantInCategory(p,category)).length;
+
  document.getElementById("content").innerHTML=`
-  <div class="card">
-   <div class="actions" style="margin-top:0;margin-bottom:14px">
-    <button class="btn" onclick="backToScoringProjects()">← 返回项目选择</button>
-   </div>
-   <div class="scoring-title-row">
-    <div>
-     <div class="scoring-project-label">③ 评分页面</div>
-     <h2 style="margin:6px 0">${esc(category)}</h2>
-     <div class="scoring-judge-label">评审：<strong>${esc(judge.name)}</strong></div>
+  <div class="scoring-page">
+   <div class="card">
+    <div class="actions" style="margin-top:0;margin-bottom:14px">
+     <button class="btn" onclick="backToScoringProjects()">← 返回项目选择</button>
+    </div>
+    <div class="scoring-title-row">
+     <div>
+      <div class="scoring-project-label">③ 评分页面</div>
+      <h2 style="margin:6px 0">${esc(category)}</h2>
+      <div class="scoring-judge-label">评审：<strong>${esc(judge.name)}</strong>　·　第 ${judgeSlot||"-"} 评审　·　${count} 位选手</div>
+     </div>
+    </div>
+    <div class="notice" style="margin-top:14px">
+     ⌨️ 输入分数后按 <strong>Enter</strong> 自动跳到下一个评分格；↑ / ↓ 可移动；每格支持 0.5 分。
+    </div>
+    <div id="scoringTableArea" style="margin-top:16px">
+     ${renderScoringTableCard(category,judgeId,judge)}
     </div>
    </div>
+  </div>`;
+}
 
-   <div class="notice" style="margin-top:14px">
-    ⌨️ 输入分数后按 <strong>Enter</strong> 自动跳到下一个评分格；↑ / ↓ 可移动。
-   </div>
-
-   <div id="scoringTableArea" style="margin-top:16px">
-    ${renderScoringTableCard(category,judgeId,judge)}
-   </div>
+function renderScoringTableCard(category,judgeId,judge){
+ const participants=(state.participants||[]).filter(p=>participantInCategory(p,category));
+ const maxes=[35,20,20,15,10];
+ return `
+  <div class="table-wrap scoring-table-wrap">
+   <table class="scoring-table">
+    <thead>
+     <tr>
+      <th>队伍</th>
+      <th>选手</th>
+      <th>技术难度<br><small>35</small></th>
+      <th>舞台效果<br><small>20</small></th>
+      <th>流畅度<br><small>20</small></th>
+      <th>创意<br><small>15</small></th>
+      <th>服装<br><small>10</small></th>
+      <th>总分</th>
+     </tr>
+    </thead>
+    <tbody>
+     ${participants.length ? participants.map(p=>renderScoreRow(p,judgeId)).join("") : `<tr><td colspan="8" class="empty">这个比赛项目目前没有参赛选手</td></tr>`}
+    </tbody>
+   </table>
   </div>
- `;
-}
-
-function renderJudgeProjectArea(){
- renderScoring();
-}
-
-function renderAllAssignedScoringTables(assigned,judgeId){
- renderScoring();
-}
-
-function renderScoringTable(){
- renderScoringDetail();
+  <div class="scoring-note">五项合计满分 100 分；失误扣分在「失误扣分」页面独立记录，不重复扣分。</div>`;
 }
 
 function getScoreValue(judgeId,pid,criterionIndex){
- const s=state.scores.find(x=>x.j===judgeId&&x.p===pid);
- return s?.values?.[criterionIndex]??"";
+ const s=state.scores.find(x=>(x.j===judgeId&&x.p===pid)||(x.judge===judgeId&&x.participant===pid));
+ if(!s) return "";
+ if(Array.isArray(s.values)) return s.values[criterionIndex]??"";
+ return [s.技术难度,s.舞台效果,s.流畅度,s.创意,s.服装][criterionIndex]??"";
 }
 
 function renderScoreRow(p,judgeId){
@@ -1110,23 +1148,43 @@ function renderScoreRow(p,judgeId){
  </tr>`;
 }
 
-
 function updateScore(judgeId,pid,index,value){
  const maxes=[35,20,20,15,10];
  let v=parseFloat(value);
  if(isNaN(v))v=0;
  v=Math.max(0,Math.min(maxes[index],v));
  v=Math.round(v*2)/2;
-
  let s=state.scores.find(x=>x.j===judgeId&&x.p===pid);
- if(!s){s={j:judgeId,p:pid,values:[0,0,0,0,0]};state.scores.push(s);}
+ if(!s){
+  s={j:judgeId,p:pid,values:[0,0,0,0,0]};
+  state.scores.push(s);
+ }
  s.values[index]=v;
  save();
-
  const input=document.activeElement;
- if(input&&input.classList.contains("score-cell")&&String(input.value)!==String(v))input.value=v;
+ if(input&&input.classList.contains("score-cell")&&String(input.value)!==String(v)) input.value=v;
  const totalEl=document.getElementById(`total-${judgeId}-${pid}`);
- if(totalEl)totalEl.textContent=s.values.reduce((a,x)=>a+(parseFloat(x)||0),0).toFixed(1);
+ if(totalEl) totalEl.textContent=s.values.reduce((a,x)=>a+(parseFloat(x)||0),0).toFixed(1);
+}
+
+function handleScoreKeydown(e,input){
+ if(e.key!=="Enter" && e.key!=="ArrowDown" && e.key!=="ArrowUp") return;
+ e.preventDefault();
+ updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
+ focusScoreCell(input,e.key==="ArrowUp"?-1:1);
+}
+
+function focusScoreCell(input,direction=1){
+ const selector=`.score-cell[data-jpid="${CSS.escape(input.dataset.jpid)}"]`;
+ const cells=[...document.querySelectorAll(selector)];
+ const idx=cells.indexOf(input);
+ const next=cells[idx+direction];
+ if(next) setTimeout(()=>{next.focus();next.select?.()},30);
+}
+
+function handleScoreChange(input){
+ updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
+ focusScoreCell(input,1);
 }
 
 function updateRowTotal(input){
@@ -1137,13 +1195,6 @@ function updateRowTotal(input){
  total.forEach(x=>sum+=parseFloat(x.value)||0);
  const cell=row.querySelector(".row-total");
  if(cell)cell.textContent=sum.toFixed(1);
-}
-
-function backToScoringProjects(){
- state.activeScoringProject="";
- save();
- renderJudgeProjectArea();
- document.getElementById("scoringTableArea").innerHTML="";
 }
 
 function renderDeductions(){
