@@ -31,6 +31,19 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .competition-project-item:hover{border-color:#2563eb;background:#eff6ff;color:#1d4ed8;transform:translateY(-1px)}
 .competition-project-item b{font-size:12px;white-space:nowrap;color:#64748b}
 .participant-project-select{margin-bottom:16px;padding:15px;background:#f8fafc;border:1px solid var(--line);border-radius:12px}
+ .participant-overview{display:flex;flex-direction:column;gap:22px}
+ .participant-group-overview{border:1px solid var(--line);border-radius:16px;padding:16px;background:#fbfcff}
+ .participant-group-title{font-size:20px;font-weight:800;margin-bottom:14px}
+ .participant-project-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+ .participant-project-clickable{cursor:pointer}.participant-project-clickable:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.08)}
+ .participant-project-card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+ .participant-project-card-head{padding:14px 16px;background:#f5f8ff;border-bottom:1px solid var(--line)}
+ .participant-project-card-head h3{margin:0 0 5px;font-size:16px}
+ .participant-project-card-head span{font-size:13px;color:var(--muted)}
+ .participant-project-card table{margin:0;border:0}
+ .participant-project-card th,.participant-project-card td{padding:10px 12px}
+ .participant-project-card .empty{padding:18px}
+ @media(max-width:900px){.participant-project-grid{grid-template-columns:1fr}}
 .participant-category-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
 .participant-category-field{padding:14px;border:1px solid var(--line);border-radius:12px;background:#f8fafc}
 .participant-category-field label{display:block;font-weight:800;margin-bottom:8px}
@@ -329,14 +342,69 @@ function participantCategories(){
 
 function renderParticipants(){
  pageTitle("选手完整名单");
- const cats=participantCategories();
- const selected=state.activeParticipantCategory || state.competition.category || cats[0]?.name || "";
- const list=state.participants.filter(p=>participantInCategory(p,selected));
+
+ const active=state.activeParticipantCategory||"";
+
+ // 从比赛管理点击项目后，进入该项目的选手名单
+ if(active){
+  const list=state.participants.filter(p=>participantInCategory(p,active));
+  document.getElementById("content").innerHTML=`
+  <div class="card">
+   <div class="list-section-head">
+    <div>
+     <h2>👥 选手完整名单</h2>
+     <div class="section-desc">选手完整名单　›　${esc(active)}</div>
+    </div>
+    <div class="top-actions">
+     <button class="btn" onclick="showParticipantOverview()">← 返回项目总览</button>
+     <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
+     <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
+     <button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
+     <input id="participantFile" type="file" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
+    </div>
+   </div>
+
+   <div class="selected-project-banner">
+    当前项目：<strong>${esc(active)}</strong>　·　共 ${list.length} 位选手 / 队伍
+   </div>
+
+   <div class="project-full-list">
+    <h3>📋 ${esc(active)} · 选手名单</h3>
+    <table>
+     <thead><tr><th>队伍</th><th>选手名字</th></tr></thead>
+     <tbody>
+      ${list.length
+       ? list.map(p=>`<tr>
+          <td>${esc(p.team||"")}</td>
+          <td>${esc(p.name||"")}</td>
+         </tr>`).join("")
+       : `<tr><td colspan="2" class="empty">这个项目目前没有参赛选手</td></tr>`
+      }
+     </tbody>
+    </table>
+   </div>
+
+   <div id="participantFormWrap"></div>
+  </div>`;
+  return;
+ }
+
+ // 默认：总览所有比赛项目
+ const projectSections=competitionGroups.map(group=>({
+  group:group.name,
+  items:group.items.map(category=>({
+   category,
+   participants:state.participants.filter(p=>participantInCategory(p,category))
+  }))
+ }));
 
  document.getElementById("content").innerHTML=`
  <div class="card">
   <div class="list-section-head">
-   <div><h2>👥 选手完整名单</h2><div class="section-desc">每位选手可同时参加个人、双人及团体项目</div></div>
+   <div>
+    <h2>👥 选手完整名单</h2>
+    <div class="section-desc">总览所有比赛项目及参与项目的选手</div>
+   </div>
    <div class="top-actions">
     <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
     <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
@@ -345,36 +413,35 @@ function renderParticipants(){
    </div>
   </div>
 
-  <div class="participant-project-select">
-   <label>查看指定项目</label>
-   <select id="participantProjectSelect" onchange="selectParticipantProject(this.value)">
-    ${competitionGroups.map(g=>`<optgroup label="${esc(g.name)}">${g.items.map(cat=>`<option value="${esc(cat)}" ${cat===selected?"selected":""}>${esc(cat)}</option>`).join("")}</optgroup>`).join("")}
-   </select>
-  </div>
-
-  <div class="selected-project-banner">
-   当前项目：<strong>${esc(selected)}</strong>　·　共 ${list.length} 位选手 / 队伍
-  </div>
-
-  <div class="project-full-list">
-   <h3>📋 ${esc(selected)} · 选手名单</h3>
-   <table>
-    <thead><tr><th>队伍</th><th>选手名字</th><th>联络号码</th><th>个人舞台赛</th><th>双人舞台赛</th><th>团体赛</th><th>操作</th></tr></thead>
-    <tbody>
-     ${list.length?list.map(p=>`<tr>
-      <td>${esc(p.team||"")}</td>
-      <td>${esc(p.name||"")}</td>
-      <td>${esc(p.phone||"")}</td>
-      <td>${esc(p.personalCategory||"—")}</td>
-      <td>${esc(p.doubleCategory||"—")}</td>
-      <td>${esc(p.teamCategory||"—")}</td>
-      <td>
-       <button class="btn btn-small" onclick="editParticipant('${esc(p.id)}')">编辑</button>
-       <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(p.id)}')">删除</button>
-      </td>
-     </tr>`).join(""):`<tr><td colspan="7" class="empty">这个项目目前没有参赛选手</td></tr>`}
-    </tbody>
-   </table>
+  <div class="participant-overview">
+   ${projectSections.map(group=>`
+    <div class="participant-group-overview">
+     <div class="participant-group-title">${esc(group.group)}</div>
+     <div class="participant-project-grid">
+      ${group.items.map(item=>`
+       <div class="participant-project-card participant-project-clickable" onclick="selectParticipantProject('${esc(item.category)}')">
+        <div class="participant-project-card-head">
+         <div>
+          <h3>📋 ${esc(item.category)}</h3>
+          <span>${item.participants.length} 位选手 / 队伍</span>
+         </div>
+        </div>
+        <div class="table-wrap">
+         <table>
+          <thead><tr><th>队伍</th><th>选手名字</th></tr></thead>
+          <tbody>
+           ${item.participants.length
+            ? item.participants.map(p=>`<tr><td>${esc(p.team||"")}</td><td>${esc(p.name||"")}</td></tr>`).join("")
+            : `<tr><td colspan="2" class="empty">目前没有参赛选手</td></tr>`
+           }
+          </tbody>
+         </table>
+        </div>
+       </div>
+      `).join("")}
+     </div>
+    </div>
+   `).join("")}
   </div>
 
   <div id="participantFormWrap"></div>
@@ -384,6 +451,12 @@ function renderParticipants(){
 function selectParticipantProject(category){
  state.activeParticipantCategory=category;
  state.competition.category=category;
+ save();
+ showPage("participants");
+}
+
+function showParticipantOverview(){
+ state.activeParticipantCategory="";
  save();
  renderParticipants();
 }
