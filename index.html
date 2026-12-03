@@ -174,7 +174,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .scoring-table th:nth-child(6),
 .scoring-table th:nth-child(7){width:11%}
 .scoring-table th:nth-child(8){width:13%}
-.score-cell{width:68px;height:42px;font-size:15px;border:1px solid #cbd5e1;border-radius:7px}
+.score-cell{width:68px;height:42px;font-size:15px;border:1px solid #cbd5e1;border-radius:7px;text-align:center;-moz-appearance:textfield}.score-cell::-webkit-outer-spin-button,.score-cell::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .scoring-table tbody tr:hover{background:#f8fafc}
 .scoring-note{padding-top:2px}
 
@@ -1201,7 +1201,7 @@ function renderScoreRow(p,judgeId){
  return `<tr>
   <td>${esc(p.team||"")}</td>
   <td class="score-player-name">${esc(p.name||"")}</td>
-  ${maxes.map((max,i)=>`<td><input class="score-cell" type="number" min="0" max="${max}" step="0.5" value="${values[i]}" data-jpid="${esc(judgeId)}-${esc(p.id)}" data-judge="${esc(judgeId)}" data-pid="${esc(p.id)}" data-index="${i}" onchange="handleScoreChange(this)" onkeydown="handleScoreKeydown(event,this)" inputmode="decimal" oninput="updateRowTotal(this)"></td>`).join("")}
+  ${maxes.map((max,i)=>`<td><input class="score-cell" type="number" min="0" max="${max}" step="0.5" value="${values[i] || 0}" data-jpid="${esc(judgeId)}-${esc(p.id)}" data-judge="${esc(judgeId)}" data-pid="${esc(p.id)}" data-index="${i}" onfocus="handleScoreFocus(this)" onblur="handleScoreBlur(this)" onkeydown="handleScoreKeydown(event,this)" inputmode="decimal" enterkeyhint="next" oninput="updateRowTotal(this)"></td>`).join("")}
   <td class="row-total" id="total-${esc(judgeId)}-${esc(p.id)}">${total.toFixed(1)}</td>
  </tr>`;
 }
@@ -1225,6 +1225,23 @@ function updateScore(judgeId,pid,index,value){
  if(totalEl) totalEl.textContent=s.values.reduce((a,x)=>a+(parseFloat(x)||0),0).toFixed(1);
 }
 
+function handleScoreFocus(input){
+ // 每个评分格默认显示 0；进入格子后自动清空 0，让评审直接输入数字。
+ if(Number(input.value)===0) input.value="";
+ // 保持手机键盘开启，同时把光标放在输入位置。
+ setTimeout(()=>{
+  if(document.activeElement===input){
+   try{ input.setSelectionRange(input.value.length,input.value.length); }catch(_){}
+  }
+ },0);
+}
+
+function handleScoreBlur(input){
+ // 离开空白评分格时恢复显示 0，并保存为 0。
+ if(String(input.value).trim()==="") input.value="0";
+ updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
+}
+
 function handleScoreKeydown(e,input){
  if(e.key!=="Enter" && e.key!=="ArrowDown" && e.key!=="ArrowUp") return;
  e.preventDefault();
@@ -1237,12 +1254,12 @@ function focusScoreCell(input,direction=1){
  const cells=[...document.querySelectorAll(selector)];
  const idx=cells.indexOf(input);
  const next=cells[idx+direction];
- if(next) setTimeout(()=>{next.focus();next.select?.()},30);
-}
-
-function handleScoreChange(input){
- updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
- focusScoreCell(input,1);
+ if(next){
+  // 直接把焦点交给下一个评分格，不主动 blur，避免手机键盘收起。
+  setTimeout(()=>{
+   next.focus({preventScroll:true});
+  },0);
+ }
 }
 
 function updateRowTotal(input){
