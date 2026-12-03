@@ -1028,12 +1028,12 @@ function chineseNumberToArabic(text){
  if(s.includes("百")){
   const parts=s.split("百");
   const left=parts[0]||"一";
-  n+=(map[left]??parseInt(left,10)||0)*100;
+  n+=((map[left]??parseInt(left,10)??0))*100;
   s=parts[1]||"";
  }
  if(s.includes("十")){
   const parts=s.split("十");
-  const tens=parts[0]?((map[parts[0]]??parseInt(parts[0],10))||0):1;
+  const tens=parts[0]?((map[parts[0]]??parseInt(parts[0],10)??0)):1;
   n+=tens*10;
   s=parts[1]||"";
  }else if(s){
