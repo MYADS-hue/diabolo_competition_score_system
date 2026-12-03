@@ -215,6 +215,63 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
   .scoring-note{font-size:9px;line-height:1.3;margin-top:5px}
 }
 
+
+/* ===== 评分页面最终排版 ===== */
+.scoring-page{width:100%;max-width:1380px;margin:0 auto}
+.scoring-page>.card{padding:22px 24px}
+.scoring-page .scoring-title-row{margin-bottom:12px}
+.scoring-page h2{font-size:25px;line-height:1.25}
+.scoring-table-wrap{overflow:hidden;border:1px solid #e5e7eb;border-radius:12px}
+.scoring-table{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse}
+.scoring-table th{height:54px;padding:8px 10px;background:#f8fafc;font-size:14px;white-space:nowrap}
+.scoring-table th small{font-size:11px;color:#64748b}
+.scoring-table td{height:64px;padding:8px 10px;text-align:center;border-top:1px solid #eef2f7}
+.scoring-table td:first-child{text-align:left;width:14%;padding-left:18px}
+.scoring-table td:nth-child(2){text-align:left;width:14%;font-weight:700}
+.scoring-table th:nth-child(3),.scoring-table th:nth-child(4),.scoring-table th:nth-child(5),.scoring-table th:nth-child(6),.scoring-table th:nth-child(7){width:11%}
+.scoring-table th:nth-child(8){width:9%}
+.score-cell{width:82px;height:42px;margin:auto;padding:0 6px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;text-align:center;font-size:16px;font-weight:600;outline:none;box-sizing:border-box;-moz-appearance:textfield}
+.score-cell:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.13);background:#eff6ff}
+.row-total{font-size:18px;font-weight:800}
+.scoring-note{font-size:12px;color:#64748b;margin-top:10px}
+
+@media(min-width:1200px){
+ .scoring-page>.card{padding:24px 28px}
+ .scoring-table th{font-size:15px;height:58px}
+ .scoring-table td{height:68px;font-size:14px}
+ .score-cell{width:90px;height:44px;font-size:17px}
+}
+
+@media(max-width:650px){
+ body:has(.scoring-page){overflow:hidden}
+ body:has(.scoring-page) .sidebar{display:none}
+ body:has(.scoring-page) .main{margin-left:0;padding:6px 6px 8px;height:100dvh;overflow:hidden}
+ body:has(.scoring-page) .topbar{margin-bottom:5px;min-height:28px}
+ body:has(.scoring-page) .topbar h1{font-size:20px}
+ body:has(.scoring-page) .topbar .status{font-size:9px;padding:4px 6px}
+ .scoring-page{max-width:none}
+ .scoring-page>.card{padding:7px 5px;border-radius:10px;box-shadow:none}
+ .scoring-page .actions{margin-bottom:5px!important}
+ .scoring-page .actions .btn{padding:6px 9px;font-size:11px}
+ .scoring-page .scoring-title-row{margin-bottom:4px}
+ .scoring-page .scoring-project-label{font-size:11px;margin-bottom:1px}
+ .scoring-page h2{font-size:16px!important;margin:1px 0!important}
+ .scoring-page .scoring-judge-label{font-size:10px}
+ .scoring-page .notice{margin-top:5px!important;padding:5px 7px;font-size:9px;line-height:1.25}
+ .scoring-table-wrap{border-radius:8px}
+ .scoring-table{font-size:9px}
+ .scoring-table th{height:42px;padding:3px 1px;font-size:8px;line-height:1.1}
+ .scoring-table th small{font-size:7px}
+ .scoring-table td{height:48px;padding:2px 1px;font-size:9px}
+ .scoring-table td:first-child{width:13%;padding-left:3px}
+ .scoring-table td:nth-child(2){width:13%;word-break:break-all}
+ .scoring-table th:nth-child(3),.scoring-table th:nth-child(4),.scoring-table th:nth-child(5),.scoring-table th:nth-child(6),.scoring-table th:nth-child(7){width:11.5%}
+ .scoring-table th:nth-child(8){width:8.5%}
+ .score-cell{width:100%;height:34px;padding:0 1px;font-size:12px;border-radius:5px}
+ .row-total{font-size:11px}
+ .scoring-note{font-size:8px;margin-top:4px;line-height:1.2}
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1201,7 +1258,7 @@ function renderScoreRow(p,judgeId){
  return `<tr>
   <td>${esc(p.team||"")}</td>
   <td class="score-player-name">${esc(p.name||"")}</td>
-  ${maxes.map((max,i)=>`<td><input class="score-cell" type="number" min="0" max="${max}" step="0.5" value="${values[i] || 0}" data-jpid="${esc(judgeId)}-${esc(p.id)}" data-judge="${esc(judgeId)}" data-pid="${esc(p.id)}" data-index="${i}" onfocus="handleScoreFocus(this)" onblur="handleScoreBlur(this)" onkeydown="handleScoreKeydown(event,this)" inputmode="decimal" enterkeyhint="next" oninput="updateRowTotal(this)"></td>`).join("")}
+  ${maxes.map((max,i)=>`<td><input class="score-cell" type="text" value="${values[i] || 0}" data-max="${max}" data-jpid="${esc(judgeId)}-${esc(p.id)}" data-judge="${esc(judgeId)}" data-pid="${esc(p.id)}" data-index="${i}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="decimal" enterkeyhint="next" onfocus="handleScoreFocus(this)" onblur="handleScoreBlur(this)" onkeydown="handleScoreKeydown(event,this)" oninput="handleScoreInput(this)"></td>`).join("")}
   <td class="row-total" id="total-${esc(judgeId)}-${esc(p.id)}">${total.toFixed(1)}</td>
  </tr>`;
 }
@@ -1226,18 +1283,23 @@ function updateScore(judgeId,pid,index,value){
 }
 
 function handleScoreFocus(input){
- // 每个评分格默认显示 0；进入格子后自动清空 0，让评审直接输入数字。
- if(Number(input.value)===0) input.value="";
- // 保持手机键盘开启，同时把光标放在输入位置。
- setTimeout(()=>{
-  if(document.activeElement===input){
-   try{ input.setSelectionRange(input.value.length,input.value.length); }catch(_){}
-  }
- },0);
+ // 格子平时显示 0；进入后清掉 0，直接输入数字。
+ if(String(input.value).trim()==="0") input.value="";
+ // 不主动 select / blur，保持手机键盘开启。
+}
+
+function handleScoreInput(input){
+ // 输入过程中实时保存，避免依赖 blur；同时只保留数字和一个小数点。
+ let raw=String(input.value).replace(/[^0-9.]/g,"");
+ const parts=raw.split(".");
+ if(parts.length>2) raw=parts[0]+"."+parts.slice(1).join("");
+ input.value=raw;
+ updateRowTotal(input);
+ if(raw!=="") updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),raw);
 }
 
 function handleScoreBlur(input){
- // 离开空白评分格时恢复显示 0，并保存为 0。
+ // 离开空白格时恢复 0。
  if(String(input.value).trim()==="") input.value="0";
  updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
 }
@@ -1245,8 +1307,12 @@ function handleScoreBlur(input){
 function handleScoreKeydown(e,input){
  if(e.key!=="Enter" && e.key!=="ArrowDown" && e.key!=="ArrowUp") return;
  e.preventDefault();
- updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
- focusScoreCell(input,e.key==="ArrowUp"?-1:1);
+ e.stopPropagation();
+ // 先保存当前格；不要重新渲染页面。
+ const value=String(input.value).trim()===""?"0":input.value;
+ updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),value);
+ const direction=e.key==="ArrowUp"?-1:1;
+ focusScoreCell(input,direction);
 }
 
 function focusScoreCell(input,direction=1){
@@ -1254,22 +1320,10 @@ function focusScoreCell(input,direction=1){
  const cells=[...document.querySelectorAll(selector)];
  const idx=cells.indexOf(input);
  const next=cells[idx+direction];
- if(next){
-  // 直接把焦点交给下一个评分格，不主动 blur，避免手机键盘收起。
-  setTimeout(()=>{
-   next.focus({preventScroll:true});
-  },0);
- }
-}
-
-function updateRowTotal(input){
- const row=input.closest("tr");
- if(!row)return;
- const total=row.querySelectorAll(".score-cell");
- let sum=0;
- total.forEach(x=>sum+=parseFloat(x.value)||0);
- const cell=row.querySelector(".row-total");
- if(cell)cell.textContent=sum.toFixed(1);
+ if(!next) return;
+ // 关键：同步切换焦点，不用 setTimeout，避免 Android/iOS 因异步 focus 把软键盘收起。
+ next.focus({preventScroll:true});
+ if(String(next.value).trim()==="0") next.value="";
 }
 
 function renderDeductions(){
