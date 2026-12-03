@@ -227,48 +227,41 @@ function renderHome(){
 }
 function renderCompetition(){
  pageTitle("比赛管理");
- const activeIndex=Math.max(0,competitionGroups.findIndex(g=>g.items.includes(state.competition.category)));
  document.getElementById("content").innerHTML=`<div class="card"><h2>⚙️ 比赛设置</h2>
  <div class="row">
   <div class="field"><label>比赛名称</label><input id="compName" value="${esc(state.competition.name)}"></div>
   <div class="field"><label>评审人数</label><input value="3" disabled></div>
  </div>
-
- <div class="category-filter-wrap">
-  <div class="field-label">比赛项目</div>
-  <div class="category-filters">
-   ${competitionGroups.map((g,i)=>`
-    <div class="category-filter-card ${i===activeIndex?"active":""}" id="categoryCard${i}">
-     <button type="button" class="category-filter-btn" onclick="toggleCategoryFilter(${i})">${esc(g.name)}</button>
-     <div class="category-filter-options">
-      ${g.items.map(x=>`<button type="button" class="sub-category-btn ${state.competition.category===x?"selected":""}" onclick="selectCompetitionCategory(${JSON.stringify(x)},${i})">${esc(x)}</button>`).join("")}
-     </div>
-    </div>`).join("")}
-  </div>
-  <div class="selected-category">目前选择：<strong id="selectedCategoryText">${esc(state.competition.category)}</strong></div>
-  <input type="hidden" id="compCat" value="${esc(state.competition.category)}">
- </div>
-
  <div class="actions"><button class="btn btn-primary" onclick="saveComp()">保存比赛设置</button><button class="btn btn-danger" onclick="resetAll()">清除本机测试数据</button></div>
- <div class="notice" style="margin-top:16px">现在将「个人舞台赛 / 双人舞台赛 / 团体舞台赛」分成3个独立 Filter。点击大类别后，只显示该类别的比赛项目。</div>
+ </div>
+ <div class="competition-project-board">
+  ${competitionGroups.map(g=>`
+   <div class="competition-project-column">
+    <div class="competition-project-title">${esc(g.name)}</div>
+    <div class="competition-project-list">
+     ${g.items.map(cat=>{
+       const count=state.participants.filter(p=>p.category===cat).length;
+       return `<button class="competition-project-item" onclick="openProjectParticipants(${JSON.stringify(cat)})">
+        <span>${esc(cat)}</span><b>${count} 人</b>
+       </button>`;
+     }).join("")}
+    </div>
+   </div>`).join("")}
  </div>`;
 }
 
-function toggleCategoryFilter(index){
- document.querySelectorAll(".category-filter-card").forEach((el,i)=>el.classList.toggle("active",i===index));
-}
-
-function selectCompetitionCategory(category,index){
+function openProjectParticipants(category){
  state.competition.category=category;
- document.getElementById("compCat").value=category;
- document.getElementById("selectedCategoryText").textContent=category;
- document.querySelectorAll(".category-filter-card").forEach((el,i)=>el.classList.toggle("active",i===index));
- document.querySelectorAll(".sub-category-btn").forEach(btn=>btn.classList.toggle("selected",btn.textContent.trim()===category));
+ save();
+ showPage("participants");
+ setTimeout(()=>{
+  const el=document.getElementById("projectBlock-"+encodeURIComponent(category));
+  if(el)el.scrollIntoView({behavior:"smooth",block:"start"});
+ },80);
 }
 
 function saveComp(){
  state.competition.name=document.getElementById("compName").value.trim();
- state.competition.category=document.getElementById("compCat").value;
  save();
  renderHome();
  alert("比赛设置已保存");
@@ -282,82 +275,57 @@ function participantCategories(){
 function renderParticipants(){
  pageTitle("选手及评审名单");
  const cats=participantCategories();
- const activeCat=state.competition.category || cats[0].name;
-
  document.getElementById("content").innerHTML=`
- <div class="dual-list-layout">
-  <div class="list-section participant-section">
-   <div class="list-section-head">
-    <div>
-     <h2>👥 选手名单</h2>
-     <div class="section-desc">管理参赛队伍、选手、项目及号码</div>
-    </div>
+ <div class="list-section participant-section standalone-participants">
+  <div class="list-section-head">
+   <div><h2>👥 选手名单</h2><div class="section-desc">所有比赛项目及选手统一列明</div></div>
+   <div class="top-actions">
+    <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
+    <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
+    <button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
+    <input id="participantFile" type="file" accept=".csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
    </div>
-   <div class="card inner-card">
-    <div class="top-actions">
-     <button class="btn btn-primary" onclick="importParticipants()">📥 导入资料</button>
-     <button class="btn" onclick="downloadParticipantTemplate()">📄 下载模版</button>
-     <button class="btn btn-success" onclick="openParticipantForm()">➕ 新增选手</button>
-     <input id="participantFile" type="file" accept=".csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
-    </div>
-    <div class="participant-filter">
-     <label>选择项目</label>
-     <select id="participantCategoryFilter" onchange="filterParticipantsByCategory(this.value)">
-      ${competitionGroups.map(g=>`<optgroup label="${esc(g.name)}">${g.items.map(x=>`<option value="${esc(x)}" ${activeCat===x?"selected":""}>${esc(x)}</option>`).join("")}</optgroup>`).join("")}
-     </select>
-    </div>
-    <div class="table-wrap">
-     <table>
-      <thead><tr><th>号码</th><th>队伍</th><th>选手名字</th><th>参与项目</th><th>操作</th></tr></thead>
-      <tbody id="participantTableBody"></tbody>
-     </table>
-    </div>
-    <div class="muted" id="participantCount"></div>
-   </div>
-   <div id="participantFormWrap"></div>
   </div>
+  <div class="all-projects-list">
+   ${competitionGroups.map(g=>`
+    <div class="participant-group">
+     <div class="participant-group-title">${esc(g.name)}</div>
+     ${g.items.map(cat=>{
+       const list=state.participants.filter(p=>p.category===cat);
+       return `<div class="project-participant-block" id="projectBlock-${encodeURIComponent(cat)}">
+        <div class="project-participant-title"><span>${esc(cat)}</span><b>${list.length} 人</b></div>
+        <div class="table-wrap"><table><thead><tr><th>号码</th><th>队伍</th><th>选手名字</th><th>操作</th></tr></thead><tbody>
+         ${list.length?list.map(p=>`<tr><td><strong>${esc(p.number||p.id||"")}</strong></td><td>${esc(p.team||"")}</td><td>${esc(p.name||"")}</td><td><button class="btn btn-small" onclick="editParticipant('${esc(p.id)}')">编辑</button> <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(p.id)}')">删除</button></td></tr>`).join(""):`<tr><td colspan="4" class="empty">目前没有参赛选手</td></tr>`}
+        </tbody></table></div>
+       </div>`;
+     }).join("")}
+    </div>`).join("")}
+  </div>
+  <div id="participantFormWrap"></div>
+ </div>
 
-  <div class="list-section judge-section">
-   <div class="list-section-head">
-    <div>
-     <h2>⚖️ 评审名单</h2>
-     <div class="section-desc">设置每个项目的 3 位评审</div>
-    </div>
+ <div class="list-section judge-section standalone-judges">
+  <div class="list-section-head">
+   <div><h2>⚖️ 评审名单</h2><div class="section-desc">管理评审资料及各项目评审安排</div></div>
+   <div class="top-actions">
+    <button class="btn btn-primary" onclick="importJudges()">📥 导入名单</button>
+    <button class="btn" onclick="downloadJudgeTemplate()">📄 模版下载</button>
     <button class="btn btn-success" onclick="openJudgeForm()">➕ 增加评审</button>
+    <input id="judgeFile" type="file" accept=".csv,.txt" style="display:none" onchange="handleJudgeFile(this.files[0])">
    </div>
-
-   <div class="card inner-card" id="judgeFormWrap"></div>
-
-   <div class="card inner-card">
-    <div class="judge-project-header">
-     <h3>各项目评审安排</h3>
-     <div class="section-desc">每个项目必须指定 3 位评审；可使用 Filter 选择已有评审。</div>
-    </div>
-    <div class="judge-project-list">
-     ${competitionGroups.map(g=>`
-      <div class="judge-group">
-       <div class="judge-group-title">${esc(g.name)}</div>
-       ${g.items.map(cat=>`
-        <div class="judge-project-row">
-         <div class="judge-project-name">${esc(cat)}</div>
-         <div class="judge-selects">
-          ${[0,1,2].map(i=>`
-           <select onchange="setJudgeForProject(${JSON.stringify(cat)},${i},this.value)">
-            <option value="">评审 ${i+1}</option>
-            ${state.judges.map(j=>`<option value="${esc(j.id)}" ${getProjectJudge(cat,i)===j.id?"selected":""}>${esc(j.name)}</option>`).join("")}
-           </select>
-          `).join("")}
-         </div>
-        </div>
-       `).join("")}
-      </div>
-     `).join("")}
-    </div>
+  </div>
+  <div class="card inner-card" id="judgeFormWrap"></div>
+  <div class="card inner-card">
+   <div class="judge-project-header"><h3>各项目评审安排</h3><div class="section-desc">每个项目可指定 3 位评审。</div></div>
+   <div class="judge-project-list">
+    ${competitionGroups.map(g=>`<div class="judge-group"><div class="judge-group-title">${esc(g.name)}</div>
+     ${g.items.map(cat=>`<div class="judge-project-row"><div class="judge-project-name">${esc(cat)}</div><div class="judge-selects">
+      ${[0,1,2].map(i=>`<select onchange="setJudgeForProject(${JSON.stringify(cat)},${i},this.value)"><option value="">评审 ${i+1}</option>${state.judges.map(j=>`<option value="${esc(j.id)}" ${getProjectJudge(cat,i)===j.id?"selected":""}>${esc(j.name)}</option>`).join("")}</select>`).join("")}
+     </div></div>`).join("")}
+    </div>`).join("")}
    </div>
   </div>
  </div>`;
-
- renderParticipantTable(activeCat);
 }
 
 function renderParticipantTable(category){
@@ -447,6 +415,26 @@ function handleParticipantFile(file){
   if(!valid.length){alert("没有找到有效资料。请按照下载模版填写。");return;}
   valid.forEach(r=>{const old=state.participants.find(p=>(p.number||p.id)===r.number);if(old)Object.assign(old,r);else state.participants.push({id:"P"+Date.now()+Math.random().toString(36).slice(2,6),...r});});
   save(); renderParticipants(); alert(`成功导入 ${valid.length} 位选手`);
+ };
+ reader.readAsText(file,"UTF-8");
+}
+
+function importJudges(){ document.getElementById("judgeFile").click(); }
+function downloadJudgeTemplate(){
+ const csv="\uFEFF评审名字,联络号码\n王老师,012-3456789\n李老师,013-9876543\n";
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+ const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="评审名单导入模版.csv";a.click();URL.revokeObjectURL(a.href);
+}
+function handleJudgeFile(file){
+ if(!file)return;
+ const reader=new FileReader();
+ reader.onload=e=>{
+  const lines=e.target.result.replace(/^\uFEFF/,"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(lines.length<2){alert("导入资料为空");return;}
+  const valid=lines.slice(1).map(line=>{const parts=line.split(",").map(x=>x.trim());return{name:parts[0]||"",phone:parts.slice(1).join(",").trim()};}).filter(x=>x.name&&x.phone);
+  if(!valid.length){alert("没有找到有效资料。请按照下载模版填写。");return;}
+  valid.forEach(r=>{const old=state.judges.find(j=>j.phone===r.phone);if(old)old.name=r.name;else state.judges.push({id:"J"+Date.now()+Math.random().toString(36).slice(2,6),...r});});
+  save();renderParticipants();alert(`成功导入 ${valid.length} 位评审`);
  };
  reader.readAsText(file,"UTF-8");
 }
@@ -718,10 +706,12 @@ function renderResults(){
  <div style="margin-top:16px">${rows.length?`<table><thead><tr><th>名次</th><th>编号 / 队伍</th><th>评审1最终</th><th>评审2最终</th><th>评审3最终</th><th>席次</th><th>席次总和</th><th>平均最终分</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${i<3?"rank"+(i+1):""}"><td>${i+1}</td><td>${esc(r.p.id)} · ${esc(r.p.name)}</td>${allFinal(r.p.id).map(x=>`<td>${x.toFixed(1)}</td>`).join("")}<td>${r.rs.join(" + ")}</td><td><b>${r.sum}</b></td><td>${r.average.toFixed(2)}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">尚无完整的3位评审评分</div>`}</div></div>`;
 }
 function resetAll(){if(confirm("确定清除本机全部测试数据并恢复示例数据？")){localStorage.removeItem(KEY);state=structuredClone(defaultState);location.reload()}}
-function navigate(page){
+function showPage(nextPage){
+ page=nextPage;
  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  ({home:renderHome,competition:renderCompetition,participants:renderParticipants,scoring:renderScoring,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,results:renderResults}[page]||renderHome)();
 }
+function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
 renderHome();
 </script>
