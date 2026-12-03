@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>比赛评审系统</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,"Microsoft YaHei",sans-serif;background:#f5f7fb;color:#172033}
+.app{display:flex;min-height:100vh}.sidebar{width:230px;background:#111827;color:#fff;padding:22px 14px;position:fixed;top:0;bottom:0}.brand{font-size:20px;font-weight:800;padding:8px 12px 24px}.brand small{display:block;font-size:11px;color:#9ca3af;margin-top:5px}
+.nav button{width:100%;border:0;background:transparent;color:#d1d5db;text-align:left;padding:12px 14px;border-radius:9px;margin:3px 0;cursor:pointer;font-size:14px}.nav button:hover,.nav button.active{background:#374151;color:#fff}.main{margin-left:230px;width:calc(100% - 230px);padding:28px 32px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}.top h1{margin:0;font-size:26px}.badge{background:#e8f7ef;color:#16834b;padding:7px 12px;border-radius:20px;font-size:12px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.card{background:#fff;border:1px solid #e6e9ef;border-radius:14px;padding:20px;box-shadow:0 2px 8px #00000008}.stat .label{font-size:13px;color:#6b7280}.stat .num{font-size:28px;font-weight:800;margin-top:8px}.section{margin-top:20px}.section h2{font-size:18px;margin:0 0 14px}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}.table-wrap{overflow:auto;border:1px solid #e6e9ef;border-radius:12px}th,td{padding:12px 14px;border-bottom:1px solid #edf0f4;text-align:left;font-size:13px}th{background:#f8fafc;color:#4b5563;font-weight:700}.rank{font-weight:800}.gold{color:#b7791f}.silver{color:#667085}.bronze{color:#9a5b35}
+.form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.field label{display:block;font-size:12px;color:#6b7280;margin-bottom:6px}.field input,.field select{width:100%;padding:11px;border:1px solid #d8dde6;border-radius:8px;font-size:14px;background:#fff}.score-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.score-box{background:#f8fafc;border-radius:10px;padding:12px}.score-box input{font-size:20px;font-weight:700}
+.btn{border:0;border-radius:8px;padding:10px 16px;cursor:pointer;font-weight:700}.btn-primary{background:#2563eb;color:white}.btn-dark{background:#111827;color:white}.btn-light{background:#eef2f7;color:#374151}.actions{display:flex;gap:8px;margin-top:16px}
+.page{display:none}.page.active{display:block}.notice{padding:14px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;color:#1e40af;font-size:13px}
+@media(max-width:800px){.sidebar{width:70px}.brand span,.brand small,.nav button span{display:none}.nav button{text-align:center}.main{margin-left:70px;width:calc(100% - 70px);padding:18px}.grid{grid-template-columns:repeat(2,1fr)}.score-grid,.form-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand">🏆 <span>比赛评审系统</span><small>Diabolo Competition Score</small></div>
+  <div class="nav">
+    <button class="active" onclick="showPage('dashboard',this)">🏠 <span>首页</span></button>
+    <button onclick="showPage('competition',this)">🏆 <span>比赛管理</span></button>
+    <button onclick="showPage('participants',this)">👥 <span>参赛名单</span></button>
+    <button onclick="showPage('scoring',this)">📝 <span>评审输入</span></button>
+    <button onclick="showPage('average',this)">📊 <span>平均法</span></button>
+    <button onclick="showPage('rank',this)">🏅 <span>席次法</span></button>
+    <button onclick="showPage('results',this)">📋 <span>成绩表</span></button>
+  </div>
+</aside>
+
+<main class="main">
+<div class="top"><h1 id="pageTitle">比赛评审系统</h1><div class="badge">● 系统运行中</div></div>
+
+<section id="dashboard" class="page active">
+  <div class="grid">
+    <div class="card stat"><div class="label">当前比赛</div><div class="num">1</div></div>
+    <div class="card stat"><div class="label">参赛选手</div><div class="num" id="statParticipants">6</div></div>
+    <div class="card stat"><div class="label">评审人数</div><div class="num">4</div></div>
+    <div class="card stat"><div class="label">已完成评分</div><div class="num" id="statScores">0</div></div>
+  </div>
+  <div class="section card">
+    <h2>🏆 2026 战铃巅峰 · 峇株站</h2>
+    <p style="color:#667085">比赛评分系统第一版。当前先使用浏览器暂存数据，下一阶段接入 Supabase，让所有评审设备实时同步。</p>
+    <div class="notice">开发顺序：评审输入 → 平均法 → 席次法 → 最终成绩 → Supabase 实时数据库。</div>
+  </div>
+</section>
+
+<section id="competition" class="page">
+<div class="card"><h2>比赛管理</h2><div class="form-grid">
+<div class="field"><label>比赛名称</label><input id="compName" value="2026 战铃巅峰 · 峇株站"></div>
+<div class="field"><label>日期</label><input type="date" value="2026-08-22"></div>
+<div class="field"><label>地点</label><input value="华南学校"></div>
+<div class="field"><label>评分方式</label><select><option>平均法 + 席次法</option><option>平均法</option><option>席次法</option></select></div>
+</div><div class="actions"><button class="btn btn-primary" onclick="saveCompetition()">保存比赛设置</button></div></div>
+</section>
+
+<section id="participants" class="page">
+<div class="card"><h2>参赛名单</h2><div class="form-grid">
+<div class="field"><label>编号</label><input id="pNo" placeholder="A001"></div>
+<div class="field"><label>选手 / 队伍</label><input id="pName" placeholder="民艺A队"></div>
+<div class="field"><label>学校</label><input id="pSchool" placeholder="XX华文学校"></div>
+<div class="field"><label>组别</label><select id="pGroup"><option>小学组</option><option>中学组</option><option>公开组</option></select></div>
+</div><div class="actions"><button class="btn btn-primary" onclick="addParticipant()">＋ 添加参赛者</button></div></div>
+<div class="section table-wrap"><table><thead><tr><th>编号</th><th>选手 / 队伍</th><th>学校</th><th>组别</th></tr></thead><tbody id="participantBody"></tbody></table></div>
+</section>
+
+<section id="scoring" class="page">
+<div class="card"><h2>📝 评审输入</h2><div class="form-grid">
+<div class="field"><label>评审</label><select id="judge"><option>评审 1</option><option>评审 2</option><option>评审 3</option><option>评审 4</option></select></div>
+<div class="field"><label>参赛者</label><select id="scoreParticipant"></select></div>
+</div>
+<div class="section score-grid">
+<div class="score-box field"><label>技术</label><input id="s1" type="number" min="0" max="100" value="0"></div>
+<div class="score-box field"><label>难度</label><input id="s2" type="number" min="0" max="100" value="0"></div>
+<div class="score-box field"><label>创意</label><input id="s3" type="number" min="0" max="100" value="0"></div>
+<div class="score-box field"><label>表现</label><input id="s4" type="number" min="0" max="100" value="0"></div>
+</div>
+<div class="actions"><button class="btn btn-primary" onclick="submitScore()">提交评分</button><button class="btn btn-light" onclick="clearScore()">清除</button></div>
+</div>
+<div class="section table-wrap"><table><thead><tr><th>评审</th><th>选手</th><th>技术</th><th>难度</th><th>创意</th><th>表现</th><th>总分</th></tr></thead><tbody id="scoreBody"></tbody></table></div>
+</section>
+
+<section id="average" class="page">
+<div class="card"><h2>📊 平均法</h2><p style="color:#667085">每位选手按所有评审的总分计算平均分。当前演示为简单平均。</p></div>
+<div class="section table-wrap"><table><thead><tr><th>排名</th><th>编号</th><th>选手 / 队伍</th><th>评审评分</th><th>平均分</th></tr></thead><tbody id="averageBody"></tbody></table></div>
+</section>
+
+<section id="rank" class="page">
+<div class="card"><h2>🏅 席次法</h2><p style="color:#667085">每位评审分别对选手排名；席次总和越低，最终排名越前。当前以已输入评分自动产生评审席次。</p></div>
+<div class="section table-wrap"><table><thead><tr><th>最终排名</th><th>编号</th><th>选手 / 队伍</th><th>席次明细</th><th>席次总和</th></tr></thead><tbody id="rankBody"></tbody></table></div>
+</section>
+
+<section id="results" class="page">
+<div class="card"><h2>📋 最终成绩表</h2><div class="actions"><button class="btn btn-dark" onclick="window.print()">🖨 打印成绩表</button></div></div>
+<div class="section table-wrap"><table><thead><tr><th>排名</th><th>编号</th><th>选手 / 队伍</th><th>平均分</th><th>席次</th><th>最终名次</th></tr></thead><tbody id="resultBody"></tbody></table></div>
+</section>
+</main>
+</div>
+
+<script>
+const defaultParticipants=[
+{no:'A001',name:'民艺A队',school:'示范学校',group:'小学组'},
+{no:'A002',name:'民艺B队',school:'华南学校',group:'小学组'},
+{no:'A003',name:'先锋队',school:'峇株华仁',group:'小学组'},
+{no:'A004',name:'飞铃队',school:'麻坡学校',group:'小学组'},
+{no:'A005',name:'铃动队',school:'居銮学校',group:'中学组'},
+{no:'A006',name:'战铃队',school:'柔北学校',group:'中学组'}
+];
+let participants=JSON.parse(localStorage.getItem('dcs_participants')||'null')||defaultParticipants;
+let scores=JSON.parse(localStorage.getItem('dcs_scores')||'[]');
+
+function showPage(id,btn){
+ document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+ document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));
+ if(btn)btn.classList.add('active');
+ const titles={dashboard:'比赛评审系统',competition:'比赛管理',participants:'参赛名单',scoring:'评审输入',average:'平均法',rank:'席次法',results:'成绩表'};
+ document.getElementById('pageTitle').textContent=titles[id];
+ renderAll();
+}
+function saveCompetition(){localStorage.setItem('dcs_comp_name',document.getElementById('compName').value);alert('比赛设置已保存');}
+function addParticipant(){
+ const no=document.getElementById('pNo').value.trim(),name=document.getElementById('pName').value.trim();
+ if(!no||!name){alert('请输入编号及选手/队伍名称');return}
+ participants.push({no,name,school:document.getElementById('pSchool').value,group:document.getElementById('pGroup').value});
+ localStorage.setItem('dcs_participants',JSON.stringify(participants));
+ ['pNo','pName','pSchool'].forEach(id=>document.getElementById(id).value=''); renderAll();
+}
+function submitScore(){
+ const vals=['s1','s2','s3','s4'].map(id=>Number(document.getElementById(id).value));
+ if(vals.some(v=>v<0||v>100)){alert('每项分数必须在 0–100');return}
+ const judge=document.getElementById('judge').value, pNo=document.getElementById('scoreParticipant').value;
+ scores=scores.filter(x=>!(x.judge===judge&&x.pNo===pNo));
+ scores.push({judge,pNo,scores:vals,total:vals.reduce((a,b)=>a+b,0),time:new Date().toISOString()});
+ localStorage.setItem('dcs_scores',JSON.stringify(scores)); alert('评分已提交'); renderAll();
+}
+function clearScore(){['s1','s2','s3','s4'].forEach(id=>document.getElementById(id).value=0)}
+function getParticipant(no){return participants.find(p=>p.no===no)||{no,name:'未知',school:'',group:''}}
+function renderParticipants(){
+ document.getElementById('participantBody').innerHTML=participants.map(p=>`<tr><td>${p.no}</td><td>${p.name}</td><td>${p.school}</td><td>${p.group}</td></tr>`).join('');
+ const sel=document.getElementById('scoreParticipant');
+ sel.innerHTML=participants.map(p=>`<option value="${p.no}">${p.no} · ${p.name}</option>`).join('');
+}
+function renderScores(){
+ document.getElementById('scoreBody').innerHTML=scores.map(s=>{const p=getParticipant(s.pNo);return `<tr><td>${s.judge}</td><td>${p.name}</td>${s.scores.map(v=>`<td>${v}</td>`).join('')}<td><b>${s.total}</b></td></tr>`}).join('');
+ document.getElementById('statScores').textContent=scores.length;
+}
+function calcAverage(){
+ return participants.map(p=>{
+   const ss=scores.filter(s=>s.pNo===p.no);
+   const avg=ss.length?ss.reduce((a,s)=>a+s.total,0)/ss.length:0;
+   return {...p,ss,avg};
+ }).sort((a,b)=>b.avg-a.avg);
+}
+function renderAverage(){
+ const data=calcAverage();
+ document.getElementById('averageBody').innerHTML=data.map((p,i)=>`<tr><td class="rank">${p.avg?i+1:'-'}</td><td>${p.no}</td><td>${p.name}</td><td>${p.ss.map(s=>s.judge+': '+s.total).join(' / ')||'-'}</td><td><b>${p.avg?p.avg.toFixed(2):'-'}</b></td></tr>`).join('');
+}
+function calcSeats(){
+ const judges=[...new Set(scores.map(s=>s.judge))];
+ const map={};
+ participants.forEach(p=>map[p.no]={...p,seats:[],seatSum:0});
+ judges.forEach(j=>{
+   const rows=participants.map(p=>({p,total:(scores.find(s=>s.judge===j&&s.pNo===p.no)||{total:null}).total})).filter(x=>x.total!==null).sort((a,b)=>b.total-a.total);
+   rows.forEach((r,i)=>{map[r.p.no].seats.push(i+1);map[r.p.no].seatSum+=i+1});
+ });
+ return Object.values(map).filter(p=>p.seats.length).sort((a,b)=>a.seatSum-b.seatSum);
+}
+function renderRank(){
+ const data=calcSeats();
+ document.getElementById('rankBody').innerHTML=data.map((p,i)=>`<tr><td class="rank">${i+1}</td><td>${p.no}</td><td>${p.name}</td><td>${p.seats.join(' + ')}</td><td><b>${p.seatSum}</b></td></tr>`).join('');
+}
+function renderResults(){
+ const avg=calcAverage(), seats=calcSeats(), seatMap=Object.fromEntries(seats.map((p,i)=>[p.no,{sum:p.seatSum,rank:i+1}]));
+ const merged=avg.filter(p=>p.avg).sort((a,b)=>b.avg-a.avg);
+ document.getElementById('resultBody').innerHTML=merged.map((p,i)=>{const sm=seatMap[p.no];return `<tr><td class="rank">${i+1}</td><td>${p.no}</td><td>${p.name}</td><td>${p.avg.toFixed(2)}</td><td>${sm?sm.sum:'-'}</td><td>${i<1?'冠军':i<2?'亚军':i<3?'季军':'第 '+(i+1)+' 名'}</td></tr>`}).join('');
+}
+function renderAll(){renderParticipants();renderScores();renderAverage();renderRank();renderResults();document.getElementById('statParticipants').textContent=participants.length}
+renderAll();
+</script>
+</body>
+</html>
