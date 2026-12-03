@@ -31,6 +31,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .competition-project-item:hover{border-color:#2563eb;background:#eff6ff;color:#1d4ed8;transform:translateY(-1px)}
 .competition-project-item b{font-size:12px;white-space:nowrap;color:#64748b}
 .participant-project-select{margin-bottom:16px;padding:15px;background:#f8fafc;border:1px solid var(--line);border-radius:12px}
+.participant-category-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+.participant-category-field{padding:14px;border:1px solid var(--line);border-radius:12px;background:#f8fafc}
+.participant-category-field label{display:block;font-weight:800;margin-bottom:8px}
+.participant-category-field select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff}
+.form-hint{margin-top:12px;color:#64748b;font-size:13px}
+@media(max-width:1000px){.participant-category-grid{grid-template-columns:1fr}}
+
 .participant-project-select label{display:block;font-weight:800;margin-bottom:8px}
 .participant-project-select select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;font-size:15px}
 .selected-project-banner{padding:14px 16px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;margin-bottom:14px}
@@ -183,6 +190,27 @@ function save(){localStorage.setItem(KEY,JSON.stringify(state))}
 function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
 function pageTitle(t){document.getElementById("pageTitle").textContent=t}
 function participant(id){return state.participants.find(p=>p.id===id)}
+function participantProjects(p){
+  if(Array.isArray(p.categories)) return p.categories.filter(Boolean);
+  const arr=[p.personalCategory,p.doubleCategory,p.teamCategory].filter(Boolean);
+  if(arr.length) return arr;
+  return p.category?[p.category]:[];
+}
+function participantInCategory(p,category){return participantProjects(p).includes(category)}
+function participantPrimaryCategory(p){return participantProjects(p)[0]||p.category||""}
+function migrateParticipants(){
+  state.participants=(state.participants||[]).map(p=>{
+    if(!Array.isArray(p.categories)){
+      p.categories=[p.category].filter(Boolean);
+    }
+    p.phone=p.phone||"";
+    p.personalCategory=p.personalCategory||p.categories.find(c=>competitionGroups?.[0]?.items.includes(c))||"";
+    p.doubleCategory=p.doubleCategory||p.categories.find(c=>competitionGroups?.[1]?.items.includes(c))||"";
+    p.teamCategory=p.teamCategory||p.categories.find(c=>competitionGroups?.[2]?.items.includes(c))||"";
+    return p;
+  });
+}
+
 function scoreFor(j,p){return state.scores.find(s=>s.judge===j&&s.participant===p)}
 function deductionsFor(p){return state.deductions.filter(d=>d.participant===p).reduce((a,b)=>a+Number(b.amount),0)}
 function rawTotal(s){return criteria.reduce((a,[k])=>a+Number(s[k]||0),0)}
@@ -230,7 +258,7 @@ const competitionGroups=[
   "公开组 团体舞台赛"
  ]}
 ];
-const competitionCategories=competitionGroups.flatMap(g=>g.items);
+const competitionCategories=competitionGroups.flatMap(g=>g.items);\nmigrateParticipants();
 
 function renderHome(){
  pageTitle("比赛评审系统");
@@ -264,7 +292,7 @@ function renderCompetition(){
     <div class="competition-project-title">${esc(g.name)}</div>
     <div class="competition-project-list">
      ${g.items.map(cat=>{
-       const count=state.participants.filter(p=>p.category===cat).length;
+       const count=state.participants.filter(p=>participantInCategory(p,cat)).length;
        return `<button class="competition-project-item" onclick="openProjectParticipants(${JSON.stringify(cat)})">
         <span>${esc(cat)}</span><b>${count} 人</b>
        </button>`;
@@ -298,12 +326,12 @@ function renderParticipants(){
  pageTitle("选手完整名单");
  const cats=participantCategories();
  const selected=state.activeParticipantCategory || state.competition.category || cats[0]?.name || "";
- const list=state.participants.filter(p=>p.category===selected);
+ const list=state.participants.filter(p=>participantInCategory(p,selected));
 
  document.getElementById("content").innerHTML=`
  <div class="card">
   <div class="list-section-head">
-   <div><h2>👥 选手完整名单</h2><div class="section-desc">显示指定比赛项目的全部参赛选手 / 队伍</div></div>
+   <div><h2>👥 选手完整名单</h2><div class="section-desc">每位选手可同时参加个人、双人及团体项目</div></div>
    <div class="top-actions">
     <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
     <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
@@ -313,7 +341,7 @@ function renderParticipants(){
   </div>
 
   <div class="participant-project-select">
-   <label>选择比赛项目</label>
+   <label>查看指定项目</label>
    <select id="participantProjectSelect" onchange="selectParticipantProject(this.value)">
     ${competitionGroups.map(g=>`<optgroup label="${esc(g.name)}">${g.items.map(cat=>`<option value="${esc(cat)}" ${cat===selected?"selected":""}>${esc(cat)}</option>`).join("")}</optgroup>`).join("")}
    </select>
@@ -326,18 +354,21 @@ function renderParticipants(){
   <div class="project-full-list">
    <h3>📋 ${esc(selected)} · 选手名单</h3>
    <table>
-    <thead><tr><th>号码</th><th>队伍</th><th>选手名字</th><th>参与项目</th><th>操作</th></tr></thead>
+    <thead><tr><th>号码</th><th>队伍</th><th>选手名字</th><th>联络号码</th><th>个人舞台赛</th><th>双人舞台赛</th><th>团体赛</th><th>操作</th></tr></thead>
     <tbody>
      ${list.length?list.map(p=>`<tr>
       <td><strong>${esc(p.number||p.id||"")}</strong></td>
       <td>${esc(p.team||"")}</td>
       <td>${esc(p.name||"")}</td>
-      <td>${esc(p.category||"")}</td>
+      <td>${esc(p.phone||"")}</td>
+      <td>${esc(p.personalCategory||"—")}</td>
+      <td>${esc(p.doubleCategory||"—")}</td>
+      <td>${esc(p.teamCategory||"—")}</td>
       <td>
        <button class="btn btn-small" onclick="editParticipant('${esc(p.id)}')">编辑</button>
        <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(p.id)}')">删除</button>
       </td>
-     </tr>`).join(""):`<tr><td colspan="5" class="empty">这个项目目前没有参赛选手</td></tr>`}
+     </tr>`).join(""):`<tr><td colspan="8" class="empty">这个项目目前没有参赛选手</td></tr>`}
     </tbody>
    </table>
   </div>
@@ -354,7 +385,7 @@ function selectParticipantProject(category){
 }
 
 function renderParticipantTable(category){
- const list=state.participants.filter(p=>p.category===category);
+ const list=state.participants.filter(p=>participantInCategory(p,category));
  const tbody=document.getElementById("participantTableBody");
  const count=document.getElementById("participantCount");
  if(!tbody)return;
@@ -364,31 +395,48 @@ function renderParticipantTable(category){
    <td><strong>${esc(p.number||p.id||"")}</strong></td>
    <td>${esc(p.team||"")}</td>
    <td>${esc(p.name||"")}</td>
-   <td>${esc(p.category||"")}</td>
+   <td>${esc(p.phone||"")}</td>
+   <td>${esc(p.personalCategory||"—")}</td>
+   <td>${esc(p.doubleCategory||"—")}</td>
+   <td>${esc(p.teamCategory||"—")}</td>
    <td>
     <button class="btn btn-small" onclick="editParticipant('${esc(p.id)}')">编辑</button>
     <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(p.id)}')">删除</button>
    </td>
-  </tr>`).join(""):`<tr><td colspan="5" class="empty">这个项目目前没有参赛资料</td></tr>`;
+  </tr>`).join(""):`<tr><td colspan="8" class="empty">这个项目目前没有参赛资料</td></tr>`;
 }
-
 function filterParticipantsByCategory(category){ renderParticipantTable(category); }
 
 function openParticipantForm(editId=""){
  const p=state.participants.find(x=>x.id===editId);
  const cats=participantCategories();
- const current=p||{id:"",team:"",name:"",category:state.activeParticipantCategory||state.competition.category||cats[0].name,number:""};
+ const current=p||{id:"",number:"",team:"",name:"",phone:"",personalCategory:"",doubleCategory:"",teamCategory:""};
  document.getElementById("participantFormWrap").innerHTML=`
  <div class="card participant-form">
-  <h2>${p?"✏️ 编辑选手":"➕ 新增选手"}</h2>
+  <h2>${p?"✏️ 编辑选手":"➕ 增加选手名单"}</h2>
   <div class="row">
    <div class="field"><label>号码</label><input id="pfNumber" value="${esc(current.number||current.id||"")}" placeholder="例如 A001"></div>
-   <div class="field"><label>队伍</label><input id="pfTeam" value="${esc(current.team||"")}" placeholder="例如 民艺队"></div>
-   <div class="field"><label>选手名字</label><input id="pfName" value="${esc(current.name||"")}" placeholder="例如 陈小明"></div>
+   <div class="field"><label>队伍</label><input id="pfTeam" value="${esc(current.team||"")}" placeholder="例如 民艺A队"></div>
+   <div class="field"><label>选手名字</label><input id="pfName" value="${esc(current.name||"")}" placeholder="例如 张玮伦"></div>
+   <div class="field"><label>联络号码</label><input id="pfPhone" value="${esc(current.phone||"")}" placeholder="例如 0167136647"></div>
   </div>
-  <div class="field"><label>参与项目</label>
-   <select id="pfCategory">${competitionGroups.map(g=>`<optgroup label="${esc(g.name)}">${g.items.map(x=>`<option value="${esc(x)}" ${current.category===x?"selected":""}>${esc(x)}</option>`).join("")}</optgroup>`).join("")}</select>
+
+  <div class="participant-category-grid">
+   <div class="participant-category-field">
+    <label>个人舞台赛</label>
+    <select id="pfPersonal"><option value="">不参加</option>${competitionGroups[0].items.map(x=>`<option value="${esc(x)}" ${current.personalCategory===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
+   </div>
+   <div class="participant-category-field">
+    <label>双人舞台赛</label>
+    <select id="pfDouble"><option value="">不参加</option>${competitionGroups[1].items.map(x=>`<option value="${esc(x)}" ${current.doubleCategory===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
+   </div>
+   <div class="participant-category-field">
+    <label>团体赛</label>
+    <select id="pfTeamProject"><option value="">不参加</option>${competitionGroups[2].items.map(x=>`<option value="${esc(x)}" ${current.teamCategory===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
+   </div>
   </div>
+
+  <div class="form-hint">每个项目栏都是独立 Filter；同一位选手可以同时参加个人、双人及团体项目。</div>
   <div class="actions"><button class="btn btn-primary" onclick="saveParticipant('${esc(editId)}')">保存</button><button class="btn" onclick="cancelParticipantForm()">取消</button></div>
  </div>`;
  window.scrollTo({top:0,behavior:"smooth"});
@@ -400,12 +448,31 @@ function saveParticipant(editId=""){
  const number=document.getElementById("pfNumber").value.trim();
  const team=document.getElementById("pfTeam").value.trim();
  const name=document.getElementById("pfName").value.trim();
- const category=document.getElementById("pfCategory").value;
- if(!number||!team||!name||!category){alert("请完整填写：号码、队伍、选手名字、参与项目");return;}
+ const phone=document.getElementById("pfPhone").value.trim();
+ const personalCategory=document.getElementById("pfPersonal").value;
+ const doubleCategory=document.getElementById("pfDouble").value;
+ const teamCategory=document.getElementById("pfTeamProject").value;
+ const categories=[personalCategory,doubleCategory,teamCategory].filter(Boolean);
+
+ if(!team||!name){alert("请完整填写：队伍、选手名字");return;}
+ if(!categories.length){alert("请至少选择一个参加项目");return;}
+
  if(editId){
   const p=state.participants.find(x=>x.id===editId);
-  if(p){p.number=number;p.team=team;p.name=name;p.category=category;}
- }else state.participants.push({id:"P"+Date.now(),number,team,name,category});
+  if(p){
+   p.number=number;p.team=team;p.name=name;p.phone=phone;
+   p.personalCategory=personalCategory;p.doubleCategory=doubleCategory;p.teamCategory=teamCategory;
+   p.categories=categories;p.category=categories[0];
+  }
+ }else{
+  state.participants.push({
+   id:number||("P"+Date.now()),
+   number,team,name,phone,
+   personalCategory,doubleCategory,teamCategory,
+   categories,category:categories[0]
+  });
+ }
+ state.activeParticipantCategory=state.activeParticipantCategory||categories[0];
  save(); renderParticipants();
 }
 
@@ -423,7 +490,7 @@ function deleteParticipant(id){
 function importParticipants(){ document.getElementById("participantFile").click(); }
 
 function downloadParticipantTemplate(){
- const csv="\uFEFF号码,队伍,选手名字,参与项目\nA001,民艺队,陈小明,7岁-9岁 男子组 个人舞台赛\nA002,民艺队,陈小美,7岁-9岁 女子组 个人舞台赛\n";
+ const csv="\uFEFF号码,队伍,选手名字,联络号码,个人舞台赛,双人舞台赛,团体赛\nA001,民艺A队,张玮伦,0167136647,7岁-9岁 男子组 个人舞台赛,小学组 双人舞台赛,小学低年组 团体舞台赛\n";
  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="选手名单导入模版.csv"; a.click(); URL.revokeObjectURL(a.href);
 }
@@ -435,10 +502,31 @@ function handleParticipantFile(file){
   const text=e.target.result.replace(/^\uFEFF/,"");
   const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   if(lines.length<2){alert("导入资料为空");return;}
-  const validCats=new Set(participantCategories().map(x=>x.name));
-  const valid=lines.slice(1).map(line=>{const parts=line.split(",").map(x=>x.trim());return{number:parts[0]||"",team:parts[1]||"",name:parts[2]||"",category:parts.slice(3).join(",").trim()};}).filter(r=>r.number&&r.team&&r.name&&validCats.has(r.category));
-  if(!valid.length){alert("没有找到有效资料。请按照下载模版填写。");return;}
-  valid.forEach(r=>{const old=state.participants.find(p=>(p.number||p.id)===r.number);if(old)Object.assign(old,r);else state.participants.push({id:"P"+Date.now()+Math.random().toString(36).slice(2,6),...r});});
+  const validPersonal=new Set(competitionGroups[0].items);
+  const validDouble=new Set(competitionGroups[1].items);
+  const validTeam=new Set(competitionGroups[2].items);
+
+  const valid=lines.slice(1).map(line=>{
+   const parts=line.split(",").map(x=>x.trim());
+   const personal=parts[4]||"", dbl=parts[5]||"", teamProject=parts[6]||"";
+   return {
+    number:parts[0]||"",team:parts[1]||"",name:parts[2]||"",phone:parts[3]||"",
+    personalCategory:validPersonal.has(personal)?personal:"",
+    doubleCategory:validDouble.has(dbl)?dbl:"",
+    teamCategory:validTeam.has(teamProject)?teamProject:""
+   };
+  }).filter(r=>r.team&&r.name&&(r.personalCategory||r.doubleCategory||r.teamCategory));
+
+  if(!valid.length){alert("没有找到有效资料。请按照新的模版填写：队伍、选手名字、联络号码、个人舞台赛、双人舞台赛、团体赛。");return;}
+
+  valid.forEach(r=>{
+   r.categories=[r.personalCategory,r.doubleCategory,r.teamCategory].filter(Boolean);
+   r.category=r.categories[0]||"";
+   const old=state.participants.find(p=>(p.number||p.id)===r.number && r.number);
+   if(old)Object.assign(old,r);
+   else state.participants.push({id:r.number||("P"+Date.now()+Math.random().toString(36).slice(2,6)),...r});
+  });
+  migrateParticipants();
   save(); renderParticipants(); alert(`成功导入 ${valid.length} 位选手`);
  };
  reader.readAsText(file,"UTF-8");
@@ -652,7 +740,7 @@ function renderScoringTable(){
 }
 
 function renderScoringTableCard(category,judgeId,judge){
- const participants=state.participants.filter(p=>p.category===category);
+ const participants=state.participants.filter(p=>participantInCategory(p,category));
  const assigned=(state.judgeAssignments||[]).find(x=>x.category===category);
  const judgeSlot=(assigned?.judges||[]).indexOf(judgeId)+1;
 
