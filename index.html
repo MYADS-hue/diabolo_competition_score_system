@@ -968,7 +968,7 @@ function judgeForSelectedProject(category,index){
  return row?.judges?.[index]||"";
 }
 
-function renderScoring(){
+function renderScoringEntry(){
  pageTitle("评审输入");
  const judges=state.judges||[];
  const judgeId=state.activeJudgeId||"";
@@ -988,7 +988,7 @@ function renderScoring(){
    </div>
   </div>
 
-  ${judge ? renderScoringProjectSelection(judge) : `
+  ${judge ? renderScoringProjectPicker(judge) : `
    <div class="card" style="margin-top:18px">
     <div class="scoring-hint">请先选择评审，系统会显示该评审负责的比赛项目。</div>
    </div>
@@ -996,7 +996,7 @@ function renderScoring(){
  `;
 }
 
-function renderScoringProjectSelection(judge){
+function renderScoringProjectPicker(judge){
  const assigned=getAssignedProjectsForJudge(judge.id);
  return `
   <div class="card" style="margin-top:18px">
@@ -1046,7 +1046,7 @@ function backToScoringProjects(){
  showPage("scoring");
 }
 
-function renderScoringDetail(){
+function renderScoringPage(){
  pageTitle("评分页面");
  const judgeId=state.activeJudgeId||"";
  const category=state.activeScoringProject||"";
@@ -1176,7 +1176,7 @@ function resetAll(){if(confirm("确定清除本机全部测试数据并恢复示
 function showPage(nextPage){
  page=nextPage;
  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
- ({home:renderHome,competition:renderCompetition,participants:renderParticipants,judges:renderJudges,scoring:renderScoring,scoringDetail:renderScoringDetail,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,results:renderResults}[page]||renderHome)();
+ ({home:renderHome,competition:renderCompetition,participants:renderParticipants,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,results:renderResults}[page]||renderHome)();
 }
 function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
