@@ -672,22 +672,86 @@ function handleParticipantFile(file){
 
 function importJudges(){ document.getElementById("judgeFile").click(); }
 function downloadJudgeTemplate(){
- const csv="\uFEFF评审名字,联络号码\n王老师,012-3456789\n李老师,013-9876543\n";
- const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
- const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="评审名单导入模版.csv";a.click();URL.revokeObjectURL(a.href);
+ const base64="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";
+ const bin=atob(base64);
+ const bytes=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+ const blob=new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);
+ a.download="评审名单模版.xlsx";
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function handleJudgeFile(file){
  if(!file)return;
- const reader=new FileReader();
- reader.onload=e=>{
-  const lines=e.target.result.replace(/^\uFEFF/,"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-  if(lines.length<2){alert("导入资料为空");return;}
-  const valid=lines.slice(1).map(line=>{const parts=line.split(",").map(x=>x.trim());return{name:parts[0]||"",phone:parts.slice(1).join(",").trim()};}).filter(x=>x.name&&x.phone);
+ const ext=(file.name.split(".").pop()||"").toLowerCase();
+
+ const processRows=(rows)=>{
+  if(!rows || rows.length<2){alert("导入资料为空");return;}
+  const header=rows[0].map(x=>String(x??"").trim());
+  const iName=header.indexOf("评审名字");
+  const iPhone=header.indexOf("联络号码");
+  if(iName<0 || iPhone<0){
+   alert("找不到正确的评审名单格式。请使用「评审名单模版.xlsx」。");
+   return;
+  }
+  const valid=rows.slice(1).map(row=>({
+   name:String(row[iName]??"").trim(),
+   phone:String(row[iPhone]??"").trim()
+  })).filter(x=>x.name&&x.phone);
   if(!valid.length){alert("没有找到有效资料。请按照下载模版填写。");return;}
-  valid.forEach(r=>{const old=state.judges.find(j=>j.phone===r.phone);if(old)old.name=r.name;else state.judges.push({id:"J"+Date.now()+Math.random().toString(36).slice(2,6),...r});});
+
+  valid.forEach(r=>{
+   const old=state.judges.find(j=>j.phone===r.phone);
+   if(old) old.name=r.name;
+   else state.judges.push({id:"J"+Date.now()+Math.random().toString(36).slice(2,6),...r});
+  });
   save();renderJudges();alert(`成功导入 ${valid.length} 位评审`);
  };
- reader.readAsText(file,"UTF-8");
+
+ if(ext==="xlsx" || ext==="xls"){
+  if(typeof XLSX==="undefined"){
+   alert("Excel 导入组件尚未加载，请刷新页面后再试。");
+   return;
+  }
+  const reader=new FileReader();
+  reader.onload=e=>{
+   try{
+    const wb=XLSX.read(new Uint8Array(e.target.result),{type:"array"});
+    const ws=wb.Sheets["评审名单"] || wb.Sheets[wb.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:false});
+    processRows(rows);
+   }catch(err){
+    console.error(err);
+    alert("Excel 读取失败，请确认使用的是系统提供的「评审名单模版.xlsx」。");
+   }
+  };
+  reader.readAsArrayBuffer(file);
+ }else{
+  const reader=new FileReader();
+  reader.onload=e=>{
+   const text=e.target.result.replace(/^\uFEFF/,"");
+   const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   const rows=lines.map(line=>{
+    const out=[]; let cur="", quoted=false;
+    for(let i=0;i<line.length;i++){
+     const ch=line[i];
+     if(ch==='"'){
+      if(quoted && line[i+1]==='"'){cur+='"';i++;}
+      else quoted=!quoted;
+     }else if(ch==="," && !quoted){out.push(cur.trim());cur="";}
+     else cur+=ch;
+    }
+    out.push(cur.trim());
+    return out;
+   });
+   processRows(rows);
+  };
+  reader.readAsText(file,"UTF-8");
+ }
 }
 
 function renderJudges(){
@@ -700,7 +764,7 @@ function renderJudges(){
     <button class="btn btn-primary" onclick="importJudges()">📥 导入名单</button>
     <button class="btn" onclick="downloadJudgeTemplate()">📄 模版下载</button>
     <button class="btn btn-success" onclick="openJudgeForm()">➕ 增加评审</button>
-    <input id="judgeFile" type="file" accept=".csv,.txt" style="display:none" onchange="handleJudgeFile(this.files[0])">
+    <input id="judgeFile" type="file" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="handleJudgeFile(this.files[0])">
    </div>
   </div>
   <div class="card inner-card" id="judgeFormWrap"></div>
