@@ -210,7 +210,7 @@ let cloudSyncEnabled=false;
 let cloudSyncing=false;
 let supabaseClient=null;
 let cloudChannel=null;
-const SUPABASE_CONFIG={url:"",anonKey:"",table:"competition_state",rowId:1};
+const SUPABASE_CONFIG={url:"https://fdeerkaghtdekjrfsupx.supabase.co",anonKey:"sb_publishable_DvS1DeHj9DtyydLJNmLKsQ_jfgSky5B",table:"competition_state",rowId:1};
 function setSyncStatus(text,kind=""){const el=document.getElementById("syncStatusText");const dot=document.getElementById("syncDot");if(el)el.textContent=text;if(dot)dot.className="sync-dot "+kind;}
 function save(){
  localStorage.setItem(KEY,JSON.stringify(state));
@@ -307,6 +307,7 @@ async function initCloudSync(){
   setSyncStatus("连接中...","syncing");
   const {data,error}=await supabaseClient.from(SUPABASE_CONFIG.table).select("data").eq("id",SUPABASE_CONFIG.rowId).maybeSingle();
   if(error)throw error;
+  cloudSyncEnabled=true;
   if(data?.data){
    cloudSyncing=true;
    state=data.data;
@@ -317,7 +318,6 @@ async function initCloudSync(){
   }else{
    await pushStateToCloud();
   }
-  cloudSyncEnabled=true;
   cloudChannel=supabaseClient.channel("competition-state-sync")
    .on("postgres_changes",{event:"UPDATE",schema:"public",table:SUPABASE_CONFIG.table,filter:`id=eq.${SUPABASE_CONFIG.rowId}`},payload=>{
     if(!payload.new?.data)return;
@@ -365,7 +365,7 @@ function handleScoreChange(input){
  focusNextScoreCell(input);
 }
 function showSyncHelp(){
- alert("手机同步需要 Supabase。\n\n请把 Supabase Project URL 和 anon public key 填入代码里的 SUPABASE_CONFIG，并建立 competition_state 表：id=1、data=jsonb、updated_at=timestamptz。电脑和手机打开同一个网站即可同步。\n\n如果你把 Project URL 和 anon key 发给我，我可以继续帮你把这一版接好。\n\n注意：不要发送 service_role key，只需要 anon public key。");
+ alert("☁️ 手机同步已启用\n\n电脑、手机打开同一个网站即可同步。\n\n如果看到「手机同步中」，代表已经连接 Supabase。\n如果显示「云端连接失败」，请检查 Supabase competition_state 表与 RLS 设置。");
 }
 
 function renderHome(){
