@@ -311,7 +311,7 @@ function renderCompetition(){
     <div class="competition-project-list">
      ${g.items.map(cat=>{
        const count=state.participants.filter(p=>participantInCategory(p,cat)).length;
-       return `<button class="competition-project-item" onclick="openProjectParticipants(${JSON.stringify(cat)})">
+       return `<button class="competition-project-item" onclick="openProjectParticipants('${String(cat).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}')">
         <span>${esc(cat)}</span><b>${count} 人</b>
        </button>`;
      }).join("")}
