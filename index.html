@@ -502,11 +502,11 @@ body.judge-portal .scoring-control-card{margin-top:12px}
     <button data-page="judges">⚖️ 评审名单</button>
     <div class="nav-scoring-entry">
       <button data-page="scoring">📝 评审输入</button>
-      <a class="judge-entry-link" href="https://diabolocompetitionscoresystem.vercel.app/?mode=judge" target="_blank" rel="noopener" title="打开评审专用入口">🔗 评审入口链接</a>
+      <a class="judge-entry-link" href="https://diabolocompetitionscoresystem.vercel.app/?page=scoring" target="_blank" rel="noopener" title="打开评审专用入口">🔗 评审入口链接</a>
     </div>
     <div class="nav-deductions-entry">
       <button data-page="deductions">⚠️ 失误扣分</button>
-      <a class="deduction-entry-link" href="https://diabolocompetitionscoresystem.vercel.app/?mode=deductions" target="_blank" rel="noopener" title="打开失误扣分入口">🔗 失误扣分入口链接</a>
+      <a class="deduction-entry-link" href="https://diabolocompetitionscoresystem.vercel.app/?page=deductions" target="_blank" rel="noopener" title="打开失误扣分入口">🔗 失误扣分入口链接</a>
     </div>
     <button data-page="judgeOverview">📑 评审评分总览</button>
     <button data-page="results">🏆 最终成绩</button>
@@ -2399,7 +2399,12 @@ function showPage(nextPage){
 }
 function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
-if(JUDGE_PORTAL_MODE){
+const INITIAL_PAGE=new URLSearchParams(window.location.search).get("page")||"";
+if(INITIAL_PAGE==="scoring"){
+ renderScoringEntry();
+}else if(INITIAL_PAGE==="deductions"){
+ renderDeductions();
+}else if(JUDGE_PORTAL_MODE){
  state.activeJudgeId="";
  state.activeScoringProject="";
  renderScoringEntry();
