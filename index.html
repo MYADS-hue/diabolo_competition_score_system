@@ -10,6 +10,16 @@
 .app{display:flex;min-height:100vh}.sidebar{width:265px;background:linear-gradient(180deg,var(--navy),#0d1524);color:#fff;padding:24px 16px;position:fixed;inset:0 auto 0 0;z-index:5}
 .brand{font-size:23px;font-weight:800;padding:8px 12px 3px}.brand-sub{font-size:13px;color:#9fb0c8;padding:0 12px 24px}
 .nav button{display:block;width:100%;text-align:left;border:0;background:transparent;color:#d8e1ee;padding:14px 14px;border-radius:12px;font-size:16px;margin:5px 0;cursor:pointer}.nav button:hover,.nav button.active{background:#33445d;color:#fff}
+.nav-scoring-entry{margin:5px 0 10px}
+.nav-scoring-entry button{margin:0}
+.nav-scoring-entry .judge-entry-link{display:block;margin:2px 14px 6px 42px;color:#b9d4f5;font-size:12px;text-decoration:underline;line-height:1.5}
+.nav-scoring-entry .judge-entry-link:hover{color:#fff}
+.nav-deductions-entry{margin:5px 0 10px}
+.nav-deductions-entry button{margin:0}
+.nav-deductions-entry .deduction-entry-link{display:block;margin:2px 14px 6px 42px;color:#b9d4f5;font-size:12px;text-decoration:underline;line-height:1.5}
+.nav-deductions-entry .deduction-entry-link:hover{color:#fff}
+
+
 .main{margin-left:265px;flex:1;padding:28px;max-width:1600px}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}.topbar h1{margin:0;font-size:30px}.status{color:var(--green);font-weight:700;background:#ecfdf3;padding:8px 13px;border-radius:999px}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}.stat,.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 14px #0f172a0b}.stat{padding:22px}.stat .label{color:var(--muted);font-size:14px}.stat .num{font-size:34px;font-weight:800;margin-top:8px}.card{padding:22px;margin-top:18px}.card h2{margin:0 0 16px;font-size:20px}.notice{background:#fff5e9;border:1px solid #f0d6b5;color:#8a4b08;padding:14px;border-radius:12px;line-height:1.6}
 .row{display:flex;gap:14px;flex-wrap:wrap}.field{display:flex;flex-direction:column;gap:7px;min-width:180px;flex:1}.field label{font-size:13px;font-weight:700;color:#475569}.field input,.field select{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px;background:#fff}.field input:focus,.field select:focus{outline:2px solid #bfdbfe;border-color:var(--blue)}
@@ -490,8 +500,14 @@ body.judge-portal .scoring-control-card{margin-top:12px}
     <button data-page="competition">🏆 比赛管理</button>
     <button data-page="participants">👥 选手完整名单</button>
     <button data-page="judges">⚖️ 评审名单</button>
-    <button data-page="scoring">📝 评审输入</button>
-    <button data-page="deductions">⚠️ 失误扣分</button>
+    <div class="nav-scoring-entry">
+      <button data-page="scoring">📝 评审输入</button>
+      <a class="judge-entry-link" href="https://diabolocompetitionscoresystem.vercel.app/?mode=judge" target="_blank" rel="noopener" title="打开评审专用入口">🔗 评审入口链接</a>
+    </div>
+    <div class="nav-deductions-entry">
+      <button data-page="deductions">⚠️ 失误扣分</button>
+      <a class="deduction-entry-link" href="https://diabolocompetitionscoresystem.vercel.app/?mode=deductions" target="_blank" rel="noopener" title="打开失误扣分入口">🔗 失误扣分入口链接</a>
+    </div>
     <button data-page="judgeOverview">📑 评审评分总览</button>
     <button data-page="results">🏆 最终成绩</button>
   </div>
@@ -1524,6 +1540,7 @@ function getAssignedProjectsForJudge(judgeId){
 }
 
 const JUDGE_PORTAL_MODE=new URLSearchParams(window.location.search).get("mode")==="judge";
+const DEDUCTION_PORTAL_MODE=new URLSearchParams(window.location.search).get("mode")==="deductions";
 if(JUDGE_PORTAL_MODE)document.body.classList.add("judge-portal");
 
 function renderScoringEntry(){
@@ -2386,6 +2403,8 @@ if(JUDGE_PORTAL_MODE){
  state.activeJudgeId="";
  state.activeScoringProject="";
  renderScoringEntry();
+}else if(DEDUCTION_PORTAL_MODE){
+ renderDeductions();
 }else{
  renderHome();
 }
