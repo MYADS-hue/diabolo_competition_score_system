@@ -2087,6 +2087,8 @@ function renderParticipants(){
      <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
      <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
      <button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
+     <button class="btn" onclick="exportParticipantData()">📤 导出资料</button>
+     <button class="btn btn-danger" onclick="secureDeleteAllParticipants()">🗑️ 删除所有选手资料</button>
      <input id="participantFile" type="file" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
     </div>
    </div>
@@ -2098,12 +2100,13 @@ function renderParticipants(){
    <div class="project-full-list">
     <h3>📋 ${esc(active)} · 选手名单</h3>
     <table>
-     <thead><tr><th>队伍</th><th>选手名字</th></tr></thead>
+     <thead><tr><th>队伍</th><th>选手名字</th><th>操作</th></tr></thead>
      <tbody>
       ${list.length
        ? list.map(p=>`<tr>
           <td>${esc(p.team||"")}</td>
           <td>${esc(p.name||"")}</td>
+          <td><button class="btn btn-small" onclick="editParticipant('${esc(p.id)}')">编辑</button> <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(p.id)}')">删除</button></td>
          </tr>`).join("")
        : `<tr><td colspan="2" class="empty">这个项目目前没有参赛选手</td></tr>`
       }
@@ -2136,6 +2139,8 @@ function renderParticipants(){
     <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
     <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
     <button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
+    <button class="btn" onclick="exportParticipantData()">📤 导出资料</button>
+    <button class="btn btn-danger" onclick="secureDeleteAllParticipants()">🗑️ 删除所有选手资料</button>
     <input id="participantFile" type="file" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
    </div>
   </div>
@@ -2155,10 +2160,10 @@ function renderParticipants(){
         </div>
         <div class="table-wrap">
          <table>
-          <thead><tr><th>队伍</th><th>选手名字</th></tr></thead>
+          <thead><tr><th>队伍</th><th>选手名字</th><th>操作</th></tr></thead>
           <tbody>
            ${item.participants.length
-            ? item.participants.map(p=>`<tr><td>${esc(p.team||"")}</td><td>${esc(p.name||"")}</td></tr>`).join("")
+            ? item.participants.map(p=>`<tr><td>${esc(p.team||"")}</td><td>${esc(p.name||"")}</td><td><button class="btn btn-small" onclick="editParticipant('${esc(p.id)}')">编辑</button> <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(p.id)}')">删除</button></td></tr>`).join("")
             : `<tr><td colspan="2" class="empty">目前没有参赛选手</td></tr>`
            }
           </tbody>
@@ -2286,6 +2291,48 @@ function deleteParticipant(id){
  state.scores=state.scores.filter(x=>x.p!==id);
  state.deductions=state.deductions.filter(x=>x.p!==id);
  save(); renderParticipants();
+}
+
+
+function exportParticipantData(){
+ const rows=[["选手编号","队伍","选手名字","联络号码","个人舞台赛","双人舞台赛","团体舞台赛","其他项目"]];
+ const csvCell=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ state.participants.forEach(p=>rows.push([p.id,p.team,p.name,p.phone,p.personalCategory,p.doubleCategory,p.teamCategory,(p.categories||[]).join(" / ")]));
+ const csv="\uFEFF"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n");
+ const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=`选手资料_${new Date().toISOString().slice(0,10)}.csv`;
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+function secureDeleteAllParticipants(){
+ const count=state.participants.length;
+ if(!count){alert("目前没有选手资料。");return;}
+ let pin=localStorage.getItem("participantAdminPin");
+ if(!pin){
+  const first=prompt("首次安全设置：请设定一个至少6位数的管理员PIN。请妥善保管，遗失后无法通过此页面找回。");
+  if(first===null)return;
+  if(!/^\d{6,12}$/.test(first)){alert("PIN必须是6至12位数字。");return;}
+  const again=prompt("请再次输入管理员PIN确认：");
+  if(first!==again){alert("两次PIN不一致，未进行删除。");return;}
+  localStorage.setItem("participantAdminPin",first);pin=first;
+ }
+ const entered=prompt("危险操作：请输入管理员PIN，验证后才能继续删除所有选手资料。");
+ if(entered===null)return;
+ if(entered!==pin){alert("管理员PIN错误，操作已取消。");return;}
+ const phrase=prompt(`即将删除全部 ${count} 位选手资料，并清除相关评分、扣分及音乐分配。此操作无法自动恢复。\n\n请输入：DELETE ALL`);
+ if(phrase!=="DELETE ALL"){alert("确认文字不正确，操作已取消。");return;}
+ if(!confirm("最后确认：你已导出备份了吗？确定永久删除所有选手资料？"))return;
+ const ids=new Set(state.participants.map(p=>p.id));
+ state.participants=[];
+ state.scores=(state.scores||[]).filter(x=>!ids.has(x.p));
+ state.deductions=(state.deductions||[]).filter(x=>!ids.has(x.p));
+ state.submissions=(state.submissions||[]).filter(x=>!ids.has(x.p));
+ state.withdrawals=(state.withdrawals||[]).filter(x=>!ids.has(x.p));
+ state.participantMusicAssignments={};
+ if(state.liveShow){state.liveShow.currentPid="";state.liveShow.completed=[];state.liveShow.status="waiting";}
+ state.activeParticipantCategory="";
+ save();renderParticipants();
+ alert("所有选手资料已删除。");
 }
 
 function importParticipants(){ document.getElementById("participantFile").click(); }
