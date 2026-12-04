@@ -1564,7 +1564,6 @@ function renderScoringEntry(){
     <div class="scoring-title-row">
      <div>
       <h2>📝 评审输入</h2>
-      <div class="muted">${JUDGE_PORTAL_MODE?"请选择自己的姓名，再选择负责的比赛项目。":"提供两种进入评分表的方式。"}</div>
      </div>
     </div>
 
@@ -1595,7 +1594,6 @@ function renderScoringEntry(){
        </div>
       ` : `<div class="scoring-hint" style="margin-top:14px">这个评审目前没有安排项目，请先到「评审名单」设置。</div>`}
      ` : `
-      <div class="scoring-hint" style="margin-top:14px">请选择评审后，这里会显示该评审负责的项目。点选项目即可跳转到评分表。</div>
      `}
     </div>
 
@@ -1610,7 +1608,6 @@ function renderScoringEntry(){
        ${allProjects.map(cat=>`<option value="${esc(cat)}">${esc(cat)}</option>`).join("")}
       </select>
      </div>
-     <div class="scoring-hint" style="margin-top:12px">选择项目后，直接跳转到该项目的评分表。</div>
     </div>
    </div>
   </div>`;
