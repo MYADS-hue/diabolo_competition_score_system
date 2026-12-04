@@ -415,7 +415,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 <script>
 const KEY="diabolo_score_system_v2";
 const defaultState={
- competition:{name:"2026 战铃巅峰 · 峇株站",category:"7岁-9岁 男子组 个人舞台赛",judges:3},
+ competition:{name:"2026 战铃巅峰 · 峇株站",category:"7岁-9岁 男子组 个人舞台赛",judges:3,criteria:[["技术难度",35],["舞台效果",20],["流畅度",20],["创意",15],["服装",10]]},
  participants:[
   {id:"A001",team:"民艺A队",name:"选手1",category:"7岁-9岁 男子组 个人舞台赛",number:"A001"},
   {id:"A002",team:"民艺B队",name:"选手2",category:"7岁-9岁 女子组 个人舞台赛",number:"A002"},
@@ -437,6 +437,7 @@ function normalizeState(input){
  const src=(input&&typeof input==="object")?input:{};
  const out={...base,...src};
  out.competition={...base.competition,...(src.competition||{})};
+ out.competition.criteria=Array.isArray(out.competition.criteria)&&out.competition.criteria.length===5?out.competition.criteria:base.competition.criteria.map(x=>[...x]);
  out.participants=Array.isArray(src.participants)?src.participants:base.participants;
  out.scores=Array.isArray(src.scores)?src.scores:[];
  out.deductions=Array.isArray(src.deductions)?src.deductions:[];
@@ -449,7 +450,7 @@ function normalizeState(input){
 let state=normalizeState(JSON.parse(localStorage.getItem(KEY)||"null"));
 state.activeDeductionCategory=state.activeDeductionCategory||"";
 state.activeDeductionGroupIndex=Number.isInteger(state.activeDeductionGroupIndex)?state.activeDeductionGroupIndex:-1;
-const criteria=[["技术难度",35],["舞台效果",20],["流畅度",20],["创意",15],["服装",10]];
+let criteria=state.competition.criteria.map(x=>[String(x[0]||""),Number(x[1]||0)]);
 let cloudSaveTimer=null;
 let cloudSyncEnabled=false;
 let cloudSyncing=false;
@@ -660,6 +661,13 @@ function renderCompetition(){
  </div>
  <div class="actions"><button class="btn btn-primary" onclick="saveComp()">保存比赛设置</button><button class="btn btn-danger" onclick="resetAll()">清除本机测试数据</button></div>
  </div>
+ <div class="card" style="margin-top:18px"><h2>📋 比赛标准</h2>
+ <p class="muted">设置5个比赛标准及对应分数，五项分数总和必须为100分。</p>
+ <div class="table-wrap"><table><thead><tr><th>格子</th><th>比赛标准</th><th>分数</th></tr></thead><tbody>
+ ${criteria.map((item,i)=>`<tr><td>格子${i+1}</td><td><input id="criterionName${i}" value="${esc(item[0])}" maxlength="30" style="width:100%;min-width:120px"></td><td><input id="criterionScore${i}" type="number" min="0" max="100" step="0.5" value="${Number(item[1])}" style="width:100px;text-align:center"></td></tr>`).join("")}
+ <tr><th colspan="2">总分</th><th>${criteria.reduce((a,x)=>a+Number(x[1]||0),0)}</th></tr>
+ </tbody></table></div><div class="actions"><button class="btn btn-primary" onclick="saveCompetitionCriteria()">保存比赛标准</button></div>
+ </div>
  <div class="card" style="margin-top:18px"><h2>🏆 比赛项目</h2>
  <div class="competition-project-board">
   ${competitionGroups.map(g=>`
@@ -676,6 +684,21 @@ function renderCompetition(){
    </div>`).join("")}
  </div>
  </div>`;
+}
+
+
+function saveCompetitionCriteria(){
+ const next=[];
+ for(let i=0;i<5;i++){
+  const name=document.getElementById(`criterionName${i}`).value.trim();
+  const score=Number(document.getElementById(`criterionScore${i}`).value);
+  if(!name){alert(`请填写格子${i+1}的比赛标准`);return;}
+  if(!Number.isFinite(score)||score<0||score>100){alert(`格子${i+1}的分数必须在0至100之间`);return;}
+  next.push([name,score]);
+ }
+ const total=next.reduce((a,x)=>a+x[1],0);
+ if(Math.abs(total-100)>0.000001){alert(`五项比赛标准分数总和必须为100分，目前为${total}分。`);return;}
+ state.competition.criteria=next; criteria=next.map(x=>[...x]); save(); renderCompetition(); alert("比赛标准已保存");
 }
 
 function openProjectParticipants(category){
@@ -1502,7 +1525,7 @@ function selectJudgeForDirectProject(judgeId){
 
 function renderScoringTableCard(category,judgeId,judge){
  const participants=(state.participants||[]).filter(p=>participantInCategory(p,category));
- const maxes=[35,20,20,15,10];
+ const maxes=criteria.map(x=>Number(x[1]));
  return `
   <div class="table-wrap scoring-table-wrap">
    <table class="scoring-table">
@@ -1534,7 +1557,7 @@ function getScoreValue(judgeId,pid,criterionIndex){
 }
 
 function renderScoreRow(p,judgeId){
- const maxes=[35,20,20,15,10];
+ const maxes=criteria.map(x=>Number(x[1]));
  const values=maxes.map((max,i)=>getScoreValue(judgeId,p.id,i));
  const total=values.reduce((a,v)=>a+(parseFloat(v)||0),0);
  return `<tr>
@@ -1549,7 +1572,7 @@ function renderScoreRow(p,judgeId){
 }
 
 function updateScore(judgeId,pid,index,value){
- const maxes=[35,20,20,15,10];
+ const maxes=criteria.map(x=>Number(x[1]));
  let v=parseFloat(String(value).replace(/[^0-9.]/g,''));
  if(isNaN(v))v=0;
  v=Math.max(0,Math.min(maxes[index],v));
