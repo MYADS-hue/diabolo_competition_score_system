@@ -1880,7 +1880,7 @@ function renderResults(){
  const sheet=activeGroup&&activeCategory?finalResultsProjectSheet(activeCategory):`<div class="card"><div class="empty">请先从上方选择比赛类别及项目，系统会自动汇总该项目的全部成绩。</div></div>`;
  document.getElementById("content").innerHTML=`
   <div class="card final-result-controls"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>🏆 最终成绩</h2><div class="muted">汇总各位评审评分、各评审排名及该项目失误扣分；本页面只供查看与打印。</div></div><div class="actions" style="margin:0"><button class="btn btn-secondary" onclick="saveFinalResultsPDF()">📄 保存 PDF / 打印</button><button class="btn btn-primary" onclick="exportFinalResultsExcel()">📊 保存 Excel</button></div></div></div>
-  <div class="card" style="margin-top:18px"><h2>选择比赛项目</h2><div class="final-result-filters">${filters}</div></div>
+  <div class="card final-result-filters-card" style="margin-top:18px"><h2>选择比赛项目</h2><div class="final-result-filters">${filters}</div></div>
   <div class="final-result-content">${sheet}</div>`;
 }
 
@@ -1890,23 +1890,69 @@ function saveFinalResultsPDF(){
  window.print();
 }
 function exportFinalResultsExcel(){
- const sheet=document.querySelector(".final-result-sheet");
- const table=sheet?.querySelector(".final-result-table");
- if(!table){alert("请先选择比赛项目");return;}
+ const category=state.activeFinalCategory;
+ if(!category){alert("请先选择比赛项目");return;}
  if(typeof XLSX==="undefined"){alert("Excel 导出组件尚未加载，请检查网络后重试。");return;}
- const wb=XLSX.utils.book_new();
- const ws=XLSX.utils.aoa_to_sheet([
-  [state.competition?.name||"比赛最终成绩"],
-  ["比赛组别：",state.activeFinalCategory||""],
-  [],
- ]);
- XLSX.utils.sheet_add_dom(ws,table,{origin:"A4"});
- ws["!cols"]=[{wch:7},{wch:22},...Array.from({length:12},()=>({wch:12}))];
- XLSX.utils.book_append_sheet(wb,ws,"最终成绩");
- const safe=String(state.activeFinalCategory||"最终成绩").replace(/[\\/:*?"<>|]/g,"_");
+ const people=(state.participants||[]).filter(p=>participantInCategory(p,category));
+ const assignment=state.judgeAssignments?.find(x=>x.category===category);
+ const judgeCount=Math.max(1,Number(state.competition?.judges||3));
+ const judgeIds=Array.from({length:judgeCount},(_,i)=>assignment?.judges?.[i]||"");
+ const judgeNames=judgeIds.map((id,i)=>state.judges?.find(j=>j.id===id)?.name||`评审${i+1}`);
+ const rows=people.map(p=>{
+  const finals=judgeIds.map(id=>id?finalScore(id,p.id,category):null);
+  const raw=judgeIds.map(id=>{const sc=id?scoreFor(id,p.id):null;return sc?rawTotal(sc):null});
+  const avgVals=finals.filter(v=>v!==null);
+  const average=avgVals.length?avgVals.reduce((a,b)=>a+b,0)/avgVals.length:null;
+  const ranks=judgeIds.map(id=>{
+   if(!id)return null;
+   const list=people.map(person=>({id:person.id,score:finalScore(id,person.id,category)})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
+   const pos=list.findIndex(x=>x.id===p.id);return pos<0?null:list.findIndex(x=>x.score===list[pos].score)+1;
+  });
+  const avgList=people.map(person=>{const v=judgeIds.map(id=>id?finalScore(id,person.id,category):null).filter(x=>x!==null);return {id:person.id,score:v.length?v.reduce((a,b)=>a+b,0)/v.length:null};}).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
+  const ap=avgList.findIndex(x=>x.id===p.id);const avgRank=ap<0?null:avgList.findIndex(x=>x.score===avgList[ap].score)+1;
+  const seatComplete=ranks.every(v=>v!==null);const seatSum=seatComplete?ranks.reduce((a,b)=>a+b,0):null;
+  return {p,raw,average,avgRank,ranks,seatSum,firsts:ranks.filter(v=>v===1).length,deduction:deductionsFor(p,category)};
+ });
+ const ranked=rows.filter(r=>r.seatSum!==null).slice().sort((a,b)=>a.seatSum-b.seatSum||(b.average??-1)-(a.average??-1)||b.firsts-a.firsts);
+ const seatRanks=new Map();let lastKey="",lastRank=0;
+ ranked.forEach((r,i)=>{const key=`${r.seatSum}|${(r.average??0).toFixed(8)}|${r.firsts}`;if(key!==lastKey)lastRank=i+1;seatRanks.set(r.p.id,lastRank);lastKey=key;});
+ const avgCols=judgeCount?2:2, seatCols=2;
+ const totalCols=2+judgeCount+avgCols+judgeCount+seatCols+2+1;
+ const aoa=[];
+ aoa.push([state.competition?.name||"比赛最终成绩"]);
+ aoa.push([`比赛组别：${category}`]);
+ aoa.push(["裁判",...judgeNames.map((n,i)=>`裁判${i+1}：${n}`)]);
+ aoa.push([]);
+ const groupRow=["No","学校 / 队伍","裁判总分",...Array(judgeCount-1).fill(null),"总分平均法",null,"裁判名次",...Array(judgeCount-1).fill(null),"席次法",null,"扣分制",null,"最终名次"];
+ const subRow=["","",...Array.from({length:judgeCount},(_,i)=>["一","二","三","四","五","六"][i]||String(i+1)),"平均","排名",...Array.from({length:judgeCount},(_,i)=>["一","二","三","四","五","六"][i]||String(i+1)),"总积分","排名","失误扣分","其他","最终名次"];
+ aoa.push(groupRow,subRow);
+ rows.forEach((r,i)=>{
+  aoa.push([i+1,r.p.team||r.p.name||"",...r.raw.map(v=>v==null?"—":Number(v).toFixed(1)),r.average==null?"—":Number(r.average).toFixed(2),r.avgRank??"—",...r.ranks.map(v=>v??"—"),r.seatSum??"—",seatRanks.get(r.p.id)??"—",Number(r.deduction||0).toFixed(1),"0.0",seatRanks.get(r.p.id)??"—"]);
+ });
+ const ws=XLSX.utils.aoa_to_sheet(aoa);
+ const merges=[{s:{r:0,c:0},e:{r:0,c:totalCols-1}},{s:{r:1,c:0},e:{r:1,c:totalCols-1}},{s:{r:2,c:0},e:{r:2,c:0}}];
+ let c=2;
+ merges.push({s:{r:4,c},e:{r:4,c:c+judgeCount-1}});c+=judgeCount;
+ merges.push({s:{r:4,c},e:{r:4,c:c+1}});c+=2;
+ merges.push({s:{r:4,c},e:{r:4,c:c+judgeCount-1}});c+=judgeCount;
+ merges.push({s:{r:4,c},e:{r:4,c:c+1}});c+=2;
+ merges.push({s:{r:4,c},e:{r:4,c:c+1}});
+ ws["!merges"]=merges;
+ ws["!cols"]=[{wch:6},{wch:22},...Array.from({length:judgeCount},()=>({wch:11})),{wch:11},{wch:9},...Array.from({length:judgeCount},()=>({wch:9})),{wch:11},{wch:9},{wch:11},{wch:9},{wch:10}];
+ ws["!rows"]=[{hpt:26},{hpt:22},{hpt:20},{hpt:8},{hpt:24},{hpt:24},...rows.map(()=>({hpt:22}))];
+ // Apply a clean, readable cell style palette; compatible Excel viewers will show grouped headers and aligned columns.
+ for(let R=0;R<aoa.length;R++)for(let C=0;C<totalCols;C++){
+  const addr=XLSX.utils.encode_cell({r:R,c:C});if(!ws[addr])ws[addr]={t:"s",v:""};
+  ws[addr].s={alignment:{horizontal:"center",vertical:"center",wrapText:true},border:{top:{style:"thin",color:{rgb:"C8D3DA"}},bottom:{style:"thin",color:{rgb:"C8D3DA"}},left:{style:"thin",color:{rgb:"C8D3DA"}},right:{style:"thin",color:{rgb:"C8D3DA"}}}};
+  if(R===0||R===1){ws[addr].s.font={bold:true,sz:R===0?16:11,color:{rgb:"263B4D"}};ws[addr].s.alignment={horizontal:"left",vertical:"center"};}
+  if(R===4){ws[addr].s.font={bold:true,color:{rgb:"FFFFFF"}};ws[addr].s.fill={fgColor:{rgb:C>=2&&C<2+judgeCount+2?"315F83":C>=2+judgeCount+2&&C<2+judgeCount+2+judgeCount+2?"984B50":"E8EDF2"}};}
+  if(R===5){ws[addr].s.font={bold:true,color:{rgb:"40596A"}};ws[addr].s.fill={fgColor:{rgb:C>=2&&C<2+judgeCount+2?"D8E8F4":C>=2+judgeCount+2&&C<2+judgeCount+2+judgeCount+2?"F2DDDD":"F3F5F6"}};}
+  if(R>=6){if(C>=2&&C<2+judgeCount+2)ws[addr].s.fill={fgColor:{rgb:"F0F6FB"}};else if(C>=2+judgeCount+2&&C<2+judgeCount+2+judgeCount+2)ws[addr].s.fill={fgColor:{rgb:"FCF2F2"}};else ws[addr].s.fill={fgColor:{rgb:R%2?"F8FAFB":"FFFFFF"}};}
+ }
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"最终成绩");
+ const safe=String(category||"最终成绩").replace(/[\\/:*?"<>|]/g,"_");
  XLSX.writeFile(wb,`${safe}_最终成绩.xlsx`);
 }
-
 function selectFinalResultsCategory(groupName,category){
  state.activeFinalGroup=category?groupName:"";
  state.activeFinalCategory=category||"";
