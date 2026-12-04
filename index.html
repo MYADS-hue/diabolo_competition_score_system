@@ -383,6 +383,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .final-result-table tbody .score-group-b{background:#fcf2f2!important;color:#713d41!important}
 .final-result-table tbody tr:nth-child(even) .score-group-b{background:#f7e8e9!important;color:#713d41!important}
 @media(max-width:760px){.final-result-filters{grid-template-columns:1fr}}
+@media(max-width:760px){#content .grid[style*="grid-template-columns"]{grid-template-columns:1fr!important}}
 @media print{body{background:#fff!important}.sidebar,.topbar,.final-result-controls,.final-result-filters,.final-result-filters-card{display:none!important}.main{padding:0!important}.final-result-sheet{box-shadow:none;border:0;margin:0;padding:0;break-inside:avoid}.final-result-table{min-width:0;font-size:9px}.final-result-table th,.final-result-table td{padding:4px}}
 
 </style>
@@ -448,6 +449,8 @@ function normalizeState(input){
  return out;
 }
 let state=normalizeState(JSON.parse(localStorage.getItem(KEY)||"null"));
+state.activeDeductionCategory=state.activeDeductionCategory||"";
+state.activeDeductionGroupIndex=Number.isInteger(state.activeDeductionGroupIndex)?state.activeDeductionGroupIndex:-1;
 const criteria=[["技术难度",35],["舞台效果",20],["流畅度",20],["创意",15],["服装",10]];
 let cloudSaveTimer=null;
 let cloudSyncEnabled=false;
@@ -1602,23 +1605,42 @@ function focusScoreCell(input,direction=1){
 function renderDeductions(){
  pageTitle("失误扣分");
  const category=state.activeDeductionCategory||"";
+ const groupIndex=Number.isInteger(state.activeDeductionGroupIndex)?state.activeDeductionGroupIndex:-1;
  const people=category?state.participants.filter(p=>participantInCategory(p,category)):[];
  const validIds=new Set(people.map(p=>p.id));
  const records=category?state.deductions.map((d,i)=>({...d,_index:i})).filter(d=>d.category===category&&validIds.has(d.participant)):[];
- const options=competitionGroups.map(g=>`<optgroup label="${esc(g.name)}">${g.items.map(c=>`<option value="${esc(c)}" ${c===category?"selected":""}>${esc(c)}</option>`).join("")}</optgroup>`).join("");
+ const filters=competitionGroups.map((g,i)=>`<div class="field"><label>${i+1}. ${esc(g.name)}</label><select onchange="selectDeductionProject(${i},this.value)"><option value="">请选择项目</option>${g.items.map(c=>`<option value="${esc(c)}" ${groupIndex===i&&c===category?"selected":""}>${esc(c)}</option>`).join("")}</select></div>`).join("");
  document.getElementById("content").innerHTML=`
- <div class="card"><h2>⚠️ 统一失误扣分记录</h2><div class="notice">先选择比赛项目，再从该项目的参赛选手名单中选择选手。扣分只归属于当前项目，不会影响同一选手参加的其他项目。</div>
+ <div class="card"><h2>⚠️ 失误扣分</h2><div class="notice">先从三大比赛类别中选择项目，系统会自动显示该项目的选手名单。小失误扣 0.5 分，大失误扣 1 分；每笔失误独立记录。</div>
+ <div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px">${filters}</div>
+ ${category?`<div class="notice" style="margin-top:14px"><b>当前项目：</b>${esc(category)}　·　<b>参赛选手：</b>${people.length} 位</div>
  <div class="row" style="margin-top:16px;align-items:end">
-  <div class="field"><label>① 选择比赛项目</label><select id="deductionCategory" onchange="selectDeductionCategory(this.value)"><option value="">请选择项目</option>${options}</select></div>
-  <div class="field"><label>② 选择该项目选手</label><select id="dp" ${category?"":"disabled"}><option value="">${category?"请选择选手":"请先选择比赛项目"}</option>${people.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></div>
-  <div class="field"><label>失误类型 / 备注</label><input id="dnote" placeholder="例如：掉铃、器材失误" ${category?"":"disabled"}></div>
-  <div class="field"><label>扣分</label><select id="dam" ${category?"":"disabled"}><option value="0.5">0.5 分</option><option value="1">1 分</option></select></div>
-  <div style="align-self:end"><button class="btn btn-amber" onclick="addDeduction()" ${category?"":"disabled"}>＋记录失误</button></div>
- </div></div>
- <div class="card"><h2>失误记录 ${category?`— ${esc(category)}`:""}</h2><table><thead><tr><th>选手</th><th>备注</th><th>扣分</th><th>操作</th></tr></thead><tbody>${!category?`<tr><td colspan="4" class="empty">请先选择比赛项目</td></tr>`:records.length?records.map(d=>`<tr><td>${esc(participant(d.participant)?.name||"—")}</td><td>${esc(d.note||"—")}</td><td class="pill pill-red">-${Number(d.amount).toFixed(1)}</td><td><button class="btn btn-danger" onclick="removeDeduction(${d._index})">删除</button></td></tr>`).join(""):`<tr><td colspan="4" class="empty">这个项目暂无失误记录</td></tr>`}</tbody></table></div>`;
+  <div class="field"><label>① 选择该项目选手</label><select id="dp"><option value="">请选择选手</option>${people.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></div>
+  <div class="field"><label>② 失误类别</label><select id="dmistake"><option value="小失误" data-amount="0.5">小失误（0.5 分）</option><option value="大失误" data-amount="1">大失误（1 分）</option></select></div>
+  <div class="field"><label>失误备注</label><input id="dnote" placeholder="例如：掉铃、器材失误"></div>
+  <div><button class="btn btn-amber" onclick="addDeduction()">＋记录失误</button></div>
+ </div>`:`<div class="notice" style="margin-top:16px">请选择上方其中一个比赛类别的项目，其他两个类别会自动恢复「请选择项目」。</div>`}
+ </div>
+ ${category?`<div class="card"><h2>失误记录 — ${esc(category)}</h2><table><thead><tr><th>选手</th><th>失误类别</th><th>备注</th><th>扣分</th><th>操作</th></tr></thead><tbody>${records.length?records.map(d=>`<tr><td>${esc(participant(d.participant)?.name||"—")}</td><td>${esc(d.type||(Number(d.amount)>=1?"大失误":"小失误"))}</td><td>${esc(d.note||"—")}</td><td class="pill pill-red">-${Number(d.amount).toFixed(1)}</td><td><button class="btn btn-danger" onclick="removeDeduction(${d._index})">删除</button></td></tr>`).join(""):`<tr><td colspan="5" class="empty">这个项目暂无失误记录</td></tr>`}</tbody></table></div>`:""}`;
 }
-function selectDeductionCategory(category){state.activeDeductionCategory=category||"";save();renderDeductions()}
-function addDeduction(){const category=state.activeDeductionCategory||"";const p=document.getElementById("dp")?.value||"";if(!category||!p)return;const n=document.getElementById("dnote").value.trim(),a=Number(document.getElementById("dam").value);state.deductions.push({participant:p,category,note:n,amount:a});save();renderDeductions()}
+function selectDeductionProject(groupIndex,category){
+ state.activeDeductionGroupIndex=category?groupIndex:-1;
+ state.activeDeductionCategory=category||"";
+ save();
+ renderDeductions();
+}
+function addDeduction(){
+ const category=state.activeDeductionCategory||"";
+ const p=document.getElementById("dp")?.value||"";
+ if(!category||!p)return;
+ const select=document.getElementById("dmistake");
+ const type=select?.value||"小失误";
+ const amount=type==="大失误"?1:0.5;
+ const note=document.getElementById("dnote")?.value.trim()||"";
+ state.deductions.push({participant:p,category,type,note,amount});
+ save();
+ renderDeductions();
+}
 function removeDeduction(i){state.deductions.splice(i,1);save();renderDeductions()}
 function renderAverage(){
  pageTitle("平均法");
