@@ -429,6 +429,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
  color:#b91c1c !important;
  box-shadow:0 0 0 3px rgba(220,38,38,.14) !important;
 }
+
+.score-cell.score-missing{
+ border:2px solid #dc2626 !important;
+ background:#fef2f2 !important;
+ box-shadow:0 0 0 2px rgba(220,38,38,.12) !important;
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1606,17 +1612,32 @@ function renderScoringPage(){
 }
 
 function confirmScoringSubmission(){
- const invalid=document.querySelector(".score-cell.score-invalid");
+ const cells=[...document.querySelectorAll(".scoring-table .score-cell:not(:disabled)")];
+ const invalid=cells.find(input=>{
+  const raw=String(input.value).trim();
+  const max=Number(input.dataset.max);
+  return raw!=="" && (!Number.isFinite(Number(raw)) || Number(raw)<0 || Number(raw)>max);
+ });
  if(invalid){
+  invalid.classList.add("score-invalid");
+  invalid.title=`输入错误：此项最高 ${Number(invalid.dataset.max)} 分，请修改后再提交。`;
   invalid.focus({preventScroll:true});
-  alert("还有评分输入错误，请先修正红色框内的分数，再提交。");
+  alert("有评分超出范围，请修正红色框内的分数后再提交。");
   return;
  }
- const ok=confirm("确定提交本次评分吗？\n\n此按钮仅作为评分完成的确认仪式，不会锁定评分；提交后仍可继续修改。");
+ const missing=cells.find(input=>String(input.value).trim()==="");
+ if(missing){
+  missing.classList.add("score-missing");
+  missing.title="此评分格尚未填写，请完成所有评分后再提交。";
+  missing.focus({preventScroll:true});
+  alert("还有评分格尚未填写，请完成所有评分后再提交。");
+  return;
+ }
+ const ok=confirm("确定提交本次评分吗？\n\n提交后仍可继续修改评分。");
  if(!ok)return;
  const status=document.getElementById("scoringSubmitStatus");
  if(status)status.textContent="✓ 已确认提交（仍可继续修改评分）";
- alert("评分已确认提交！\n你仍然可以继续修改分数。");
+ alert("评分已确认提交！你仍然可以继续修改分数。");
 }
 
 function selectJudgeForDirectProject(judgeId){
@@ -1724,12 +1745,13 @@ function handleScoreInput(input){
  const max=Number(input.dataset.max);
  const num=raw.trim()===""?null:Number(raw);
  const invalid=num!==null && (!Number.isFinite(num) || num<0 || num>max);
+ if(raw.trim()!=="") input.classList.remove("score-missing");
  if(invalid){
   input.classList.add("score-invalid");
   input.title=`输入错误：此项最高 ${max} 分，请修改后再继续。`;
  }else{
   input.classList.remove("score-invalid");
-  input.title="";
+  if(!input.classList.contains("score-missing")) input.title="";
  }
  updateRowTotalFromInput(input);
 }
