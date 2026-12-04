@@ -1610,7 +1610,9 @@ function updateScore(judgeId,pid,index,value){
  v=Math.max(0,Math.min(maxes[index],v));
  v=Math.round(v*2)/2;
  let s=state.scores.find(x=>x.j===judgeId&&x.p===pid);
- if(!s){s={j:judgeId,p:pid,values:[0,0,0,0,0]};state.scores.push(s);}
+ if(!s){s={j:judgeId,p:pid,values:Array(maxes.length).fill(0)};state.scores.push(s);}
+ if(!Array.isArray(s.values)) s.values=[];
+ while(s.values.length<maxes.length) s.values.push(0);
  s.values[index]=v;
  save();
  const totalEl=document.getElementById(`total-${judgeId}-${pid}`);
