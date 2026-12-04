@@ -437,7 +437,7 @@ function normalizeState(input){
  const src=(input&&typeof input==="object")?input:{};
  const out={...base,...src};
  out.competition={...base.competition,...(src.competition||{})};
- out.competition.criteria=Array.isArray(out.competition.criteria)&&out.competition.criteria.length===5?out.competition.criteria:base.competition.criteria.map(x=>[...x]);
+ out.competition.criteria=Array.isArray(out.competition.criteria)&&out.competition.criteria.length>0?out.competition.criteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):base.competition.criteria.map(x=>[...x]);
  out.participants=Array.isArray(src.participants)?src.participants:base.participants;
  out.scores=Array.isArray(src.scores)?src.scores:[];
  out.deductions=Array.isArray(src.deductions)?src.deductions:[];
@@ -662,11 +662,10 @@ function renderCompetition(){
  <div class="actions"><button class="btn btn-primary" onclick="saveComp()">保存比赛设置</button><button class="btn btn-danger" onclick="resetAll()">清除本机测试数据</button></div>
  </div>
  <div class="card" style="margin-top:18px"><h2>📋 比赛标准</h2>
- <p class="muted">设置5个比赛标准及对应分数，五项分数总和必须为100分。</p>
- <div class="table-wrap"><table><thead><tr><th>比赛标准</th><th>分数</th></tr></thead><tbody>
- ${criteria.map((item,i)=>`<tr><td><input id="criterionName${i}" value="${esc(item[0])}" maxlength="30" style="width:100%;min-width:120px"></td><td><input id="criterionScore${i}" type="number" min="0" max="100" step="0.5" value="${Number(item[1])}" style="width:100px;text-align:center"></td></tr>`).join("")}
- <tr><th>总分</th><th>${criteria.reduce((a,x)=>a+Number(x[1]||0),0)}</th></tr>
- </tbody></table></div><div class="actions"><button class="btn btn-primary" onclick="saveCompetitionCriteria()">保存比赛标准</button></div>
+ <p class="muted">比赛标准数量可自行增减，所有标准分数总和必须为100分。</p>
+ <div class="table-wrap"><table><thead><tr><th>比赛标准</th><th>分数</th><th>操作</th></tr></thead><tbody id="criteriaEditorRows">
+ ${criteria.map((item,i)=>`<tr class="criteria-editor-row"><td><input class="criterion-name" value="${esc(item[0])}" maxlength="30" style="width:100%;min-width:120px"></td><td><input class="criterion-score" type="number" min="0" max="100" step="0.5" value="${Number(item[1])}" style="width:100px;text-align:center"></td><td><button class="btn btn-danger" type="button" onclick="removeCompetitionCriterion(this)">删除</button></td></tr>`).join("")}
+ </tbody><tfoot><tr><th colspan="2">总分</th><th id="criteriaEditorTotal">${criteria.reduce((a,x)=>a+Number(x[1]||0),0)}</th></tr></tfoot></table></div><div class="actions"><button class="btn" type="button" onclick="addCompetitionCriterion()">＋ 增加比赛标准</button><button class="btn btn-primary" onclick="saveCompetitionCriteria()">保存比赛标准</button></div>
  </div>
  <div class="card" style="margin-top:18px"><h2>🏆 比赛项目</h2>
  <div class="competition-project-board">
@@ -687,17 +686,30 @@ function renderCompetition(){
 }
 
 
+function addCompetitionCriterion(name="", score=0){
+ const body=document.getElementById("criteriaEditorRows"); if(!body)return;
+ const tr=document.createElement("tr"); tr.className="criteria-editor-row";
+ tr.innerHTML=`<td><input class="criterion-name" value="${esc(name)}" maxlength="30" style="width:100%;min-width:120px"></td><td><input class="criterion-score" type="number" min="0" max="100" step="0.5" value="${Number(score)||0}" style="width:100px;text-align:center"></td><td><button class="btn btn-danger" type="button" onclick="removeCompetitionCriterion(this)">删除</button></td>`;
+ body.appendChild(tr);
+}
+function removeCompetitionCriterion(button){
+ const rows=document.querySelectorAll("#criteriaEditorRows .criteria-editor-row");
+ if(rows.length<=1){alert("至少需要保留一个比赛标准");return;}
+ button.closest("tr").remove();
+}
 function saveCompetitionCriteria(){
+ const rows=[...document.querySelectorAll("#criteriaEditorRows .criteria-editor-row")];
+ if(!rows.length){alert("请至少设置一个比赛标准");return;}
  const next=[];
- for(let i=0;i<5;i++){
-  const name=document.getElementById(`criterionName${i}`).value.trim();
-  const score=Number(document.getElementById(`criterionScore${i}`).value);
+ for(let i=0;i<rows.length;i++){
+  const name=rows[i].querySelector(".criterion-name").value.trim();
+  const score=Number(rows[i].querySelector(".criterion-score").value);
   if(!name){alert(`请填写第${i+1}项的比赛标准`);return;}
   if(!Number.isFinite(score)||score<0||score>100){alert(`第${i+1}项的分数必须在0至100之间`);return;}
   next.push([name,score]);
  }
  const total=next.reduce((a,x)=>a+x[1],0);
- if(Math.abs(total-100)>0.000001){alert(`五项比赛标准分数总和必须为100分，目前为${total}分。`);return;}
+ if(Math.abs(total-100)>0.000001){alert(`比赛标准分数总和必须为100分，目前为${total}分。`);return;}
  state.competition.criteria=next; criteria=next.map(x=>[...x]); save(); renderCompetition(); alert("比赛标准已保存");
 }
 
