@@ -1035,7 +1035,6 @@ function normalizeState(input){
   ? [...src.competitionGroups.slice(0,3).map((g,i)=>({name:["个人舞台赛","双人舞台赛","团体舞台赛","挑战赛"][i],items:Array.isArray(g.items)?g.items.map(x=>String(x||"").trim()).filter(Boolean):[]})),
      {name:"挑战赛",items:Array.isArray(src.competitionGroups[3]?.items)?src.competitionGroups[3].items.map(x=>String(x||"").trim()).filter(Boolean):["挑战赛"]}]
   : null;
- out.enabledCompetitionProjects=(src.enabledCompetitionProjects&&typeof src.enabledCompetitionProjects==="object")?src.enabledCompetitionProjects:{};
  out.competition.criteria=Array.isArray(out.competition.criteria)&&out.competition.criteria.length>0?out.competition.criteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):base.competition.criteria.map(x=>[...x]);
  out.competition.personalCriteria=Array.isArray(src.competition?.personalCriteria)&&src.competition.personalCriteria.length?src.competition.personalCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.criteria.map(x=>[...x]);
  out.competition.pairTeamCriteria=Array.isArray(src.competition?.pairTeamCriteria)&&src.competition.pairTeamCriteria.length?src.competition.pairTeamCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.criteria.map(x=>[...x]);
@@ -1166,13 +1165,12 @@ let competitionGroups=(state.competitionGroups&&state.competitionGroups.length==
  ? state.competitionGroups
  : defaultCompetitionGroups.map(g=>({name:g.name,items:[...g.items]}));
 state.competitionGroups=competitionGroups;
-state.enabledCompetitionProjects=state.enabledCompetitionProjects||{};
-competitionGroups.flatMap(g=>g.items).forEach(name=>{
- if(typeof state.enabledCompetitionProjects[name]!=="boolean")state.enabledCompetitionProjects[name]=true;
+state.enabledCompetitionCategories=state.enabledCompetitionCategories||{};
+["个人舞台赛","双人舞台赛","挑战赛","团体舞台赛"].forEach(name=>{
+ if(typeof state.enabledCompetitionCategories[name]!=="boolean")state.enabledCompetitionCategories[name]=true;
 });
-function isCompetitionProjectEnabled(name){return state.enabledCompetitionProjects?.[name]!==false;}
-function activeCompetitionGroups(){return competitionGroups.map(g=>({...g,items:g.items.filter(isCompetitionProjectEnabled)}));}
-let competitionCategories=competitionGroups.flatMap(g=>g.items).filter(isCompetitionProjectEnabled);
+function isCompetitionCategoryEnabled(name){return state.enabledCompetitionCategories?.[name]!==false;}
+let competitionCategories=competitionGroups.flatMap(g=>g.items);
 
 migrateParticipants();
 (state.deductions||[]).forEach(d=>{if(!d.category){const person=participant(d.participant);d.category=person?participantPrimaryCategory(person):"";}});
@@ -1353,7 +1351,7 @@ function renderHome(){
  <div class="competition-project-board home-project-board">
   ${competitionGroups.map(g=>`
    <div class="competition-project-column">
-    <div class="competition-project-title">${esc(g.name)}</div>
+    <div class="competition-project-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(g.name)}</span><label style="display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px"><input class="competition-category-enabled" type="checkbox" data-category="${esc(g.name)}" ${isCompetitionCategoryEnabled(g.name)?"checked":""}>启用类别</label></div>
     <div class="competition-project-list">
      ${g.items.map(cat=>{
        const count=state.participants.filter(p=>participantInCategory(p,cat)).length;
@@ -1408,15 +1406,14 @@ function renderCompetition(){
   ${renderCriteriaEditorSection("team","团体舞台赛")}
  </div>
  <div class="card" style="margin-top:18px"><h2>🏆 比赛项目设置</h2>
- <p class="muted">可按每场比赛实际组别修改名称、新增或删除项目，并分别设置是否启用。停用项目会暂时从本届比赛的可选项目中隐藏；项目资料与历史记录会保留，之后可重新启用。</p>
+ <p class="muted">可按本届比赛需要，启用或停用四大比赛类别。停用某个类别后，该类别下所有项目会暂时从报名、评审及现场调度的可选项目中隐藏；项目名称及历史资料都会保留。</p>
  <div class="competition-project-editor">
   ${competitionGroups.map((g,i)=>`
    <div class="competition-project-column">
-    <div class="competition-project-title">${esc(g.name)}</div>
+    <div class="competition-project-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(g.name)}</span><label style="display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px"><input class="competition-category-enabled" type="checkbox" data-category="${esc(g.name)}" ${isCompetitionCategoryEnabled(g.name)?"checked":""}>启用类别</label></div>
     <div class="competition-project-list" id="competitionProjectRows${i}">
      ${g.items.map((cat,j)=>`<div class="competition-project-edit-row">
        <input class="competition-project-name" value="${esc(cat)}" maxlength="80" aria-label="${esc(g.name)}项目${j+1}">
-       <label class="project-enabled-toggle" style="display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px"><input class="competition-project-enabled" type="checkbox" ${isCompetitionProjectEnabled(cat)?"checked":""}>启用</label>
        <button class="btn btn-danger" type="button" onclick="removeCompetitionProject(${i},this)">删除</button>
       </div>`).join("")}
     </div>
@@ -1433,7 +1430,7 @@ function addCompetitionProject(groupIndex){
  if(!list)return;
  const row=document.createElement("div");
  row.className="competition-project-edit-row";
- row.innerHTML=`<input class="competition-project-name" maxlength="80" placeholder="请输入项目名称" aria-label="新增比赛项目"><label class="project-enabled-toggle" style="display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px"><input class="competition-project-enabled" type="checkbox" checked>启用</label><button class="btn btn-danger" type="button" onclick="removeCompetitionProject(${groupIndex},this)">删除</button>`;
+ row.innerHTML=`<input class="competition-project-name" maxlength="80" placeholder="请输入项目名称" aria-label="新增比赛项目"><button class="btn btn-danger" type="button" onclick="removeCompetitionProject(${groupIndex},this)">删除</button>`;
  list.appendChild(row);
  row.querySelector("input")?.focus();
 }
@@ -1460,17 +1457,13 @@ function saveCompetitionProjects(){
   state.scores.some(sc=>sc.category===name||sc.project===name) ||
   state.judgeAssignments.some(a=>a.category===name));
  if(used.length){alert("以下项目已有选手、评分或评审安排，暂不能删除或改名：\\n"+used.join("\\n")+"\\n请先处理相关资料，再调整项目。");return;}
- const nextEnabled={};
- for(let i=0;i<4;i++){
-  const rows=[...document.querySelectorAll(`#competitionProjectRows${i} .competition-project-edit-row`)];
-  rows.forEach(row=>{
-   const name=row.querySelector(".competition-project-name")?.value.trim()||"";
-   if(name)nextEnabled[name]=!!row.querySelector(".competition-project-enabled")?.checked;
-  });
- }
+ const nextEnabledCategories={};
+ document.querySelectorAll(".competition-category-enabled").forEach(input=>{
+  nextEnabledCategories[input.dataset.category]=!!input.checked;
+ });
  competitionGroups=next;
- state.enabledCompetitionProjects=nextEnabled;
- competitionCategories=competitionGroups.flatMap(g=>g.items).filter(isCompetitionProjectEnabled);
+ state.enabledCompetitionCategories=nextEnabledCategories;
+ competitionCategories=competitionGroups.flatMap(g=>g.items);
  state.competitionGroups=next;
  clearFormDirty();
  save();
@@ -1748,7 +1741,7 @@ function ensureStageAudio(){
  return stageAudio;
 }
 const STAGE_MAIN_CATEGORIES=["个人舞台赛","双人舞台赛","挑战赛","团体舞台赛"];
-function stageCategoryOptions(){return STAGE_MAIN_CATEGORIES;}
+function stageCategoryOptions(){return STAGE_MAIN_CATEGORIES.filter(isCompetitionCategoryEnabled);}
 function stageCategoryMatches(project,cat){
  const aliases={
   "个人舞台赛":["个人舞台赛","个人赛"],
@@ -1761,7 +1754,7 @@ function stageCategoryMatches(project,cat){
 function stageSubProjectOptions(){
  const cat=state.liveShow?.category||"";
  if(!cat)return [];
- return [...new Set(state.participants.flatMap(p=>participantProjects(p)).filter(c=>isCompetitionProjectEnabled(c)&&stageCategoryMatches(c,cat)))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
+ return [...new Set(state.participants.flatMap(p=>participantProjects(p)).filter(c=>stageCategoryMatches(c,cat)))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
 }
 function stageParticipants(){
  const cat=state.liveShow?.category||"",sub=state.liveShow?.subProject||"";
