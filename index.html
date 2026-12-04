@@ -372,6 +372,16 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .final-result-table .final-result-name{background:#e8eef1!important;color:#40596a;font-weight:700;min-width:110px}
 .final-result-table .final-result-average{background:#e7f0eb!important;color:#4f6c5b;font-weight:800}
 .final-result-table .final-result-rank{background:#e9edf5!important;color:#53627d;font-weight:900;font-size:15px}
+/* 成绩总分与平均法：同色系深浅搭配 */
+.final-result-table thead .score-group-a{background:#dce8f2!important;color:#405d73}
+.final-result-table thead .score-group-a-sub{background:#eaf1f7!important;color:#526d82}
+.final-result-table tbody .score-group-a{background:#f3f7fa!important;color:#354f63}
+.final-result-table tbody tr:nth-child(even) .score-group-a{background:#eaf1f6!important}
+/* 裁判名次与席次法：另一组柔和绿系深浅搭配 */
+.final-result-table thead .score-group-b{background:#dfeae4!important;color:#456354}
+.final-result-table thead .score-group-b-sub{background:#edf3ef!important;color:#587363}
+.final-result-table tbody .score-group-b{background:#f3f8f4!important;color:#405b4c}
+.final-result-table tbody tr:nth-child(even) .score-group-b{background:#eaf2ec!important}
 @media(max-width:760px){.final-result-filters{grid-template-columns:1fr}}
 @media print{body{background:#fff!important}.sidebar,.topbar,.final-result-controls,.final-result-filters,.final-result-filters-card{display:none!important}.main{padding:0!important}.final-result-sheet{box-shadow:none;border:0;margin:0;padding:0;break-inside:avoid}.final-result-table{min-width:0;font-size:9px}.final-result-table th,.final-result-table td{padding:4px}}
 
@@ -1733,10 +1743,10 @@ function finalResultsProjectSheet(category){
   const rank=seatRank.get(r.p.id);
   return `<tr>
    <td>${i+1}</td><td class="final-result-name">${esc(r.p.team||r.p.name||'')}</td>
-   ${r.rawTotals.map(v=>`<td>${fmt(v)}</td>`).join('')}
-   <td class="final-result-average">${r.average===null?'—':r.average.toFixed(2)}</td><td>${r.averageRank??'—'}</td>
-   ${r.ranksByJudge.map(v=>`<td>${v??'—'}</td>`).join('')}
-   <td>${r.seatSum??'—'}</td><td>${rank??'—'}</td>
+   ${r.rawTotals.map(v=>`<td class="score-group-a">${fmt(v)}</td>`).join('')}
+   <td class="score-group-a final-result-average">${r.average===null?'—':r.average.toFixed(2)}</td><td class="score-group-a">${r.averageRank??'—'}</td>
+   ${r.ranksByJudge.map(v=>`<td class="score-group-b">${v??'—'}</td>`).join('')}
+   <td class="score-group-b">${r.seatSum??'—'}</td><td class="score-group-b">${rank??'—'}</td>
    <td>${r.deduction.toFixed(1)}</td><td>${r.other.toFixed(1)}</td>
    <td class="final-result-rank">${rank??'—'}</td>
   </tr>`;
@@ -1745,8 +1755,8 @@ function finalResultsProjectSheet(category){
   <div class="final-result-heading"><div><h2>${esc(state.competition?.name||'DPC 2026 全柔中小学扯铃竞技交流赛')}</h2><div>比赛组别：${esc(category)}</div></div><div class="final-result-judges"><b>裁判</b>${judgeNames.map((n,i)=>`<span>裁判${i+1}：${esc(n)}</span>`).join('')}</div></div>
   <div class="final-result-table-wrap"><table class="final-result-table">
    <thead>
-    <tr><th rowspan="2">No</th><th rowspan="2">学校 / 队伍</th><th colspan="3">裁判总分</th><th colspan="2">总分平均法</th><th colspan="3">裁判名次</th><th colspan="2">席次法</th><th colspan="2">扣分制</th><th rowspan="2">最终名次</th></tr>
-    <tr><th>${esc(judgeNames[0])}</th><th>${esc(judgeNames[1])}</th><th>${esc(judgeNames[2])}</th><th>平均</th><th>排名</th><th>一</th><th>二</th><th>三</th><th>总积分</th><th>排名</th><th>失误扣分</th><th>其他</th></tr>
+    <tr><th rowspan="2">No</th><th rowspan="2">学校 / 队伍</th><th colspan="3" class="score-group-a">裁判总分</th><th colspan="2" class="score-group-a">总分平均法</th><th colspan="3" class="score-group-b">裁判名次</th><th colspan="2" class="score-group-b">席次法</th><th colspan="2">扣分制</th><th rowspan="2">最终名次</th></tr>
+    <tr><th class="score-group-a-sub">一</th><th class="score-group-a-sub">二</th><th class="score-group-a-sub">三</th><th class="score-group-a-sub">平均</th><th class="score-group-a-sub">排名</th><th class="score-group-b-sub">一</th><th class="score-group-b-sub">二</th><th class="score-group-b-sub">三</th><th class="score-group-b-sub">总积分</th><th class="score-group-b-sub">排名</th><th>失误扣分</th><th>其他</th></tr>
    </thead><tbody>${rows||`<tr><td colspan="15" class="empty">这个项目目前没有参赛选手</td></tr>`}</tbody>
   </table></div>
  </section>`;
