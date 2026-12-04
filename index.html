@@ -1589,7 +1589,7 @@ function renderJudgeOverviewSheet(category,judge,index){
   const final=raw===null?null:raw-deduction;
   return `<tr>
    <td class="judge-sheet-no">${i+1}</td>
-   <td class="judge-sheet-team">${esc(p.team||p.name||"")}</td>
+   <td class="judge-sheet-team">${esc(p.name||p.team||"")}${p.team && p.name && p.team!==p.name ? `<br><span class="muted">${esc(p.team)}</span>` : ""}</td>
    ${values.map(v=>`<td class="judge-sheet-score">${v}</td>`).join("")}
    <td class="judge-sheet-score">${raw===null?"—":deduction.toFixed(1)}</td>
    <td class="judge-sheet-score">0.0</td>
@@ -1601,7 +1601,7 @@ function renderJudgeOverviewSheet(category,judge,index){
   <div class="judge-sheet-table-wrap"><table class="judge-sheet-table">
    <thead>
     <tr><th class="judge-sheet-title" colspan="${criteria.length+2}">${esc(category)}</th><th class="judge-sheet-judge" colspan="4">评审：${esc(judgeName)}</th></tr>
-    <tr><th class="judge-sheet-no" rowspan="2">No</th><th class="judge-sheet-head" rowspan="2">学校 / 队伍</th><th class="judge-sheet-head" colspan="${criteria.length}">分数</th><th class="judge-sheet-head" rowspan="2">失误扣分</th><th class="judge-sheet-head" rowspan="2">其他扣分</th><th class="judge-sheet-total-head" rowspan="2">总分<br>未扣分</th><th class="judge-sheet-total-head" rowspan="2">总分</th></tr>
+    <tr><th class="judge-sheet-no" rowspan="2">No</th><th class="judge-sheet-head" rowspan="2">选手 / 队伍</th><th class="judge-sheet-head" colspan="${criteria.length}">分数</th><th class="judge-sheet-head" rowspan="2">失误扣分</th><th class="judge-sheet-head" rowspan="2">其他扣分</th><th class="judge-sheet-total-head" rowspan="2">总分<br>未扣分</th><th class="judge-sheet-total-head" rowspan="2">总分</th></tr>
     <tr>${header}</tr>
    </thead>
    <tbody>${rows||`<tr><td class="judge-sheet-empty" colspan="${criteria.length+6}">这个项目目前没有参赛选手</td></tr>`}</tbody>
@@ -1610,26 +1610,40 @@ function renderJudgeOverviewSheet(category,judge,index){
 }
 function renderJudgeOverview(){
  pageTitle("评审评分总览");
- const categories=competitionCategories||[];
- const selected=state.activeOverviewCategory||state.competition?.category||categories[0]||"";
- const assignment=state.judgeAssignments?.find(x=>x.category===selected);
- const judgeIds=[0,1,2].map(i=>assignment?.judges?.[i]||"");
- const judges=judgeIds.map((id,i)=>state.judges?.find(j=>j.id===id)||null);
+ const groups=competitionGroups||[];
+ const active=state.activeOverviewCategories||{};
+ const sections=groups.map((group,groupIndex)=>{
+  const selected=active[group.name]||group.items[0]||"";
+  const assignment=state.judgeAssignments?.find(x=>x.category===selected);
+  const judgeIds=[0,1,2].map(i=>assignment?.judges?.[i]||"");
+  const judges=judgeIds.map(id=>state.judges?.find(j=>j.id===id)||null);
+  return `
+   <div class="card judge-overview-category-card" style="margin-top:18px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+     <h2>${groupIndex+1}. ${esc(group.name)}</h2>
+     <div class="field" style="min-width:280px;max-width:520px;flex:1">
+      <label>选择${esc(group.name)}项目</label>
+      <select onchange="selectJudgeOverviewCategory('${String(group.name).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)">
+       ${group.items.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}
+      </select>
+     </div>
+    </div>
+    <div class="judge-overview-readonly" style="margin-top:8px">当前项目：${esc(selected)}</div>
+   </div>
+   ${[1,2,3].map((n,i)=>renderJudgeOverviewSheet(selected,judges[i],n)).join("")}
+  `;
+ }).join("");
  document.getElementById("content").innerHTML=`
   <div class="card">
    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
     <div><h2>📑 评审评分总览</h2><div class="muted">只供查看与打印，不提供任何修改操作。</div></div>
     <button class="btn btn-secondary" onclick="window.print()">🖨️ 打印总览</button>
    </div>
-   <div class="judge-overview-controls" style="margin-top:16px">
-    <div class="field" style="min-width:280px;max-width:520px;flex:1"><label>选择比赛项目</label><select id="judgeOverviewCategory" onchange="selectJudgeOverviewCategory(this.value)">${categories.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
-    <div class="judge-overview-readonly">当前项目：${esc(selected)}</div>
-   </div>
   </div>
-  ${[1,2,3].map((n,i)=>renderJudgeOverviewSheet(selected,judges[i],n)).join("")}
+  ${sections}
  `;
 }
-function selectJudgeOverviewCategory(category){state.activeOverviewCategory=category;renderJudgeOverview();}
+function selectJudgeOverviewCategory(groupName,category){state.activeOverviewCategories=state.activeOverviewCategories||{};state.activeOverviewCategories[groupName]=category;renderJudgeOverview();}
 
 function renderResults(){
  pageTitle("成绩表");
