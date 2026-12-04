@@ -1565,10 +1565,33 @@ function musicById(id){return (state.musicLibrary||[]).find(m=>m.id===id);}
 function musicAssignedCount(id){return Object.values(state.participantMusicAssignments||{}).filter(x=>x===id).length;}
 function musicAssignedNames(id){return state.participants.filter(p=>state.participantMusicAssignments?.[p.id]===id).map(p=>p.name);}
 function musicFileSafeName(name){return String(name||"music.mp3").normalize("NFKC").replace(/[^\w.\-\u4e00-\u9fff]+/g,"_").slice(0,100)||"music.mp3";}
+let musicFilterCategory="";
+let musicFilterProject="";
+function musicFilterProjects(){
+ if(!musicFilterCategory)return [];
+ const aliases={
+  "个人舞台赛":["个人舞台赛","个人赛"],
+  "双人舞台赛":["双人舞台赛","双人赛"],
+  "挑战赛":["挑战赛"],
+  "团体舞台赛":["团体舞台赛","团体赛"]
+ }[musicFilterCategory]||[musicFilterCategory];
+ return [...new Set(state.participants.flatMap(p=>participantProjects(p)).filter(c=>aliases.some(a=>String(c).includes(a))))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
+}
+function changeMusicFilterCategory(value){
+ musicFilterCategory=value;musicFilterProject="";renderMusicManagement();
+}
+function changeMusicFilterProject(value){
+ musicFilterProject=value;renderMusicManagement();
+}
 function renderMusicManagement(){
  const library=state.musicLibrary||[];
  const assigned=state.participantMusicAssignments||{};
- const rows=state.participants.map(p=>{
+ const projects=musicFilterProjects();
+ const filteredParticipants=state.participants.filter(p=>{
+  if(!musicFilterCategory||!musicFilterProject)return false;
+  return participantProjects(p).includes(musicFilterProject);
+ });
+ const rows=filteredParticipants.map(p=>{
   const mid=assigned[p.id]||"";
   const music=musicById(mid);
   return `<tr>
@@ -1611,12 +1634,23 @@ function renderMusicManagement(){
  <div class="card">
   <h2>👥 选手音乐分配</h2>
   <div class="notice">每位选手可分配一首音乐。允许多人共用同一首；更换某位选手的音乐不会影响其他选手。</div>
-  <div class="music-summary">
-   <div><b>${state.participants.filter(p=>assigned[p.id]&&musicById(assigned[p.id])).length}</b><span>已分配选手</span></div>
-   <div><b>${state.participants.filter(p=>!assigned[p.id]||!musicById(assigned[p.id])).length}</b><span>尚未分配</span></div>
-   <div><b>${library.length}</b><span>音乐总数</span></div>
+  <div class="music-filter-row" style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0">
+   <select onchange="changeMusicFilterCategory(this.value)" aria-label="筛选四大比赛类别">
+    <option value="">第一步：选择四大类别</option>
+    ${STAGE_MAIN_CATEGORIES.map(c=>`<option value="${esc(c)}" ${musicFilterCategory===c?"selected":""}>${esc(c)}</option>`).join("")}
+   </select>
+   <select onchange="changeMusicFilterProject(this.value)" ${!musicFilterCategory?"disabled":""} aria-label="筛选具体比赛项目">
+    <option value="">第二步：选择具体项目</option>
+    ${projects.map(c=>`<option value="${esc(c)}" ${musicFilterProject===c?"selected":""}>${esc(c)}</option>`).join("")}
+   </select>
+   <span class="muted" style="align-self:center">先选类别，再选组别，才显示对应选手。</span>
   </div>
-  <div class="table-wrap"><table><thead><tr><th>选手</th><th>指定音乐</th><th>状态</th></tr></thead><tbody>${rows||`<tr><td colspan="3" class="empty">尚未建立选手名单</td></tr>`}</tbody></table></div>
+  <div class="music-summary">
+   <div><b>${filteredParticipants.filter(p=>assigned[p.id]&&musicById(assigned[p.id])).length}</b><span>本项目已分配</span></div>
+   <div><b>${filteredParticipants.filter(p=>!assigned[p.id]||!musicById(assigned[p.id])).length}</b><span>本项目未分配</span></div>
+   <div><b>${filteredParticipants.length}</b><span>本项目选手</span></div>
+  </div>
+  <div class="table-wrap"><table><thead><tr><th>选手</th><th>指定音乐</th><th>状态</th></tr></thead><tbody>${rows||`<tr><td colspan="3" class="empty">${!musicFilterCategory?"请先选择四大类别。":!musicFilterProject?"请选择具体比赛项目。":"这个项目暂时没有选手。"}</td></tr>`}</tbody></table></div>
  </div>`;
 }
 function assignParticipantMusic(pid,musicId){
