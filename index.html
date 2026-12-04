@@ -344,6 +344,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
  .judge-sheet-table{min-width:0;font-size:10px}.judge-sheet-table th,.judge-sheet-table td{padding:3px}
 }
 
+
+.judge-overview-filter{min-width:0}
+.judge-overview-filter select{width:100%}
+.judge-overview-project-heading{margin:22px 0 10px;padding:12px 16px;background:#f4e7d5;border:1px solid #e5d4bc;border-radius:12px}
+.judge-overview-project-heading h2{margin:0;font-size:18px}
+@media(max-width:760px){.judge-overview-filters{grid-template-columns:1fr!important}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1589,7 +1595,7 @@ function renderJudgeOverviewSheet(category,judge,index){
   const final=raw===null?null:raw-deduction;
   return `<tr>
    <td class="judge-sheet-no">${i+1}</td>
-   <td class="judge-sheet-team">${esc(p.name||p.team||"")}${p.team && p.name && p.team!==p.name ? `<br><span class="muted">${esc(p.team)}</span>` : ""}</td>
+   <td class="judge-sheet-team">${esc(p.name||"")}</td>
    ${values.map(v=>`<td class="judge-sheet-score">${v}</td>`).join("")}
    <td class="judge-sheet-score">${raw===null?"—":deduction.toFixed(1)}</td>
    <td class="judge-sheet-score">0.0</td>
@@ -1612,26 +1618,22 @@ function renderJudgeOverview(){
  pageTitle("评审评分总览");
  const groups=competitionGroups||[];
  const active=state.activeOverviewCategories||{};
- const sections=groups.map((group,groupIndex)=>{
+ const filters=groups.map((group,groupIndex)=>{
+  const selected=active[group.name]||group.items[0]||"";
+  return `<div class="field judge-overview-filter">
+   <label>${groupIndex+1}. ${esc(group.name)}</label>
+   <select onchange="selectJudgeOverviewCategory('${String(group.name).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)">
+    ${group.items.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}
+   </select>
+  </div>`;
+ }).join("");
+ const sheets=groups.map(group=>{
   const selected=active[group.name]||group.items[0]||"";
   const assignment=state.judgeAssignments?.find(x=>x.category===selected);
   const judgeIds=[0,1,2].map(i=>assignment?.judges?.[i]||"");
   const judges=judgeIds.map(id=>state.judges?.find(j=>j.id===id)||null);
-  return `
-   <div class="card judge-overview-category-card" style="margin-top:18px">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-     <h2>${groupIndex+1}. ${esc(group.name)}</h2>
-     <div class="field" style="min-width:280px;max-width:520px;flex:1">
-      <label>选择${esc(group.name)}项目</label>
-      <select onchange="selectJudgeOverviewCategory('${String(group.name).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)">
-       ${group.items.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}
-      </select>
-     </div>
-    </div>
-    <div class="judge-overview-readonly" style="margin-top:8px">当前项目：${esc(selected)}</div>
-   </div>
-   ${[1,2,3].map((n,i)=>renderJudgeOverviewSheet(selected,judges[i],n)).join("")}
-  `;
+  return `<div class="judge-overview-project-heading"><h2>${esc(selected)}</h2></div>
+   ${[1,2,3].map((n,i)=>renderJudgeOverviewSheet(selected,judges[i],n)).join("")}`;
  }).join("");
  document.getElementById("content").innerHTML=`
   <div class="card">
@@ -1640,7 +1642,11 @@ function renderJudgeOverview(){
     <button class="btn btn-secondary" onclick="window.print()">🖨️ 打印总览</button>
    </div>
   </div>
-  ${sections}
+  <div class="card judge-overview-filters-card" style="margin-top:18px">
+   <h2>选择比赛项目</h2>
+   <div class="judge-overview-filters" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:14px">${filters}</div>
+  </div>
+  <div class="judge-overview-filtered-projects" style="margin-top:18px">${sheets}</div>
  `;
 }
 function selectJudgeOverviewCategory(groupName,category){state.activeOverviewCategories=state.activeOverviewCategories||{};state.activeOverviewCategories[groupName]=category;renderJudgeOverview();}
