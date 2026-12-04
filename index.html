@@ -1613,12 +1613,13 @@ function renderDeductions(){
  <div class="card"><h2>⚠️ 失误扣分</h2><div class="notice">选择三大类别中的比赛项目后，自动显示该项目所有选手。每位选手分别记录小失误（每次 0.5 分）及大失误（每次 1 分），系统自动计算总失误分。</div>
  <div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px">${filters}</div>
  ${category?`<div class="notice" style="margin-top:14px"><b>比赛项目：</b>${esc(category)}　·　<b>选手人数：</b>${people.length} 位</div>
- <div class="table-wrap" style="margin-top:16px;overflow-x:auto"><table><thead><tr><th>比赛项目</th><th>选手名单</th><th>小失误（0.5分）</th><th>大失误（1分）</th><th>总失误分</th></tr></thead><tbody>${people.length?people.map(p=>{
+ <div class="table-wrap" style="margin-top:16px;overflow-x:auto"><table><thead><tr><th>选手名单</th><th>小失误（0.5分）</th><th>大失误（1分）</th><th>总失误分</th><th>手动输入分数</th></tr></thead><tbody>${people.length?people.map(p=>{
   const own=records.filter(d=>d.participant===p.id);
   const small=own.filter(d=>(d.type|| (Number(d.amount)>=1?"大失误":"小失误"))==="小失误").length;
   const big=own.filter(d=>(d.type|| (Number(d.amount)>=1?"大失误":"小失误"))==="大失误").length;
-  const total=small*0.5+big;
-  return `<tr><td>${esc(category)}</td><td><b>${esc(p.name||"—")}</b></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',-1)" ${small===0?"disabled":""}>−</button><b>${small}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',1)">＋</button></div></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',-1)" ${big===0?"disabled":""}>−</button><b>${big}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',1)">＋</button></div></td><td><b class="pill pill-red">-${total.toFixed(1)}</b></td></tr>`;
+  const manual=own.filter(d=>d.type==="手动输入分数").reduce((sum,d)=>sum+Math.max(0,Number(d.amount)||0),0);
+  const total=small*0.5+big+manual;
+  return `<tr><td><b>${esc(p.name||"—")}</b></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',-1)" ${small===0?"disabled":""}>−</button><b>${small}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',1)">＋</button></div></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',-1)" ${big===0?"disabled":""}>−</button><b>${big}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',1)">＋</button></div></td><td><b class="pill pill-red">-${total.toFixed(1)}</b></td><td><input type="number" min="0" step="0.1" value="${manual?manual.toFixed(1):''}" placeholder="输入扣分" style="width:110px;text-align:center" onchange="setManualDeduction('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)"></td></tr>`;
  }).join(""):`<tr><td colspan="5" class="empty">这个项目暂无选手</td></tr>`}</tbody></table></div>`:`<div class="notice" style="margin-top:16px">请选择上方其中一个比赛类别的项目，其他两个类别会自动恢复「请选择项目」。</div>`}
  </div>`;
 }
@@ -1640,6 +1641,15 @@ function changeDeductionCount(participantId,type,delta){
    if(d.category===category&&d.participant===participantId&&dType===type){state.deductions.splice(i,1);break;}
   }
  }
+ save();
+ renderDeductions();
+}
+function setManualDeduction(participantId,value){
+ const category=state.activeDeductionCategory||"";
+ if(!category||!participantId)return;
+ const amount=Math.max(0,Number(value)||0);
+ state.deductions=state.deductions.filter(d=>!(d.category===category&&d.participant===participantId&&d.type==="手动输入分数"));
+ if(amount>0)state.deductions.push({participant:participantId,category,type:"手动输入分数",note:"手动输入",amount});
  save();
  renderDeductions();
 }
