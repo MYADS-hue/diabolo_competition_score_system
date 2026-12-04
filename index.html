@@ -1597,8 +1597,26 @@ function renderScoringPage(){
     <div id="scoringTableArea" style="margin-top:16px">
      ${renderScoringTableCard(category,judgeId,judge)}
     </div>
+    <div class="scoring-submit-bar" style="display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px;padding:16px;background:#fff8ed;border:1px solid #eadbc9;border-radius:12px">
+     <button type="button" class="btn btn-primary" onclick="confirmScoringSubmission()">✓ 确定提交</button>
+     <span id="scoringSubmitStatus" class="muted" aria-live="polite">完成评分后，请点击确定提交。</span>
+    </div>
    </div>
   </div>`;
+}
+
+function confirmScoringSubmission(){
+ const invalid=document.querySelector(".score-cell.score-invalid");
+ if(invalid){
+  invalid.focus({preventScroll:true});
+  alert("还有评分输入错误，请先修正红色框内的分数，再提交。");
+  return;
+ }
+ const ok=confirm("确定提交本次评分吗？\n\n此按钮仅作为评分完成的确认仪式，不会锁定评分；提交后仍可继续修改。");
+ if(!ok)return;
+ const status=document.getElementById("scoringSubmitStatus");
+ if(status)status.textContent="✓ 已确认提交（仍可继续修改评分）";
+ alert("评分已确认提交！\n你仍然可以继续修改分数。");
 }
 
 function selectJudgeForDirectProject(judgeId){
@@ -1706,8 +1724,13 @@ function handleScoreInput(input){
  const max=Number(input.dataset.max);
  const num=raw.trim()===""?null:Number(raw);
  const invalid=num!==null && (!Number.isFinite(num) || num<0 || num>max);
- input.classList.toggle("score-invalid",invalid);
- input.title=invalid?`输入错误：此项最高 ${max} 分，请修改后再继续。`:"";
+ if(invalid){
+  input.classList.add("score-invalid");
+  input.title=`输入错误：此项最高 ${max} 分，请修改后再继续。`;
+ }else{
+  input.classList.remove("score-invalid");
+  input.title="";
+ }
  updateRowTotalFromInput(input);
 }
 
