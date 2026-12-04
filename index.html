@@ -2413,10 +2413,11 @@ async function downloadParticipantTemplate(){
   const info=listColumns[g.name];
   if(colIndex<1||!info.items.length)return;
   const definedName=`ProjectList${categoryOrder.indexOf(g.name)+1}`;
-  workbook.definedNames.add(definedName,`'项目选项'!$${info.colLetter}$2:$${info.colLetter}$${info.lastRow}`);
+  // ExcelJS API 参数顺序为「范围、名称」；数据验证公式必须以 = 开头。
+  workbook.definedNames.add(`'项目选项'!$${info.colLetter}$2:$${info.colLetter}$${info.lastRow}`,definedName);
   for(let r=2;r<=501;r++){
    sheet.getCell(r,colIndex).dataValidation={
-    type:"list",allowBlank:true,formulae:[definedName],
+    type:"list",allowBlank:true,formulae:[`=${definedName}`],
     showErrorMessage:true,errorTitle:"项目选择无效",
     error:"请从下拉选单选择本届比赛已纳入的项目。"
    };
