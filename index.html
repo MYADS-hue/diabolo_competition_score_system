@@ -486,12 +486,50 @@ body.judge-portal .scoring-entry-block:nth-of-type(2){display:none!important}
 body.judge-portal #content{max-width:1100px;margin:0 auto}
 body.judge-portal .scoring-control-card{margin-top:12px}
 
+
+/* 全站统一楷体字体 */
+html,body,button,input,select,textarea,table{
+  font-family:"KaiTi","楷体","STKaiti","KaiTi_GB2312",serif!important;
+}
+/* 手机端：侧栏固定在左侧，默认收起；内容区占满右侧空间 */
+.mobile-sidebar-toggle,.mobile-sidebar-backdrop{display:none}
+@media(max-width:650px){
+  .app{display:block!important;min-height:100vh}
+  .sidebar{
+    display:block!important;position:fixed!important;left:0!important;top:0!important;
+    bottom:0!important;width:min(265px,82vw)!important;height:100dvh!important;
+    overflow-y:auto!important;z-index:1002!important;
+    transform:translateX(-105%);transition:transform .25s ease;
+    box-shadow:8px 0 24px rgba(0,0,0,.22)
+  }
+  body.mobile-sidebar-open .sidebar{transform:translateX(0)}
+  .main{
+    display:block!important;width:100%!important;max-width:none!important;
+    margin:0!important;padding:58px 12px 18px!important;min-width:0!important
+  }
+  .mobile-sidebar-toggle{
+    display:flex!important;position:fixed;left:10px;top:10px;z-index:1004;
+    width:40px;height:40px;align-items:center;justify-content:center;
+    border:1px solid var(--line);border-radius:10px;background:#fff;
+    color:var(--navy);font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,.12);
+    cursor:pointer
+  }
+  .mobile-sidebar-backdrop{
+    display:block;position:fixed;inset:0;background:rgba(0,0,0,.38);
+    z-index:1001;opacity:0;visibility:hidden;transition:opacity .25s ease
+  }
+  body.mobile-sidebar-open .mobile-sidebar-backdrop{opacity:1;visibility:visible}
+  .topbar{margin-bottom:14px!important}
+  .grid4{grid-template-columns:1fr!important}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <div class="app">
+<button type="button" class="mobile-sidebar-toggle" id="mobileSidebarToggle" aria-label="打开菜单" aria-expanded="false">☰</button>
+<div class="mobile-sidebar-backdrop" id="mobileSidebarBackdrop"></div>
 <aside class="sidebar">
   <div class="brand">🏆 比赛评审系统</div>
   <div class="brand-sub">Diabolo Competition Score</div>
@@ -2396,6 +2434,21 @@ function showPage(nextPage){
 }
 function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
+const mobileSidebarToggle=document.getElementById("mobileSidebarToggle");
+const mobileSidebarBackdrop=document.getElementById("mobileSidebarBackdrop");
+function closeMobileSidebar(){
+ document.body.classList.remove("mobile-sidebar-open");
+ if(mobileSidebarToggle)mobileSidebarToggle.setAttribute("aria-expanded","false");
+}
+if(mobileSidebarToggle){
+ mobileSidebarToggle.addEventListener("click",()=>{
+  const opened=document.body.classList.toggle("mobile-sidebar-open");
+  mobileSidebarToggle.setAttribute("aria-expanded",opened?"true":"false");
+ });
+}
+if(mobileSidebarBackdrop)mobileSidebarBackdrop.addEventListener("click",closeMobileSidebar);
+document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",closeMobileSidebar));
+
 const INITIAL_PAGE=new URLSearchParams(window.location.search).get("page")||"";
 // 先把目标页面写入全局 page；云端同步完成后会调用 showPage(page)，避免被重置回首页。
 if(["scoring","deductions"].includes(INITIAL_PAGE)) page=INITIAL_PAGE;
