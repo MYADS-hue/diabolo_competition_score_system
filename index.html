@@ -2379,7 +2379,7 @@ function secureDeleteAllParticipants(){
 function importParticipants(){ document.getElementById("participantFile").click(); }
 
 async function downloadParticipantTemplate(){
- if(typeof XLSX==="undefined"||typeof ExcelJS==="undefined"){alert("Excel 模版组件尚未加载，请刷新页面后再试。");return;}
+ if(typeof ExcelJS==="undefined"){alert("Excel 模版组件尚未加载，请刷新页面后再试。");return;}
  const categoryOrder=["个人舞台赛","双人舞台赛","挑战赛","团体舞台赛"];
  const enabledGroups=categoryOrder.map(name=>competitionGroups.find(g=>g.name===name))
   .filter(g=>g&&isCompetitionCategoryEnabled(g.name));
@@ -2397,33 +2397,24 @@ async function downloadParticipantTemplate(){
  sheet.autoFilter={from:{row:1,column:1},to:{row:501,column:headers.length}};
  headers.forEach((h,i)=>sheet.getColumn(i+1).width=Math.max(16,String(h).length*2+4));
 
- // 每个类别栏位均提供 Excel 下拉选单；选项只读取已纳入本届比赛的项目。
+ // 隐藏工作表只放下拉选项，避免参考说明数据覆盖下拉范围。
  const optionSheet=workbook.addWorksheet("项目选项");
- optionSheet.addRow(["比赛类别","可选择的项目"]);
- optionSheet.getRow(1).font={bold:true};
- optionSheet.getColumn(1).width=22;
- optionSheet.getColumn(2).width=42;
+ optionSheet.state="hidden";
  const listColumns={};
  enabledGroups.forEach((g,index)=>{
   const col=index+1;
   const colLetter=String.fromCharCode(64+col);
   optionSheet.getCell(1,col).value=g.name;
-  (g.items||[]).forEach((item,i)=>optionSheet.getCell(i+2,col).value=item);
+  (g.items||[]).forEach((item,i)=>optionSheet.getCell(i+2,col).value=String(item));
   listColumns[g.name]={colLetter,lastRow:Math.max(2,(g.items||[]).length+1),items:g.items||[]};
-  // Keep a readable categorized list on the same options sheet.
-  (g.items||[]).forEach(item=>optionSheet.addRow([g.name,item]));
  });
- optionSheet.state="hidden";
-
- const firstDataRow=2,lastDataRow=501;
  enabledGroups.forEach(g=>{
   const colIndex=headers.indexOf(g.name)+1;
   const info=listColumns[g.name];
   if(colIndex<1||!info.items.length)return;
-  const range=`'项目选项'!$${info.colLetter}$2:$${info.colLetter}$${info.lastRow}`;
   const definedName=`ProjectList${categoryOrder.indexOf(g.name)+1}`;
-  workbook.definedNames.add(definedName,range);
-  for(let r=firstDataRow;r<=lastDataRow;r++){
+  workbook.definedNames.add(definedName,`'项目选项'!$${info.colLetter}$2:$${info.colLetter}$${info.lastRow}`);
+  for(let r=2;r<=501;r++){
    sheet.getCell(r,colIndex).dataValidation={
     type:"list",allowBlank:true,formulae:[definedName],
     showErrorMessage:true,errorTitle:"项目选择无效",
@@ -2431,7 +2422,7 @@ async function downloadParticipantTemplate(){
    };
   }
  });
- for(let r=firstDataRow;r<=lastDataRow;r++){
+ for(let r=2;r<=501;r++){
   sheet.getCell(r,1).numFmt="@";
   sheet.getCell(r,3).numFmt="@";
  }
@@ -2440,8 +2431,8 @@ async function downloadParticipantTemplate(){
  [
   ["填写说明"],
   ["请在「选手名单」工作表填写队伍、选手名字及联络号码。"],
-  ["四大类别项目栏位已加入下拉选单，请点击单元格并选择实际参与的项目。"],
-  ["不参加该类别请留空；下拉选项只包含赛事管理系统中已纳入本届比赛的项目。"],
+  ["四大类别项目栏位已加入下拉选单，请点击单元格右侧箭头选择实际参与的项目。"],
+  ["不参加该类别请留空；选项只包含赛事管理系统中已纳入本届比赛的项目。"],
   ["请勿修改第一行栏位名称，以免影响系统导入。"]
  ].forEach(row=>guide.addRow(row));
  if(enabledGroups.some(g=>g.name==="双人舞台赛")){
