@@ -1698,16 +1698,24 @@ function ensureStageAudio(){
 }
 const STAGE_MAIN_CATEGORIES=["个人舞台赛","双人舞台赛","挑战赛","团体舞台赛"];
 function stageCategoryOptions(){return STAGE_MAIN_CATEGORIES;}
-function stageParticipants(){
- const cat=state.liveShow?.category||"";
- if(!cat)return [];
+function stageCategoryMatches(project,cat){
  const aliases={
   "个人舞台赛":["个人舞台赛","个人赛"],
   "双人舞台赛":["双人舞台赛","双人赛"],
   "挑战赛":["挑战赛"],
   "团体舞台赛":["团体舞台赛","团体赛"]
  }[cat]||[cat];
- return state.participants.filter(p=>participantProjects(p).some(c=>aliases.some(a=>String(c).includes(a))));
+ return aliases.some(a=>String(project).includes(a));
+}
+function stageSubProjectOptions(){
+ const cat=state.liveShow?.category||"";
+ if(!cat)return [];
+ return [...new Set(state.participants.flatMap(p=>participantProjects(p)).filter(c=>stageCategoryMatches(c,cat)))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
+}
+function stageParticipants(){
+ const cat=state.liveShow?.category||"",sub=state.liveShow?.subProject||"";
+ if(!cat||!sub)return [];
+ return state.participants.filter(p=>participantProjects(p).includes(sub));
 }
 function liveCategoryName(){return state.liveShow?.category||"比赛项目";}
 function stageCurrentParticipant(){
@@ -1857,6 +1865,15 @@ function acceptRemoteStageCommand(nextState,previousId=""){
 }
 function changeStageCategory(category){
  state.liveShow.category=category;
+ state.liveShow.subProject="";
+ const options=stageSubProjectOptions();
+ state.liveShow.subProject=options[0]||"";
+ const first=stageParticipants().find(p=>!(state.liveShow.completed||[]).includes(p.id));
+ state.liveShow.currentPid=first?.id||"";
+ state.liveShow.status="waiting";save();renderStageControl();
+}
+function changeStageSubProject(project){
+ state.liveShow.subProject=project;
  const first=stageParticipants().find(p=>!(state.liveShow.completed||[]).includes(p.id));
  state.liveShow.currentPid=first?.id||"";
  state.liveShow.status="waiting";save();renderStageControl();
@@ -1876,6 +1893,7 @@ function renderStageControl(){
  const next=stageNextParticipant();
  const completed=(live.completed||[]).filter(id=>list.some(p=>p.id===id)).length;
  const categoryOptions=stageCategoryOptions();
+ const subProjectOptions=stageSubProjectOptions();
  document.getElementById("content").innerHTML=`
  <div class="card">
   <h2>🎤 现场播报及音乐控制</h2>
@@ -1885,6 +1903,10 @@ function renderStageControl(){
    <select onchange="changeStageCategory(this.value)">
     <option value="">请选择比赛项目</option>
     ${categoryOptions.map(c=>`<option value="${esc(c)}" ${live.category===c?"selected":""}>${esc(c)}</option>`).join("")}
+   </select>
+   <select onchange="changeStageSubProject(this.value)" ${!live.category?"disabled":""} aria-label="筛选具体比赛项目">
+    <option value="">请选择具体项目</option>
+    ${subProjectOptions.map(c=>`<option value="${esc(c)}" ${live.subProject===c?"selected":""}>${esc(c)}</option>`).join("")}
    </select>
    <select id="stageVoiceSelect" onchange="changeStageVoice(this.value)" aria-label="选择播报声音">
     <option value="">系统默认中文声音</option>
@@ -1911,7 +1933,7 @@ function renderStageControl(){
     <button class="btn" onclick="dispatchStageCommand('next')" ${!next|| (person&&!live.completed.includes(person.id))?"disabled":""}>➡ 下一位选手：${next?esc(next.name):"没有待上场选手"}</button>
    </div>
   </div>
-  <div class="stage-summary"><b>项目进度：</b>${completed} / ${list.length} 位完成</div>
+  <div class="stage-summary"><b>当前筛选：</b>${esc(live.category||"未选择类别")} / ${esc(live.subProject||"未选择具体项目")}　<b>项目进度：</b>${completed} / ${list.length} 位完成</div>
   <div class="stage-queue">
    ${list.map((p,i)=>`<div class="stage-queue-item ${p.id===live.currentPid?"current":""} ${(live.completed||[]).includes(p.id)?"done":""}">
     <span>${i+1}. ${esc(p.name)}${stageMusicFor(p.id)?` <small>· ${esc(stageMusicFor(p.id).name)}</small>`:` <small>· 未分配音乐</small>`}</span>
