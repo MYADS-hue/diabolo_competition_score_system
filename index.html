@@ -333,9 +333,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .judge-sheet-head{background:#c7def1;font-weight:800}
 .judge-sheet-total-head{background:#f7dfd0;font-weight:800}
 .judge-sheet-no{width:42px;background:#f8e7d9}
-.judge-sheet-team{text-align:left!important;min-width:130px}
+.judge-sheet-team{text-align:center!important;vertical-align:middle!important;min-width:130px}
 .judge-sheet-score{font-variant-numeric:tabular-nums}
 .judge-sheet-final{background:#f8e0d2;font-weight:800;font-size:14px}
+.judge-sheet-average{background:#e4eedf;font-weight:800;font-size:13px}
+.judge-sheet-rank{background:#dce8f5;font-weight:800;font-size:14px}
 .judge-sheet-empty{padding:18px!important;color:#777}
 .judge-overview-readonly{font-size:13px;color:#806b52}
 @media print{
@@ -1584,6 +1586,14 @@ function renderJudgeOverviewSheet(category,judge,index){
  const judgeId=judge?.id||"";
  const judgeName=judge?.name||`评审${index}`;
  const header=criteria.map(([name])=>`<th>${esc(name)}</th>`).join("");
+ const averageRows=people.map(p=>({id:p.id,value:avg(p)})).filter(x=>x.value!==null).sort((a,b)=>b.value-a.value);
+ const averageRanks=new Map();
+ let previous=null,rank=0;
+ averageRows.forEach((item,index)=>{
+  if(previous===null || Math.abs(item.value-previous)>0.000001) rank=index+1;
+  averageRanks.set(item.id,rank);
+  previous=item.value;
+ });
  const rows=people.map((p,i)=>{
   const score=scoreFor(judgeId,p.id);
   const values=criteria.map((_,k)=>{
@@ -1593,6 +1603,8 @@ function renderJudgeOverviewSheet(category,judge,index){
   const raw=score?rawTotal(score):null;
   const deduction=deductionsFor(p);
   const final=raw===null?null:raw-deduction;
+  const average=avg(p);
+  const averageRank=averageRanks.get(p.id);
   return `<tr>
    <td class="judge-sheet-no">${i+1}</td>
    <td class="judge-sheet-team">${esc(p.name||"")}</td>
@@ -1601,16 +1613,18 @@ function renderJudgeOverviewSheet(category,judge,index){
    <td class="judge-sheet-score">0.0</td>
    <td class="judge-sheet-final">${raw===null?"—":raw.toFixed(1)}</td>
    <td class="judge-sheet-final">${final===null?"—":final.toFixed(1)}</td>
+   <td class="judge-sheet-average">${average===null?"—":average.toFixed(2)}</td>
+   <td class="judge-sheet-rank">${averageRank===undefined?"—":averageRank}</td>
   </tr>`;
  }).join("");
  return `<section class="judge-overview-sheet">
   <div class="judge-sheet-table-wrap"><table class="judge-sheet-table">
    <thead>
-    <tr><th class="judge-sheet-title" colspan="${criteria.length+2}">${esc(category)}</th><th class="judge-sheet-judge" colspan="4">评审：${esc(judgeName)}</th></tr>
-    <tr><th class="judge-sheet-no" rowspan="2">No</th><th class="judge-sheet-head" rowspan="2">选手 / 队伍</th><th class="judge-sheet-head" colspan="${criteria.length}">分数</th><th class="judge-sheet-head" rowspan="2">失误扣分</th><th class="judge-sheet-head" rowspan="2">其他扣分</th><th class="judge-sheet-total-head" rowspan="2">总分<br>未扣分</th><th class="judge-sheet-total-head" rowspan="2">总分</th></tr>
+    <tr><th class="judge-sheet-title" colspan="${criteria.length+2}">${esc(category)}</th><th class="judge-sheet-judge" colspan="6">评审：${esc(judgeName)}</th></tr>
+    <tr><th class="judge-sheet-no" rowspan="2">No</th><th class="judge-sheet-head" rowspan="2">选手 / 队伍</th><th class="judge-sheet-head" colspan="${criteria.length}">分数</th><th class="judge-sheet-head" rowspan="2">失误扣分</th><th class="judge-sheet-head" rowspan="2">其他扣分</th><th class="judge-sheet-total-head" rowspan="2">总分<br>未扣分</th><th class="judge-sheet-total-head" rowspan="2">总分</th><th class="judge-sheet-head" rowspan="2">总平均分</th><th class="judge-sheet-head" rowspan="2">总平均分<br>排名顺序</th></tr>
     <tr>${header}</tr>
    </thead>
-   <tbody>${rows||`<tr><td class="judge-sheet-empty" colspan="${criteria.length+6}">这个项目目前没有参赛选手</td></tr>`}</tbody>
+   <tbody>${rows||`<tr><td class="judge-sheet-empty" colspan="${criteria.length+8}">这个项目目前没有参赛选手</td></tr>`}</tbody>
   </table></div>
  </section>`;
 }
