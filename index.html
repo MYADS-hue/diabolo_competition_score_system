@@ -567,6 +567,47 @@ html,body,button,input,select,textarea,table{
 
 /* 手机版选手完整名单：名单内容及表格统一居中 */
 @media(max-width:650px){
+  .participant-detail-card{
+    width:100%!important;max-width:100%!important;
+    margin-left:auto!important;margin-right:auto!important;
+    padding:18px 14px!important;box-sizing:border-box!important;
+    text-align:center!important;
+  }
+  .participant-detail-card .list-section-head,
+  .participant-detail-card .list-section-head>div,
+  .participant-detail-card .top-actions{
+    width:100%!important;max-width:100%!important;
+    justify-content:center!important;align-items:center!important;
+    text-align:center!important;box-sizing:border-box!important;
+  }
+  .participant-detail-card .top-actions .btn{
+    margin:0!important;white-space:normal!important;
+  }
+  .participant-detail-card .selected-project-banner{
+    width:100%!important;box-sizing:border-box!important;
+    margin:16px auto!important;text-align:center!important;
+  }
+  .participant-detail-card .project-full-list{
+    display:block!important;width:100%!important;max-width:100%!important;
+    margin:16px auto 0!important;box-sizing:border-box!important;
+    text-align:center!important;
+  }
+  .participant-detail-card .project-full-list table{
+    display:table!important;width:100%!important;min-width:100%!important;
+    max-width:100%!important;table-layout:fixed!important;
+    margin:0 auto!important;border-collapse:collapse!important;
+  }
+  .participant-detail-card .project-full-list thead,
+  .participant-detail-card .project-full-list tbody{width:100%!important}
+  .participant-detail-card .project-full-list tr{width:100%!important}
+  .participant-detail-card .project-full-list th,
+  .participant-detail-card .project-full-list td{
+    width:50%!important;padding:12px 6px!important;
+    text-align:center!important;vertical-align:middle!important;
+    overflow-wrap:anywhere!important;word-break:break-word!important;
+    box-sizing:border-box!important;
+  }
+
   .participant-overview,
   .participant-group-overview,
   .participant-project-grid,
@@ -633,6 +674,45 @@ html,body,button,input,select,textarea,table{
   }
   #content{overflow-x:hidden!important}
 }
+
+
+/* 选手完整名单总览：所有项目卡片及名单表格统一居中（桌面与手机） */
+.participant-overview,
+.participant-group-overview,
+.participant-project-grid,
+.participant-project-card{
+  width:100%!important;min-width:0!important;box-sizing:border-box!important;
+}
+.participant-group-title{text-align:center!important}
+.participant-project-card-head,
+.participant-project-card-head>div{
+  display:flex!important;flex-direction:column!important;
+  align-items:center!important;justify-content:center!important;
+  width:100%!important;text-align:center!important;box-sizing:border-box!important;
+}
+.participant-project-card-head h3,
+.participant-project-card-head span{
+  width:100%!important;text-align:center!important;
+}
+.participant-project-card .table-wrap{
+  width:100%!important;max-width:100%!important;
+  margin:0 auto!important;overflow-x:hidden!important;
+}
+.participant-project-card table{
+  display:table!important;width:100%!important;min-width:100%!important;
+  max-width:100%!important;table-layout:fixed!important;
+  margin:0 auto!important;border-collapse:collapse!important;
+}
+.participant-project-card thead,
+.participant-project-card tbody,
+.participant-project-card tr{width:100%!important}
+.participant-project-card th,
+.participant-project-card td{
+  width:50%!important;text-align:center!important;
+  vertical-align:middle!important;overflow-wrap:anywhere!important;
+  word-break:break-word!important;box-sizing:border-box!important;
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -649,14 +729,8 @@ html,body,button,input,select,textarea,table{
     <button data-page="competition">🏆 赛事管理系统</button>
     <button data-page="participants">👥 选手完整名单</button>
     <button data-page="judges">⚖️ 评审名单</button>
-    <div class="nav-scoring-entry">
-      <button data-page="scoring">📝 评审输入</button>
-      <a class="judge-entry-link" href="https://diabolocompetitionscoresystem.vercel.app/?page=scoring" target="_blank" rel="noopener" title="打开评审专用入口">🔗 Judge 评审入口链接</a>
-    </div>
-    <div class="nav-deductions-entry">
-      <button data-page="deductions">⚠️ 失误扣分</button>
-      <a class="deduction-entry-link" href="https://diabolocompetitionscoresystem.vercel.app/?page=deductions" target="_blank" rel="noopener" title="打开失误扣分入口">🔗 Mistake 失误扣分入口链接</a>
-    </div>
+    <button data-page="scoring">📝 评审输入</button>
+    <button data-page="deductions">⚠️ 失误扣分</button>
     <button data-page="judgeOverview">📑 评审评分总览</button>
     <button data-page="results">🏆 最终成绩</button>
   </div>
@@ -1692,6 +1766,20 @@ const JUDGE_PORTAL_MODE=new URLSearchParams(window.location.search).get("mode")=
 const DEDUCTION_PORTAL_MODE=new URLSearchParams(window.location.search).get("mode")==="deductions";
 if(JUDGE_PORTAL_MODE)document.body.classList.add("judge-portal");
 
+async function copyJudgeEntryLink(){
+ const link="https://diabolocompetitionscoresystem.vercel.app/?page=scoring";
+ try{
+  if(navigator.clipboard && window.isSecureContext){
+   await navigator.clipboard.writeText(link);
+   alert("评审入口链接已复制！可以分享给其他评审。");
+  }else{
+   window.prompt("请复制以下评审入口链接：",link);
+  }
+ }catch(err){
+  window.prompt("请复制以下评审入口链接：",link);
+ }
+}
+
 function renderScoringEntry(){
  pageTitle(JUDGE_PORTAL_MODE?"评审专用入口":"评审输入");
  const judges=state.judges||[];
@@ -1705,8 +1793,9 @@ function renderScoringEntry(){
 
  document.getElementById("content").innerHTML=`
   <div class="scoring-page">
-   <div class="actions" style="margin:0 0 14px 0">
+   <div class="actions" style="margin:0 0 14px 0;display:flex;flex-wrap:wrap;gap:10px">
     <button type="button" class="btn btn-secondary scoring-home-btn" onclick="backToHome()">← 返回主页面</button>
+    <button type="button" class="btn btn-primary" onclick="copyJudgeEntryLink()">🔗 复制评审入口链接</button>
    </div>
 
    <div class="card scoring-control-card">
