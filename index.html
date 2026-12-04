@@ -2310,9 +2310,9 @@ function deleteParticipant(id){
 
 
 function exportParticipantData(){
- const rows=[["选手编号","队伍","选手名字","联络号码","个人舞台赛","双人舞台赛","团体舞台赛","其他项目"]];
+ const rows=[["选手编号","队伍","选手名字","联络号码","个人舞台赛","双人舞台赛","双人组合编号","团体舞台赛","其他项目"]];
  const csvCell=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
- state.participants.forEach(p=>rows.push([p.id,p.team,p.name,p.phone,p.personalCategory,p.doubleCategory,p.teamCategory,(p.categories||[]).join(" / ")]));
+ state.participants.forEach(p=>rows.push([p.id,p.team,p.name,p.phone,p.personalCategory,p.doubleCategory,p.doublePairId||"",p.teamCategory,(p.categories||[]).join(" / ")]));
  const csv="\uFEFF"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n");
  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
  const url=URL.createObjectURL(blob),a=document.createElement("a");
@@ -2365,18 +2365,32 @@ function secureDeleteAllParticipants(){
 function importParticipants(){ document.getElementById("participantFile").click(); }
 
 function downloadParticipantTemplate(){
- const base64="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";
- const bin=atob(base64);
- const bytes=new Uint8Array(bin.length);
- for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
- const blob=new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
- const a=document.createElement("a");
- a.href=URL.createObjectURL(blob);
- a.download="选手名单模版.xlsx";
- document.body.appendChild(a);
- a.click();
- a.remove();
- setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ if(typeof XLSX==="undefined"){alert("Excel 模版组件尚未加载，请刷新页面后再试。");return;}
+ const wb=XLSX.utils.book_new();
+ const rows=[
+  ["队伍","选手名字","联络号码","个人舞台赛","双人舞台赛","双人组合编号","团体赛"],
+  ["民艺A队","张三","0123456789","","小学组双人舞台赛","A01",""],
+  ["民艺A队","李四","0123456788","","小学组双人舞台赛","A01",""],
+  ["民艺A队","王五","0123456787","","小学组双人舞台赛","A02",""],
+  ["民艺A队","陈六","0123456786","","小学组双人舞台赛","A02",""]
+ ];
+ const ws=XLSX.utils.aoa_to_sheet(rows);
+ ws["!cols"]=[{wch:18},{wch:16},{wch:16},{wch:22},{wch:22},{wch:18},{wch:22}];
+ XLSX.utils.book_append_sheet(wb,ws,"选手名单");
+ const guide=[
+  ["填写说明"],
+  ["每位选手独立一行，个人资料分别填写，不要把两位选手合并在同一行。"],
+  ["双人赛配对：同一组的两位选手，填写相同的「双人组合编号」，并选择相同的「双人舞台赛」项目。"],
+  ["例如：张三与李四都填 A01；王五与陈六都填 A02。"],
+  ["双人组合编号只用于双人赛配对，不影响选手参加个人赛或其他项目。"],
+  ["同一个双人组合编号在同一个双人赛项目中必须对应两位选手。"],
+  ["不参加双人赛的选手，「双人舞台赛」及「双人组合编号」留空。"],
+  ["项目名称必须与赛事管理中的项目名称完全一致。"]
+ ];
+ const guideWs=XLSX.utils.aoa_to_sheet(guide);
+ guideWs["!cols"]=[{wch:100}];
+ XLSX.utils.book_append_sheet(wb,guideWs,"填写说明");
+ XLSX.writeFile(wb,"选手名单模版_双人组合版.xlsx");
 }
 
 function handleParticipantFile(file){
@@ -2389,7 +2403,7 @@ function handleParticipantFile(file){
   const header=rows[0].map(x=>String(x??"").trim());
   const idx=(name)=>header.indexOf(name);
   const iTeam=idx("队伍"), iName=idx("选手名字"), iPhone=idx("联络号码");
-  const iPersonal=idx("个人舞台赛"), iDouble=idx("双人舞台赛"), iGroup=idx("团体赛");
+  const iPersonal=idx("个人舞台赛"), iDouble=idx("双人舞台赛"), iPairId=idx("双人组合编号"), iGroup=idx("团体赛");
 
   if(iTeam<0 || iName<0){
    alert("找不到正确的名单格式。请使用「选手名单模版.xlsx」。");
@@ -2402,19 +2416,38 @@ function handleParticipantFile(file){
 
   const valid=rows.slice(1).map(row=>{
    const val=i=>i>=0 ? String(row[i]??"").trim() : "";
-   const personal=val(iPersonal), dbl=val(iDouble), teamProject=val(iGroup);
+   const personal=val(iPersonal), dbl=val(iDouble), teamProject=val(iGroup), pairId=val(iPairId);
    return {
     team:val(iTeam),
     name:val(iName),
     phone:val(iPhone),
     personalCategory:validPersonal.has(personal)?personal:"",
     doubleCategory:validDouble.has(dbl)?dbl:"",
+    doublePairId:(validDouble.has(dbl)&&pairId)?pairId:"",
     teamCategory:validTeam.has(teamProject)?teamProject:""
    };
   }).filter(r=>r.team&&r.name&&(r.personalCategory||r.doubleCategory||r.teamCategory));
 
   if(!valid.length){
    alert("没有找到有效资料。请确认比赛项目栏有选择，并使用系统提供的 Excel 模版。");
+   return;
+  }
+  const pairGroups=new Map();
+  valid.forEach(r=>{
+   if(r.doubleCategory&&r.doublePairId){
+    const key=r.doubleCategory+"::"+r.doublePairId;
+    if(!pairGroups.has(key))pairGroups.set(key,[]);
+    pairGroups.get(key).push(r);
+   }
+  });
+  const invalidPairs=[...pairGroups.entries()].filter(([key,members])=>members.length!==2||new Set(members.map(x=>x.team+"::"+x.name)).size!==2);
+  if(invalidPairs.length){
+   alert("双人组合资料有误：每个「双人组合编号」在同一个双人赛项目中必须刚好有两位不同选手。请检查组合编号后重新导入。\\n\\n有问题的组合："+invalidPairs.map(([key])=>key.replace("::"," / ")).join("、"));
+   return;
+  }
+  const missingPair=valid.filter(r=>r.doubleCategory&&!r.doublePairId);
+  if(missingPair.length){
+   alert("以下选手选择了双人赛项目，但没有填写「双人组合编号」：\\n"+missingPair.map(x=>x.name).join("、"));
    return;
   }
 
