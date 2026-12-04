@@ -1617,24 +1617,26 @@ function renderJudgeOverviewSheet(category,judge,index){
 function renderJudgeOverview(){
  pageTitle("评审评分总览");
  const groups=competitionGroups||[];
- const active=state.activeOverviewCategories||{};
+ const activeGroup=state.activeOverviewGroup||"";
+ const activeCategory=state.activeOverviewCategory||"";
  const filters=groups.map((group,groupIndex)=>{
-  const selected=active[group.name]||group.items[0]||"";
+  const selected=activeGroup===group.name?activeCategory:"";
   return `<div class="field judge-overview-filter">
    <label>${groupIndex+1}. ${esc(group.name)}</label>
    <select onchange="selectJudgeOverviewCategory('${String(group.name).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)">
+    <option value="">请选择项目</option>
     ${group.items.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}
    </select>
   </div>`;
  }).join("");
- const sheets=groups.map(group=>{
-  const selected=active[group.name]||group.items[0]||"";
-  const assignment=state.judgeAssignments?.find(x=>x.category===selected);
+ let sheets="";
+ if(activeGroup && activeCategory){
+  const assignment=state.judgeAssignments?.find(x=>x.category===activeCategory);
   const judgeIds=[0,1,2].map(i=>assignment?.judges?.[i]||"");
   const judges=judgeIds.map(id=>state.judges?.find(j=>j.id===id)||null);
-  return `<div class="judge-overview-project-heading"><h2>${esc(selected)}</h2></div>
-   ${[1,2,3].map((n,i)=>renderJudgeOverviewSheet(selected,judges[i],n)).join("")}`;
- }).join("");
+  sheets=`<div class="judge-overview-project-heading"><h2>${esc(activeCategory)}</h2></div>
+   ${[1,2,3].map((n,i)=>renderJudgeOverviewSheet(activeCategory,judges[i],n)).join("")}`;
+ }
  document.getElementById("content").innerHTML=`
   <div class="card">
    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -1649,7 +1651,12 @@ function renderJudgeOverview(){
   <div class="judge-overview-filtered-projects" style="margin-top:18px">${sheets}</div>
  `;
 }
-function selectJudgeOverviewCategory(groupName,category){state.activeOverviewCategories=state.activeOverviewCategories||{};state.activeOverviewCategories[groupName]=category;renderJudgeOverview();}
+function selectJudgeOverviewCategory(groupName,category){
+ state.activeOverviewGroup=category?groupName:"";
+ state.activeOverviewCategory=category||"";
+ save();
+ renderJudgeOverview();
+}
 
 function renderResults(){
  pageTitle("成绩表");
