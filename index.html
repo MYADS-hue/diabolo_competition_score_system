@@ -1401,12 +1401,6 @@ function renderCompetition(){
  </div>
  <div class="actions"><button class="btn btn-primary" onclick="saveComp()">保存比赛设置</button><button class="btn btn-danger" onclick="resetAll()">清除本机测试数据</button></div>
  </div>
- <div class="criteria-editor-grid">
-  ${renderCriteriaEditorSection("personal","个人舞台赛")}
-  ${renderCriteriaEditorSection("pairTeam","双人舞台赛")}
-  ${renderCriteriaEditorSection("challenge","挑战赛")}
-  ${renderCriteriaEditorSection("team","团体舞台赛")}
- </div>
  <div class="card" style="margin-top:18px"><h2>🏆 比赛项目设置</h2>
  <p class="muted">勾选本届比赛需要进行的类别。未勾选的类别不会显示在首页，也不会出现在报名、评审及现场调度的可选项目中；原有项目名称、评分标准及历史资料会保留。</p>
  <div class="competition-project-editor">
@@ -1423,6 +1417,12 @@ function renderCompetition(){
    </div>`).join("")}
  </div>
  <div class="actions"><button class="btn btn-primary" type="button" onclick="saveCompetitionProjects()">保存比赛项目</button></div>
+ <div class="criteria-editor-grid">
+  ${renderCriteriaEditorSection("personal","个人舞台赛")}
+  ${renderCriteriaEditorSection("pairTeam","双人舞台赛")}
+  ${renderCriteriaEditorSection("challenge","挑战赛")}
+  ${renderCriteriaEditorSection("team","团体舞台赛")}
+ </div>
  </div>`;
 }
 
