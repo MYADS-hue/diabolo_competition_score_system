@@ -622,12 +622,34 @@ async function initCloudSync(){
   cloudChannel=supabaseClient.channel("competition-state-sync")
    .on("postgres_changes",{event:"UPDATE",schema:"public",table:SUPABASE_CONFIG.table,filter:`id=eq.${SUPABASE_CONFIG.rowId}`},payload=>{
     if(!payload.new?.data)return;
+    // 接收云端更新时，保留当前评分格的焦点与尚未提交的输入内容。
+    const active=document.activeElement;
+    const keepScoreFocus=!!(active && active.classList && active.classList.contains("score-cell"));
+    const focusInfo=keepScoreFocus?{
+      judge:active.dataset.judge,
+      pid:active.dataset.pid,
+      index:active.dataset.index,
+      value:active.value,
+      start:active.selectionStart,
+      end:active.selectionEnd
+    }:null;
     cloudSyncing=true;
     state=normalizeState(payload.new.data);
     migrateParticipants();
     localStorage.setItem(KEY,JSON.stringify(state));
     cloudSyncing=false;
     showPage(page||"home");
+    if(focusInfo && page==="scoringDetail"){
+      const escaped=value=>CSS.escape(String(value??""));
+      const selector=`.score-cell[data-judge="${escaped(focusInfo.judge)}"][data-pid="${escaped(focusInfo.pid)}"][data-index="${escaped(focusInfo.index)}"]`;
+      const restored=document.querySelector(selector);
+      if(restored && !restored.disabled){
+        restored.value=focusInfo.value;
+        restored.focus({preventScroll:true});
+        try{if(focusInfo.start!==null && focusInfo.end!==null)restored.setSelectionRange(focusInfo.start,focusInfo.end);}catch(_){}
+        updateRowTotalFromInput(restored);
+      }
+    }
     setSyncStatus("已同步","online");
    }).subscribe(status=>{
     if(status==="SUBSCRIBED")setSyncStatus("手机同步中","online");
