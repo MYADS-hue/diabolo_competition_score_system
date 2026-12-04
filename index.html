@@ -1035,6 +1035,7 @@ function normalizeState(input){
   ? [...src.competitionGroups.slice(0,3).map((g,i)=>({name:["个人舞台赛","双人舞台赛","团体舞台赛","挑战赛"][i],items:Array.isArray(g.items)?g.items.map(x=>String(x||"").trim()).filter(Boolean):[]})),
      {name:"挑战赛",items:Array.isArray(src.competitionGroups[3]?.items)?src.competitionGroups[3].items.map(x=>String(x||"").trim()).filter(Boolean):["挑战赛"]}]
   : null;
+ out.enabledCompetitionProjects=(src.enabledCompetitionProjects&&typeof src.enabledCompetitionProjects==="object")?src.enabledCompetitionProjects:{};
  out.competition.criteria=Array.isArray(out.competition.criteria)&&out.competition.criteria.length>0?out.competition.criteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):base.competition.criteria.map(x=>[...x]);
  out.competition.personalCriteria=Array.isArray(src.competition?.personalCriteria)&&src.competition.personalCriteria.length?src.competition.personalCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.criteria.map(x=>[...x]);
  out.competition.pairTeamCriteria=Array.isArray(src.competition?.pairTeamCriteria)&&src.competition.pairTeamCriteria.length?src.competition.pairTeamCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.criteria.map(x=>[...x]);
@@ -1165,7 +1166,13 @@ let competitionGroups=(state.competitionGroups&&state.competitionGroups.length==
  ? state.competitionGroups
  : defaultCompetitionGroups.map(g=>({name:g.name,items:[...g.items]}));
 state.competitionGroups=competitionGroups;
-let competitionCategories=competitionGroups.flatMap(g=>g.items);
+state.enabledCompetitionProjects=state.enabledCompetitionProjects||{};
+competitionGroups.flatMap(g=>g.items).forEach(name=>{
+ if(typeof state.enabledCompetitionProjects[name]!=="boolean")state.enabledCompetitionProjects[name]=true;
+});
+function isCompetitionProjectEnabled(name){return state.enabledCompetitionProjects?.[name]!==false;}
+function activeCompetitionGroups(){return competitionGroups.map(g=>({...g,items:g.items.filter(isCompetitionProjectEnabled)}));}
+let competitionCategories=competitionGroups.flatMap(g=>g.items).filter(isCompetitionProjectEnabled);
 
 migrateParticipants();
 (state.deductions||[]).forEach(d=>{if(!d.category){const person=participant(d.participant);d.category=person?participantPrimaryCategory(person):"";}});
@@ -1401,7 +1408,7 @@ function renderCompetition(){
   ${renderCriteriaEditorSection("team","团体舞台赛")}
  </div>
  <div class="card" style="margin-top:18px"><h2>🏆 比赛项目设置</h2>
- <p class="muted">可按每场比赛实际组别修改名称、新增或删除项目。保存后首页及各项名单、评审和成绩页面会同步使用最新项目。</p>
+ <p class="muted">可按每场比赛实际组别修改名称、新增或删除项目，并分别设置是否启用。停用项目会暂时从本届比赛的可选项目中隐藏；项目资料与历史记录会保留，之后可重新启用。</p>
  <div class="competition-project-editor">
   ${competitionGroups.map((g,i)=>`
    <div class="competition-project-column">
@@ -1409,6 +1416,7 @@ function renderCompetition(){
     <div class="competition-project-list" id="competitionProjectRows${i}">
      ${g.items.map((cat,j)=>`<div class="competition-project-edit-row">
        <input class="competition-project-name" value="${esc(cat)}" maxlength="80" aria-label="${esc(g.name)}项目${j+1}">
+       <label class="project-enabled-toggle" style="display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px"><input class="competition-project-enabled" type="checkbox" ${isCompetitionProjectEnabled(cat)?"checked":""}>启用</label>
        <button class="btn btn-danger" type="button" onclick="removeCompetitionProject(${i},this)">删除</button>
       </div>`).join("")}
     </div>
@@ -1425,7 +1433,7 @@ function addCompetitionProject(groupIndex){
  if(!list)return;
  const row=document.createElement("div");
  row.className="competition-project-edit-row";
- row.innerHTML=`<input class="competition-project-name" maxlength="80" placeholder="请输入项目名称" aria-label="新增比赛项目"><button class="btn btn-danger" type="button" onclick="removeCompetitionProject(${groupIndex},this)">删除</button>`;
+ row.innerHTML=`<input class="competition-project-name" maxlength="80" placeholder="请输入项目名称" aria-label="新增比赛项目"><label class="project-enabled-toggle" style="display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px"><input class="competition-project-enabled" type="checkbox" checked>启用</label><button class="btn btn-danger" type="button" onclick="removeCompetitionProject(${groupIndex},this)">删除</button>`;
  list.appendChild(row);
  row.querySelector("input")?.focus();
 }
@@ -1452,8 +1460,17 @@ function saveCompetitionProjects(){
   state.scores.some(sc=>sc.category===name||sc.project===name) ||
   state.judgeAssignments.some(a=>a.category===name));
  if(used.length){alert("以下项目已有选手、评分或评审安排，暂不能删除或改名：\\n"+used.join("\\n")+"\\n请先处理相关资料，再调整项目。");return;}
+ const nextEnabled={};
+ for(let i=0;i<4;i++){
+  const rows=[...document.querySelectorAll(`#competitionProjectRows${i} .competition-project-edit-row`)];
+  rows.forEach(row=>{
+   const name=row.querySelector(".competition-project-name")?.value.trim()||"";
+   if(name)nextEnabled[name]=!!row.querySelector(".competition-project-enabled")?.checked;
+  });
+ }
  competitionGroups=next;
- competitionCategories=competitionGroups.flatMap(g=>g.items);
+ state.enabledCompetitionProjects=nextEnabled;
+ competitionCategories=competitionGroups.flatMap(g=>g.items).filter(isCompetitionProjectEnabled);
  state.competitionGroups=next;
  clearFormDirty();
  save();
@@ -1744,7 +1761,7 @@ function stageCategoryMatches(project,cat){
 function stageSubProjectOptions(){
  const cat=state.liveShow?.category||"";
  if(!cat)return [];
- return [...new Set(state.participants.flatMap(p=>participantProjects(p)).filter(c=>stageCategoryMatches(c,cat)))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
+ return [...new Set(state.participants.flatMap(p=>participantProjects(p)).filter(c=>isCompetitionProjectEnabled(c)&&stageCategoryMatches(c,cat)))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
 }
 function stageParticipants(){
  const cat=state.liveShow?.category||"",sub=state.liveShow?.subProject||"";
@@ -1991,7 +2008,10 @@ function renderStageControl(){
  const subProjectOptions=stageSubProjectOptions();
  document.getElementById("content").innerHTML=`
  <div class="card">
-  <h2>🎤 现场播报控制台</h2>
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+   <h2 style="margin:0">🎤 现场播报控制台（Play Music）</h2>
+   <button type="button" class="btn btn-primary" onclick="copyPlayMusicEntryLink()">🔗 复制 Play Music 入口链接</button>
+  </div>
   <p class="stage-device-note">建议在连接现场音响的电脑或手机打开本页面，并只使用这一台设备播放音乐及语音。首次使用请先启用音频设备。</p>
   <div class="stage-toolbar">
    <button class="btn btn-primary" onclick="enableStageAudio()">🔊 启用音频设备</button>
@@ -3144,6 +3164,20 @@ function focusScoreCell(input,direction=1){
  try{next.select()}catch(_){}
 }
 
+async function copyPlayMusicEntryLink(){
+ const link="https://diabolocompetitionscoresystem.vercel.app/?page=playmusic";
+ try{
+  if(navigator.clipboard && window.isSecureContext){
+   await navigator.clipboard.writeText(link);
+   alert("Play Music 现场播报控制台入口链接已复制！可以分享给现场工作人员。");
+  }else{
+   window.prompt("请复制以下 Play Music 现场播报控制台入口链接：",link);
+  }
+ }catch(err){
+  window.prompt("请复制以下 Play Music 现场播报控制台入口链接：",link);
+ }
+}
+
 async function copyMistakeEntryLink(){
  const link="https://diabolocompetitionscoresystem.vercel.app/?page=mistake";
  try{
@@ -3540,7 +3574,7 @@ if(window.matchMedia && window.matchMedia("(max-width: 650px)").matches){
 }
 
 const REQUESTED_PAGE=new URLSearchParams(window.location.search).get("page")||"";
-const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake"?"deductions":REQUESTED_PAGE);
+const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake"?"deductions":(REQUESTED_PAGE==="playmusic"?"stageControl":REQUESTED_PAGE));
 // 先把目标页面写入全局 page；云端同步完成后会调用 showPage(page)，避免被重置回首页。
 if(["scoring","deductions"].includes(INITIAL_PAGE)) page=INITIAL_PAGE;
 if(INITIAL_PAGE==="scoring"){
