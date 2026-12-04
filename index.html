@@ -877,6 +877,46 @@ html,body,button,input,select,textarea,table{
 }
 .home-active-project-item:last-child{border-bottom:0!important}
 
+
+
+/* 首页评分结构：同时展示个人赛及双人／团体赛标准 */
+.home-scoring-structure-grid{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:18px!important;align-items:start!important;
+}
+.home-scoring-standard{
+ min-width:0!important;padding:16px!important;
+ border:1px solid #eadcc6!important;border-radius:14px!important;
+ background:#fffaf2!important;box-sizing:border-box!important;
+}
+.home-scoring-standard h3{
+ margin:0 0 12px!important;text-align:center!important;
+ color:#75430c!important;font-size:17px!important;
+}
+.home-scoring-standard .table-wrap{width:100%!important;overflow-x:auto!important}
+.home-scoring-standard table{width:100%!important;margin:0!important}
+.home-scoring-standard td,.home-scoring-standard th{text-align:center!important}
+.home-scoring-standard td:first-child{text-align:left!important}
+.home-scoring-standard .muted{margin:10px 0 0!important;font-size:12px!important}
+@media(max-width:700px){
+ .home-scoring-structure-grid{grid-template-columns:1fr!important;gap:12px!important}
+ .home-scoring-standard{padding:12px!important}
+}
+
+
+
+/* 四大类别评分标准：赛事管理独立编辑，首页同步展示 */
+.home-scoring-structure-grid{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:18px!important;align-items:stretch!important;
+}
+.home-scoring-standard{min-width:0!important}
+.criteria-editor-section{margin-top:18px!important}
+.criteria-editor-section h2{margin-bottom:8px!important}
+@media(max-width:700px){
+ .home-scoring-structure-grid{grid-template-columns:1fr!important;gap:12px!important}
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -937,6 +977,8 @@ function normalizeState(input){
  out.competition.criteria=Array.isArray(out.competition.criteria)&&out.competition.criteria.length>0?out.competition.criteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):base.competition.criteria.map(x=>[...x]);
  out.competition.personalCriteria=Array.isArray(src.competition?.personalCriteria)&&src.competition.personalCriteria.length?src.competition.personalCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.criteria.map(x=>[...x]);
  out.competition.pairTeamCriteria=Array.isArray(src.competition?.pairTeamCriteria)&&src.competition.pairTeamCriteria.length?src.competition.pairTeamCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.criteria.map(x=>[...x]);
+ out.competition.challengeCriteria=Array.isArray(src.competition?.challengeCriteria)&&src.competition.challengeCriteria.length?src.competition.challengeCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.pairTeamCriteria.map(x=>[...x]);
+ out.competition.teamCriteria=Array.isArray(src.competition?.teamCriteria)&&src.competition.teamCriteria.length?src.competition.teamCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.pairTeamCriteria.map(x=>[...x]);
  out.participants=Array.isArray(src.participants)?src.participants:base.participants;
  out.scores=Array.isArray(src.scores)?src.scores:[];
  out.submissions=Array.isArray(src.submissions)?src.submissions:[];
@@ -954,7 +996,10 @@ state.activeDeductionGroupIndex=Number.isInteger(state.activeDeductionGroupIndex
 let criteria=(state.competition.personalCriteria||state.competition.criteria).map(x=>[String(x[0]||""),Number(x[1]||0)]);
 function criteriaForCategory(category){
  const groupIndex=(competitionGroups||[]).findIndex(g=>(g.items||[]).includes(category));
- const source=groupIndex===0?state.competition.personalCriteria:state.competition.pairTeamCriteria;
+ const source=groupIndex===0?state.competition.personalCriteria:
+  groupIndex===1?state.competition.pairTeamCriteria:
+  groupIndex===2?state.competition.teamCriteria:
+  groupIndex===3?state.competition.challengeCriteria:state.competition.personalCriteria;
  return (source||[]).map(x=>[String(x[0]||""),Number(x[1]||0)]);
 }
 
@@ -1243,7 +1288,15 @@ function renderHome(){
    </div>`).join("")}
  </div>
  </div>
- <div class="card"><h2>评分结构</h2><table><thead><tr><th>评分项目</th><th>满分</th><th>比例</th></tr></thead><tbody>${state.competition.personalCriteria.map(c=>`<tr><td>${esc(c[0])}</td><td>${c[1]}</td><td>${c[1]}%</td></tr>`).join("")}<tr><th>合计</th><th>100</th><th>100%</th></tr></tbody></table></div>`;
+ <div class="card home-scoring-structure-card">
+  <h2>评分结构</h2>
+  <div class="home-scoring-structure-grid">
+   ${renderHomeCriteriaStandard("个人舞台赛","personalCriteria")}
+   ${renderHomeCriteriaStandard("双人舞台赛","pairTeamCriteria")}
+   ${renderHomeCriteriaStandard("挑战赛","challengeCriteria")}
+   ${renderHomeCriteriaStandard("团体舞台赛","teamCriteria")}
+  </div>
+ </div>`;
 }
 
 function showSubmittedScores(){
@@ -1261,7 +1314,7 @@ function showSubmittedScores(){
 }
 
 function renderCompetition(){
- pageTitle("比赛管理");
+ pageTitle("赛事管理");
  document.getElementById("content").innerHTML=`<div class="card"><h2>⚙️ 比赛设置</h2>
  <div class="row">
   <div class="field"><label>比赛名称</label><input id="compName" value="${esc(state.competition.name)}"></div>
@@ -1269,20 +1322,10 @@ function renderCompetition(){
  </div>
  <div class="actions"><button class="btn btn-primary" onclick="saveComp()">保存比赛设置</button><button class="btn btn-danger" onclick="resetAll()">清除本机测试数据</button></div>
  </div>
- <div class="card" style="margin-top:18px"><h2>📋 个人舞台赛 评分标准</h2>
- <p class="muted">个人舞台赛独立设置评分项目及分数，合计必须为100分。</p>
- <div class="table-wrap"><table><thead><tr><th>评分标准</th><th>分数</th><th>操作</th></tr></thead><tbody id="personalCriteriaRows">
- ${state.competition.personalCriteria.map((item,i)=>`<tr class="criteria-editor-row"><td><input class="criterion-name" value="${esc(item[0])}" maxlength="30" style="width:100%;min-width:120px"></td><td><input class="criterion-score" type="number" min="0" max="100" step="0.5" value="${Number(item[1])}" style="width:100px;text-align:center"></td><td><button class="btn btn-danger" type="button" onclick="removeCompetitionCriterion(this,'personal')">删除</button></td></tr>`).join("")}
- </tbody><tfoot><tr><th colspan="2">总分</th><th id="personalCriteriaTotal">${state.competition.personalCriteria.reduce((a,x)=>a+Number(x[1]||0),0)}</th></tr></tfoot></table></div>
- <div class="actions"><button class="btn" type="button" onclick="addCompetitionCriterion('personal')">＋ 增加评分标准</button><button class="btn btn-primary" onclick="saveCompetitionCriteria()">保存个人舞台赛评分标准</button></div>
- </div>
- <div class="card" style="margin-top:18px"><h2>📋 双人舞台赛 / 团体舞台赛 评分标准</h2>
- <p class="muted">双人舞台赛、团体舞台赛及挑战赛共用这套评分标准，评分项目可自行增减，合计必须为100分。</p>
- <div class="table-wrap"><table><thead><tr><th>评分标准</th><th>分数</th><th>操作</th></tr></thead><tbody id="pairTeamCriteriaRows">
- ${state.competition.pairTeamCriteria.map((item,i)=>`<tr class="criteria-editor-row"><td><input class="criterion-name" value="${esc(item[0])}" maxlength="30" style="width:100%;min-width:120px"></td><td><input class="criterion-score" type="number" min="0" max="100" step="0.5" value="${Number(item[1])}" style="width:100px;text-align:center"></td><td><button class="btn btn-danger" type="button" onclick="removeCompetitionCriterion(this,'pairTeam')">删除</button></td></tr>`).join("")}
- </tbody><tfoot><tr><th colspan="2">总分</th><th id="pairTeamCriteriaTotal">${state.competition.pairTeamCriteria.reduce((a,x)=>a+Number(x[1]||0),0)}</th></tr></tfoot></table></div>
- <div class="actions"><button class="btn" type="button" onclick="addCompetitionCriterion('pairTeam')">＋ 增加评分标准</button><button class="btn btn-primary" onclick="saveCompetitionCriteria()">保存双人 / 团体舞台赛评分标准</button></div>
- </div>
+ ${renderCriteriaEditorSection("personal","个人舞台赛")}
+ ${renderCriteriaEditorSection("pairTeam","双人舞台赛")}
+ ${renderCriteriaEditorSection("challenge","挑战赛")}
+ ${renderCriteriaEditorSection("team","团体舞台赛")}
  <div class="card" style="margin-top:18px"><h2>🏆 比赛项目设置</h2>
  <p class="muted">可按每场比赛实际组别修改名称、新增或删除项目。保存后首页及各项名单、评审和成绩页面会同步使用最新项目。</p>
  <div class="competition-project-editor">
@@ -1344,7 +1387,30 @@ function saveCompetitionProjects(){
  alert("比赛项目已保存，首页及相关页面已更新。");
 }
 
-function criteriaEditorId(group){return group==="pairTeam"?"pairTeamCriteriaRows":"personalCriteriaRows";}
+function criteriaEditorId(group){return `${group}CriteriaRows`;}
+function criteriaArrayForEditor(group){
+ return group==="personal"?state.competition.personalCriteria:
+  group==="pairTeam"?state.competition.pairTeamCriteria:
+  group==="challenge"?state.competition.challengeCriteria:state.competition.teamCriteria;
+}
+function renderCriteriaEditorSection(group,label){
+ const rows=criteriaArrayForEditor(group)||[];
+ return `<div class="card criteria-editor-section" style="margin-top:18px">
+  <h2>📋 ${label}评分标准</h2>
+  <p class="muted">${label}独立设置评分项目及分数，合计必须为100分。</p>
+  <div class="table-wrap"><table><thead><tr><th>评分标准</th><th>分数</th><th>操作</th></tr></thead><tbody id="${criteriaEditorId(group)}">
+   ${rows.map(item=>`<tr class="criteria-editor-row"><td><input class="criterion-name" value="${esc(item[0])}" maxlength="30" style="width:100%;min-width:120px"></td><td><input class="criterion-score" type="number" min="0" max="100" step="0.5" value="${Number(item[1])}" style="width:100px;text-align:center"></td><td><button class="btn btn-danger" type="button" onclick="removeCompetitionCriterion(this,'${group}')">删除</button></td></tr>`).join("")}
+  </tbody><tfoot><tr><th colspan="2">总分</th><th id="${group}CriteriaTotal">${rows.reduce((a,x)=>a+Number(x[1]||0),0)}</th></tr></tfoot></table></div>
+  <div class="actions"><button class="btn" type="button" onclick="addCompetitionCriterion('${group}')">＋ 增加评分标准</button><button class="btn btn-primary" onclick="saveCompetitionCriteria()">保存${label}评分标准</button></div>
+ </div>`;
+}
+function renderHomeCriteriaStandard(label,key){
+ const rows=state.competition[key]||[];
+ return `<section class="home-scoring-standard">
+  <h3>${label}评分标准</h3>
+  <div class="table-wrap"><table><thead><tr><th>评分项目</th><th>满分</th><th>比例</th></tr></thead><tbody>${rows.map(c=>`<tr><td>${esc(c[0])}</td><td>${Number(c[1])}</td><td>${Number(c[1])}%</td></tr>`).join("")}<tr><th>合计</th><th>100</th><th>100%</th></tr></tbody></table></div>
+ </section>`;
+}
 function addCompetitionCriterion(group="personal",name="",score=0){
  const body=document.getElementById(criteriaEditorId(group));if(!body)return;
  const tr=document.createElement("tr");tr.className="criteria-editor-row";
@@ -1372,16 +1438,23 @@ function readCriteriaEditor(group,label){
  return next;
 }
 function saveCompetitionCriteria(){
- const personal=readCriteriaEditor("personal","个人舞台赛");
- if(!personal)return;
- const pairTeam=readCriteriaEditor("pairTeam","双人舞台赛 / 团体舞台赛");
- if(!pairTeam)return;
- state.competition.personalCriteria=personal;
- state.competition.pairTeamCriteria=pairTeam;
- state.competition.criteria=personal.map(x=>[...x]);
+ const groups=[
+  ["personal","个人舞台赛","personalCriteria"],
+  ["pairTeam","双人舞台赛","pairTeamCriteria"],
+  ["challenge","挑战赛","challengeCriteria"],
+  ["team","团体舞台赛","teamCriteria"]
+ ];
+ const updates={};
+ for(const [group,label,key] of groups){
+  const values=readCriteriaEditor(group,label);
+  if(!values)return;
+  updates[key]=values;
+ }
+ Object.assign(state.competition,updates);
+ state.competition.criteria=updates.personalCriteria.map(x=>[...x]);
  criteria=criteriaForCategory(state.activeScoringProject||"");
  save();clearFormDirty();renderCompetition();
- alert("两套评分标准已保存。");
+ alert("四大类别评分标准已全部保存，首页评分结构已同步更新。");
 }
 
 function openProjectParticipants(category){
@@ -1417,7 +1490,7 @@ function renderParticipants(){
 
  const active=state.activeParticipantCategory||"";
 
- // 从比赛管理点击项目后，进入该项目的选手名单
+ // 从赛事管理点击项目后，进入该项目的选手名单
  if(active){
   const list=state.participants.filter(p=>participantInCategory(p,active));
   document.getElementById("content").innerHTML=`
