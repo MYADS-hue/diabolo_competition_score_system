@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>比赛评审系统</title>
+<title>比赛评分系统</title>
 <style>
 :root{--navy:#101827;--navy2:#172235;--blue:#c96f12;--bg:#f5f7fb;--card:#fffdf9;--text:#3f2a18;--muted:#7b6a5a;--line:#eadbc9;--green:#198754;--red:#b42318;--amber:#c96f12;--cream:#fff5e9;--cream2:#fff0dc;--brown:#8a4b08;--brown2:#6f3b08}
 *{box-sizing:border-box} body{margin:0;font-family:Arial,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
@@ -870,6 +870,7 @@ html,body,button,input,select,textarea,table{
 .home-active-project-item{
  display:block!important;width:100%!important;
  padding:5px 8px!important;box-sizing:border-box!important;
+ font-size:13px!important;font-weight:400!important;
  line-height:1.5!important;white-space:normal!important;
  overflow-wrap:anywhere!important;word-break:break-word!important;
  text-align:left!important;border-bottom:1px solid rgba(130,100,60,.14)!important;
@@ -885,7 +886,7 @@ html,body,button,input,select,textarea,table{
 <button type="button" class="mobile-sidebar-toggle" id="mobileSidebarToggle" aria-label="打开菜单" aria-expanded="false">☰</button>
 <div class="mobile-sidebar-backdrop" id="mobileSidebarBackdrop"></div>
 <aside class="sidebar">
-  <div class="brand">🏆 比赛评审系统</div>
+  <div class="brand">🏆 比赛评分系统</div>
   <div class="brand-sub">Diabolo Competition Score</div>
   <div class="nav">
     <button data-page="home" class="active">🏠 首页</button>
@@ -899,7 +900,7 @@ html,body,button,input,select,textarea,table{
   </div>
 </aside>
 <main class="main">
-<div class="topbar"><h1 id="pageTitle">比赛评审系统</h1><div class="sync-bar"><span id="syncDot" class="sync-dot"></span><span id="syncStatusText">本机模式</span><button class="btn btn-small" onclick="showSyncHelp()">☁️ 手机同步</button></div></div>
+<div class="topbar"><h1 id="pageTitle">比赛评分系统</h1><div class="sync-bar"><span id="syncDot" class="sync-dot"></span><span id="syncStatusText">本机模式</span><button class="btn btn-small" onclick="showSyncHelp()">☁️ 手机同步</button></div></div>
 <div id="content"></div>
 </main>
 </div>
@@ -1183,7 +1184,7 @@ function showSyncHelp(){
 
 function renderHome(){
  state=normalizeState(state);
- pageTitle("比赛评审系统");
+ pageTitle("比赛评分系统");
  const submissions=state.submissions||[];
  const assignedByProject=competitionGroups.flatMap(g=>g.items).map(category=>{
   const assignment=(state.judgeAssignments||[]).find(a=>a.category===category);
