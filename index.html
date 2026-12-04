@@ -453,6 +453,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .competition-project-editor .competition-project-column>.btn{margin:8px 10px}
 @media(max-width:1050px){.home-project-board,.competition-project-editor{grid-template-columns:repeat(2,minmax(0,1fr))}}\n@media(max-width:600px){.home-project-board,.competition-project-editor{grid-template-columns:1fr}.home-project-board .competition-project-column{min-height:0}}
 
+
+.home-project-board .competition-project-item.project-in-progress{border-color:#d97706;background:#fff4df}
+.project-live-label{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:10px;background:#dcfce7;color:#166534;font-size:11px;font-weight:700}
+.modal-overlay{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.modal-card{background:#fff;border-radius:16px;padding:20px;width:min(760px,96vw);max-height:85vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -513,6 +520,7 @@ function normalizeState(input){
  out.competition.pairTeamCriteria=Array.isArray(src.competition?.pairTeamCriteria)&&src.competition.pairTeamCriteria.length?src.competition.pairTeamCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.criteria.map(x=>[...x]);
  out.participants=Array.isArray(src.participants)?src.participants:base.participants;
  out.scores=Array.isArray(src.scores)?src.scores:[];
+ out.submissions=Array.isArray(src.submissions)?src.submissions:[];
  out.withdrawals=Array.isArray(src.withdrawals)?src.withdrawals:[];
  out.deductions=Array.isArray(src.deductions)?src.deductions:[];
  out.judges=Array.isArray(src.judges)?src.judges:[];
@@ -747,19 +755,30 @@ function showSyncHelp(){
 function renderHome(){
  state=normalizeState(state);
  pageTitle("比赛评审系统");
- const scored=state.scores.length;
+ const activeProjects=competitionGroups.flatMap(g=>g.items).filter(cat=>
+  state.scores.some(s=>{
+   const pid=s.p??s.participant, judgeId=s.j??s.judge;
+   const hasValue=Array.isArray(s.filled)?s.filled.some(Boolean):
+    (Array.isArray(s.values)?s.values.some(v=>v!==""&&v!==null&&v!==undefined):false);
+   return hasValue && participantInCategory(participant(pid)||{},cat) &&
+    (state.judgeAssignments||[]).some(a=>a.category===cat&&(a.judges||[]).includes(judgeId));
+  })
+ );
+ const submissions=state.submissions||[];
+ const submittedCount=submissions.length;
+ const totalJudges=state.judges?.length||0;
  document.getElementById("content").innerHTML=`
  <div class="grid4">
-  <div class="stat"><div class="label">当前比赛</div><div class="num">${state.competition.name?1:0}</div></div>
+  <div class="stat"><div class="label">当前进行中的比赛项目</div><div class="num">${activeProjects.length}</div><div class="muted" style="margin-top:8px;font-size:13px">${activeProjects.length?activeProjects.map(esc).join("、"):"目前没有评审填写分数"}</div></div>
   <div class="stat"><div class="label">参赛选手 / 队伍</div><div class="num">${state.participants.length}</div></div>
-  <div class="stat"><div class="label">评审人数</div><div class="num">${state.competition.judges}</div></div>
-  <div class="stat"><div class="label">已提交评分</div><div class="num">${scored}</div></div>
+  <div class="stat"><div class="label">各项目评审人数</div><div class="num">${totalJudges}</div><div class="muted" style="margin-top:8px;font-size:13px">按各比赛项目分别安排</div></div>
+  <div class="stat"><div class="label">已提交评分</div><div class="num">${submittedCount}</div><button class="btn btn-primary" style="margin-top:10px" type="button" onclick="showSubmittedScores()">查看</button></div>
  </div>
  <div class="card"><h2>🏆 ${esc(state.competition.name)}</h2>
- <p class="muted">项目：${esc(state.competition.category)}　｜　${Number(state.competition.judges||3)}位评审　｜　每位评审100分</p>
+ <p class="muted">当前进行中的项目：${activeProjects.length?activeProjects.map(esc).join("、"):"暂无"}</p>
  <div class="notice"><b>正式排名规则：</b>先计算每位评审的最终得分（100分原始评分 − 统一失误扣分），再进行席次法排名；平均最终分用于复核及席次同分时破同分。</div>
  </div>
- <div class="card home-project-board-card"><h2>🏆 比赛项目</h2>
+ <div class="card"><h2>🏆 比赛项目</h2>
  <div class="competition-project-board home-project-board">
   ${competitionGroups.map(g=>`
    <div class="competition-project-column">
@@ -767,16 +786,31 @@ function renderHome(){
     <div class="competition-project-list">
      ${g.items.map(cat=>{
        const count=state.participants.filter(p=>participantInCategory(p,cat)).length;
-       return `<button class="competition-project-item" onclick="openProjectParticipants('${String(cat).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}')">
-        <span>${esc(cat)}</span><b>${count} 人</b>
+       const active=activeProjects.includes(cat);
+       return `<button class="competition-project-item ${active?"project-in-progress":""}" onclick="openProjectParticipants('${String(cat).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}')">
+        <span>${esc(cat)}${active?'<small class="project-live-label">进行中</small>':""}</span><b>${count} 人</b>
        </button>`;
      }).join("")}
     </div>
    </div>`).join("")}
  </div>
  </div>
- <div class="card"><h2>评分结构</h2><table><thead><tr><th>评分项目</th><th>满分</th><th>比例</th></tr></thead><tbody>${state.competition.personalCriteria.map(c=>`<tr><td>${c[0]}</td><td>${c[1]}</td><td>${c[1]}%</td></tr>`).join("")}<tr><th>合计</th><th>100</th><th>100%</th></tr></tbody></table></div>`;
+ <div class="card"><h2>评分结构</h2><table><thead><tr><th>评分项目</th><th>满分</th><th>比例</th></tr></thead><tbody>${state.competition.personalCriteria.map(c=>`<tr><td>${esc(c[0])}</td><td>${c[1]}</td><td>${c[1]}%</td></tr>`).join("")}<tr><th>合计</th><th>100</th><th>100%</th></tr></tbody></table></div>`;
 }
+function showSubmittedScores(){
+ const submissions=state.submissions||[];
+ const rows=submissions.map(s=>{
+  const judge=(state.judges||[]).find(j=>j.id===s.judgeId);
+  return `<tr><td>${esc(s.category)}</td><td>${esc(judge?.name||"评审资料已不存在")}</td><td>${s.submittedAt?new Date(s.submittedAt).toLocaleString("zh-MY"):"—"}</td></tr>`;
+ }).join("");
+ const modal=document.createElement("div");
+ modal.id="submissionModal";modal.className="modal-overlay";
+ modal.innerHTML=`<div class="modal-card"><div class="modal-head"><h2>已提交评分记录（${submissions.length}）</h2><button class="btn" onclick="document.getElementById('submissionModal').remove()">关闭</button></div><div style="max-height:65vh;overflow:auto"><table><thead><tr><th>比赛项目</th><th>提交评审</th><th>提交时间</th></tr></thead><tbody>${rows||'<tr><td colspan="3" style="text-align:center">目前还没有评审提交评分</td></tr>'}</tbody></table></div></div>`;
+ modal.addEventListener("click",e=>{if(e.target===modal)modal.remove();});
+ document.getElementById("submissionModal")?.remove();
+ document.body.appendChild(modal);
+}
+
 function renderCompetition(){
  pageTitle("比赛管理");
  document.getElementById("content").innerHTML=`<div class="card"><h2>⚙️ 比赛设置</h2>
@@ -1752,6 +1786,13 @@ function confirmScoringSubmission(){
  }
  const ok=confirm("确定提交本次评分吗？\n\n提交后仍可继续修改评分。");
  if(!ok)return;
+ const category=state.activeScoringProject||"";
+ const judgeId=state.activeJudgeId||"";
+ state.submissions=state.submissions||[];
+ const old=state.submissions.find(x=>x.category===category&&x.judgeId===judgeId);
+ if(old)old.submittedAt=new Date().toISOString();
+ else state.submissions.push({category,judgeId,submittedAt:new Date().toISOString()});
+ save();clearTimeout(cloudSaveTimer);pushStateToCloud();
  const status=document.getElementById("scoringSubmitStatus");
  if(status)status.textContent="✓ 已确认提交（仍可继续修改评分）";
  alert("评分已确认提交！你仍然可以继续修改分数。");
