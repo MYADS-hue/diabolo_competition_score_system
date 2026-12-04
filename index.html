@@ -839,6 +839,7 @@ function saveCompetitionProjects(){
  competitionGroups=next;
  competitionCategories=competitionGroups.flatMap(g=>g.items);
  state.competitionGroups=next;
+ clearFormDirty();
  save();
  renderCompetition();
  alert("比赛项目已保存，首页及相关页面已更新。");
@@ -868,7 +869,7 @@ function saveCompetitionCriteria(){
  }
  const total=next.reduce((a,x)=>a+x[1],0);
  if(Math.abs(total-100)>0.000001){alert(`比赛标准分数总和必须为100分，目前为${total}分。`);return;}
- state.competition.criteria=next; criteria=next.map(x=>[...x]); save(); renderCompetition(); alert("比赛标准已保存");
+ state.competition.criteria=next; criteria=next.map(x=>[...x]); save(); clearFormDirty(); renderCompetition(); alert("比赛标准已保存");
 }
 
 function openProjectParticipants(category){
@@ -888,6 +889,7 @@ function saveComp(){
   while(slots.length<nextCount) slots.push("");
   row.judges=slots;
  });
+ clearFormDirty();
  save();
  renderCompetition();
  alert(oldCount===nextCount?"比赛设置已保存":"比赛设置已保存，评审人数已更新；请检查各项目的评审安排。");
@@ -1105,7 +1107,7 @@ function saveParticipant(editId=""){
   });
  }
  state.activeParticipantCategory=state.activeParticipantCategory||categories[0];
- save(); renderParticipants();
+ save(); clearFormDirty(); renderParticipants();
 }
 
 function editParticipant(id){openParticipantForm(id)}
@@ -1384,6 +1386,7 @@ function saveJudge(editId=""){
  }else{
   state.judges.push({id:"J"+Date.now(),name,phone});
  }
+ clearFormDirty();
  save();
  renderJudges();
 }
@@ -2216,7 +2219,35 @@ function selectFinalResultsCategory(groupName,category){
  renderResults();
 }
 function resetAll(){if(confirm("确定清除本机全部测试数据并恢复示例数据？")){localStorage.removeItem(KEY);state=cloneDefaultState();localStorage.setItem(KEY,JSON.stringify(state));location.reload()}}
+let unsavedFormChanges=false;
+let bypassUnsavedGuard=false;
+function markFormDirty(){unsavedFormChanges=true;}
+function clearFormDirty(){unsavedFormChanges=false;}
+function isTrackedFormField(el){
+ if(!el || !el.matches || !el.matches("input,textarea,select"))return false;
+ if(el.closest(".scoring-table"))return false;
+ return !!el.closest("#content") && (
+  ["compName","judgeCountSelect","pfTeam","pfName","pfPhone","pfPersonal","pfDouble","pfTeamProject","jfName","jfPhone"].includes(el.id) ||
+  el.classList.contains("criterion-name") ||
+  el.classList.contains("criterion-score") ||
+  el.classList.contains("competition-project-name")
+ );
+}
+document.addEventListener("input",e=>{if(isTrackedFormField(e.target))markFormDirty();},true);
+document.addEventListener("change",e=>{if(isTrackedFormField(e.target))markFormDirty();},true);
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");
+ if(!b)return;
+ if(b.matches('[onclick*="addCompetitionProject"],[onclick*="removeCompetitionProject"],[onclick*="addCompetitionCriterion"],[onclick*="removeCompetitionCriterion"]'))markFormDirty();
+},true);
+function confirmLeaveUnsaved(){
+ if(!unsavedFormChanges)return true;
+ const leave=confirm("⚠️ 还有资料尚未提交保存！\n\n如果现在切换页面，刚才填写或调整的内容将不会保存。\n\n确定要离开此页面吗？");
+ if(leave)clearFormDirty();
+ return leave;
+}
 function showPage(nextPage){
+ if(!bypassUnsavedGuard && nextPage!==page && !confirmLeaveUnsaved())return;
  page=nextPage;
  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  ({home:renderHome,competition:renderCompetition,participants:renderParticipants,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults}[page]||renderHome)();
