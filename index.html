@@ -158,6 +158,29 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 }
 
 
+
+/* 弃赛选手：队伍/选手格及所有评分格统一灰显 */
+.scoring-table tr.withdrawn-score-row > td.score-team-name,
+.scoring-table tr.withdrawn-score-row > td.score-player-name,
+.scoring-table tr.withdrawn-score-row > td.score-input-cell,
+.scoring-table tr.withdrawn-score-row > td.row-total {
+  background: #e5e7eb !important;
+  color: #6b7280 !important;
+}
+.scoring-table tr.withdrawn-score-row .score-cell {
+  background: #d1d5db !important;
+  color: #6b7280 !important;
+  border-color: #c4c9d1 !important;
+  cursor: not-allowed;
+  opacity: 1;
+}
+.scoring-table tr.withdrawn-score-row .score-cell:disabled {
+  -webkit-text-fill-color: #6b7280;
+}
+.scoring-table tr.withdrawn-score-row:hover > td {
+  background-color: #e5e7eb !important;
+}
+
 /* ===== 评分页面排版优化 ===== */
 .scoring-page .card{padding:18px}
 .scoring-page .scoring-title-row{margin-bottom:10px}
@@ -1592,7 +1615,7 @@ function renderScoreRow(p,judgeId,category){
  const maxes=criteria.map(x=>Number(x[1]));
  const values=maxes.map((max,i)=>getScoreValue(judgeId,p.id,i));
  const total=values.reduce((a,v)=>a+(parseFloat(v)||0),0);
- return `<tr>
+ return `<tr class="${withdrawn ? "withdrawn-score-row" : ""}">
   <td class="score-team-name">${esc(p.team||"")}</td>
   <td class="score-player-name">${esc(p.name||"")}</td>
   ${maxes.map((max,i)=>{
