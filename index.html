@@ -1094,6 +1094,32 @@ function participantProjects(p){
   return p.category?[p.category]:[];
 }
 function participantInCategory(p,category){return participantProjects(p).includes(category)}
+// 双人赛以「项目 + 组合编号」作为独立参赛单位；个人资料仍分别保存在 participants。
+function isDoubleCompetition(category){
+ const g=(competitionGroups||[]).find(x=>x.name==="双人舞台赛");
+ return !!g&&(g.items||[]).includes(category);
+}
+function doublePairKey(category,pairId){return `PAIR::${encodeURIComponent(category)}::${encodeURIComponent(String(pairId||""))}`;}
+function getCompetitionEntries(category){
+ const members=(state.participants||[]).filter(p=>participantInCategory(p,category));
+ if(!isDoubleCompetition(category))return members.map(p=>({...p,entryId:p.id,members:[p]}));
+ const groups=new Map();
+ members.forEach(p=>{
+  const pairId=String(p.doublePairId||"").trim();
+  const key=pairId?doublePairKey(category,pairId):`UNPAIRED::${p.id}`;
+  if(!groups.has(key))groups.set(key,{id:key,entryId:key,pairId,category,team:p.team||"",members:[],name:""});
+  groups.get(key).members.push(p);
+ });
+ return [...groups.values()].map(entry=>{
+  entry.members.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"zh-CN"));
+  entry.name=entry.members.map(p=>p.name||"").join(" & ");
+  entry.team=[...new Set(entry.members.map(p=>p.team||"").filter(Boolean))].join(" / ");
+  entry.isPair=!!entry.pairId;
+  entry.displayName=entry.name+(entry.isPair?"":"（未配对）");
+  return entry;
+ });
+}
+function entryMemberIds(entry){return (entry?.members||[]).map(p=>p.id);}
 function participantPrimaryCategory(p){return participantProjects(p)[0]||p.category||""}
 function migrateParticipants(){
   state.participants=(state.participants||[]).map(p=>{
@@ -1611,16 +1637,14 @@ function renderMusicManagement(){
  const library=state.musicLibrary||[];
  const assigned=state.participantMusicAssignments||{};
  const projects=musicFilterProjects();
- const filteredParticipants=state.participants.filter(p=>{
-  if(!musicFilterCategory||!musicFilterProject)return false;
-  return participantProjects(p).includes(musicFilterProject);
- });
+ const filteredParticipants=musicFilterCategory&&musicFilterProject?getCompetitionEntries(musicFilterProject):[];
  const rows=filteredParticipants.map(p=>{
-  const mid=assigned[p.id]||"";
+  const entryId=p.entryId||p.id;
+  const mid=assigned[entryId]||"";
   const music=musicById(mid);
   return `<tr>
-   <td><b>${esc(p.name)}</b><div class="muted">${esc(p.id)} · ${esc(p.team||"")}</div></td>
-   <td><select class="music-assignment-select" data-pid="${esc(p.id)}" onchange="assignParticipantMusic(this.dataset.pid,this.value)">
+   <td><b>${esc(p.displayName||p.name)}</b><div class="muted">${esc(p.isPair?`组合编号 ${p.pairId} · ${p.members.map(m=>m.team||"").filter(Boolean).join(" / ")}`:`${p.id} · ${p.team||""}`)}</div></td>
+   <td><select class="music-assignment-select" data-pid="${esc(entryId)}" onchange="assignParticipantMusic(this.dataset.pid,this.value)">
     <option value="">未分配音乐</option>
     ${library.map(m=>`<option value="${esc(m.id)}" ${mid===m.id?"selected":""}>${esc(m.name)}</option>`).join("")}
    </select></td>
@@ -1779,18 +1803,18 @@ function stageSubProjectOptions(){
 function stageParticipants(){
  const cat=state.liveShow?.category||"",sub=state.liveShow?.subProject||"";
  if(!cat||!sub)return [];
- const base=state.participants.filter(p=>participantProjects(p).includes(sub));
+ const base=getCompetitionEntries(sub);
  const key=stageOrderKey();
  const saved=state.liveShow.orderByProject?.[key]||[];
  if(!saved.length)return base;
  const rank=new Map(saved.map((id,i)=>[id,i]));
- return [...base].sort((a,b)=>(rank.has(a.id)?rank.get(a.id):999999)-(rank.has(b.id)?rank.get(b.id):999999));
+ return [...base].sort((a,b)=>{const ai=a.entryId||a.id,bi=b.entryId||b.id;return (rank.has(ai)?rank.get(ai):999999)-(rank.has(bi)?rank.get(bi):999999);});
 }
 function stageOrderKey(){return `${state.liveShow?.category||""}::${state.liveShow?.subProject||""}`;}
 let draggedStagePid="";
 function reorderStageParticipant(pid,targetPid){
  if(!pid||!targetPid||pid===targetPid)return;
- const list=stageParticipants().map(p=>p.id);
+ const list=stageParticipants().map(p=>p.entryId||p.id);
  const from=list.indexOf(pid),to=list.indexOf(targetPid);
  if(from<0||to<0)return;
  list.splice(to,0,list.splice(from,1)[0]);
@@ -1815,15 +1839,15 @@ function onStageQueueDrop(event,targetPid){event.preventDefault();const pid=even
 
 function liveCategoryName(){return state.liveShow?.category||"比赛项目";}
 function stageCurrentParticipant(){
- return state.participants.find(p=>p.id===state.liveShow?.currentPid)||null;
+ return stageParticipants().find(p=>(p.entryId||p.id)===state.liveShow?.currentPid)||null;
 }
 function stageNextParticipant(){
  const list=stageParticipants(),done=state.liveShow.completed||[];
- const idx=list.findIndex(p=>p.id===state.liveShow.currentPid);
- return list.slice(Math.max(0,idx+1)).find(p=>!done.includes(p.id))||list.find(p=>!done.includes(p.id)&&p.id!==state.liveShow.currentPid)||null;
+ const idx=list.findIndex(p=>(p.entryId||p.id)===state.liveShow.currentPid);
+ return list.slice(Math.max(0,idx+1)).find(p=>!done.includes(p.entryId||p.id))||list.find(p=>!done.includes(p.entryId||p.id)&&(p.entryId||p.id)!==state.liveShow.currentPid)||null;
 }
 function stagePreviousParticipant(){
- const list=stageParticipants(),idx=list.findIndex(p=>p.id===state.liveShow.currentPid);
+ const list=stageParticipants(),idx=list.findIndex(p=>(p.entryId||p.id)===state.liveShow.currentPid);
  return idx>0?list[idx-1]:null;
 }
 function stageMusicFor(pid){
@@ -1906,7 +1930,7 @@ function stageSpeak(text,onDone){
 }
 function stagePlayCurrentMusic(){
  const person=stageCurrentParticipant();
- const music=person&&stageMusicFor(person.id);
+ const music=person&&stageMusicFor(person.entryId||person.id);
  if(!music){alert("当前选手尚未分配音乐，请先到音乐管理页面安排。");return;}
  const audio=ensureStageAudio();
  if(!audio.src||audio.dataset.musicId!==music.id){
@@ -1919,17 +1943,17 @@ function runStageCommand(command, payload={}){
  const person=stageCurrentParticipant();
  if(command==="announce"){
   if(!person){alert("请先选择当前选手。");return;}
-  stageSpeak(`请${person.name}选手上场准备`);return;
+  stageSpeak(`请${person.displayName||person.name}选手上场准备`);return;
  }
  if(command==="ready"){
   const next=stageNextParticipant();
-  stageSpeak(next?`下一位${next.name}选手做好准备`:"目前没有下一位选手");return;
+  stageSpeak(next?`下一位${next.displayName||next.name}选手做好准备`:"目前没有下一位选手");return;
  }
  if(command==="announceStart"){
   if(!person){alert("请先选择当前选手。");return;}
   const competitionName=state.competition?.name||"比赛";
   const projectName=liveCategoryName();
-  stageSpeak(`${competitionName}，${projectName}，${person.name}选手请开始`,()=>stagePlayCurrentMusic());
+  stageSpeak(`${competitionName}，${projectName}，${person.displayName||person.name}选手请开始`,()=>stagePlayCurrentMusic());
   return;
  }
  const audio=ensureStageAudio();
@@ -1948,10 +1972,10 @@ function dispatchStageCommand(command){
  if(command==="play"&&!stageCurrentParticipant()){alert("请先选择当前选手。");return;}
  if(command==="finish"){
   const p=stageCurrentParticipant();if(!p){alert("目前没有当前选手。");return;}
-  stageSpeak(`谢谢${p.name}选手`);
-  if(!(live.completed||[]).includes(p.id))live.completed.push(p.id);
+  stageSpeak(`谢谢${p.displayName||p.name}选手`);
+  if(!(live.completed||[]).includes(p.entryId||p.id))live.completed.push(p.entryId||p.id);
   live.status="finished";
-  live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"finish",pid:p.id,at:new Date().toISOString()};
+  live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"finish",pid:(p.entryId||p.id),at:new Date().toISOString()};
   save();renderStageControl();return;
  }
  if(command==="previous"){
@@ -1959,20 +1983,20 @@ function dispatchStageCommand(command){
   if(!previous){alert("目前已经是这个项目的第一位选手。");return;}
   const audio=ensureStageAudio();audio.pause();audio.currentTime=0;
   if("speechSynthesis" in window)window.speechSynthesis.cancel();
-  live.currentPid=previous.id;live.status="waiting";
-  live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"select",pid:previous.id,at:new Date().toISOString()};
+  live.currentPid=previous.entryId||previous.id;live.status="waiting";
+  live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"select",pid:(previous.entryId||previous.id),at:new Date().toISOString()};
   save();renderStageControl();return;
  }
  if(command==="next"){
   if(live.currentPid&&!live.completed.includes(live.currentPid)){alert("请先点击「确定比赛结束」，才可以进入下一位。");return;}
   const next=stageNextParticipant();
   if(!next){alert("这个项目的选手已经全部完成。");return;}
-  live.currentPid=next.id;live.status="waiting";
-  live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"select",pid:next.id,at:new Date().toISOString()};
+  live.currentPid=next.entryId||next.id;live.status="waiting";
+  live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"select",pid:(next.entryId||next.id),at:new Date().toISOString()};
   save();renderStageControl();return;
  }
  const p=stageCurrentParticipant();
- live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command,pid:p?.id||"",at:new Date().toISOString()};
+ live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command,pid:(p?.entryId||p?.id)||"",at:new Date().toISOString()};
  if(command==="play")live.status="playing";
  else if(command==="pause")live.status="paused";
  else if(command==="resume")live.status="playing";
@@ -2014,9 +2038,9 @@ function renderStageControl(){
  const live=state.liveShow;
  const list=stageParticipants();
  const person=stageCurrentParticipant();
- const music=person&&stageMusicFor(person.id);
+ const music=person&&stageMusicFor(person.entryId||person.id);
  const next=stageNextParticipant();
- const completed=(live.completed||[]).filter(id=>list.some(p=>p.id===id)).length;
+ const completed=(live.completed||[]).filter(id=>list.some(p=>(p.entryId||p.id)===id)).length;
  const categoryOptions=stageCategoryOptions();
  const subProjectOptions=stageSubProjectOptions();
  document.getElementById("content").innerHTML=`
@@ -2039,13 +2063,13 @@ function renderStageControl(){
   </div>
   <div class="stage-current">
    <div class="stage-status">当前上场选手</div>
-   <div class="stage-name">${person?esc(person.name):"尚未选择选手"}</div>
+   <div class="stage-name">${person?esc(person.displayName||person.name):"尚未选择选手"}</div>
    <div class="stage-status" id="stageStatusLabel">${stageStatusLabel(live.status)}</div>
    <div class="stage-status">${person&&music?`🎵 ${esc(music.name)}`:person?"⚠️ 尚未分配音乐":"请先选择比赛项目"}</div>
    <div class="stage-toolbar" style="margin:10px 0">
     <select onchange="selectStageParticipant(this.value)" ${!list.length?"disabled":""} aria-label="快速选择选手">
      <option value="">快速选择本项目选手</option>
-     ${list.map((p,i)=>`<option value="${esc(p.id)}" ${p.id===live.currentPid?"selected":""}>${i+1}. ${esc(p.name)}${(live.completed||[]).includes(p.id)?"（已完成）":""}</option>`).join("")}
+     ${list.map((p,i)=>`<option value="${esc(p.id)}" ${p.id===live.currentPid?"selected":""}>${i+1}. ${esc(p.displayName||p.name)}${(live.completed||[]).includes(p.id)?"（已完成）":""}</option>`).join("")}
     </select>
    </div>
    <div class="stage-progress"><div id="stageProgressFill"></div></div>
@@ -2059,17 +2083,17 @@ function renderStageControl(){
     <button class="btn" onclick="dispatchStageCommand('pause')">⏸ 暂停</button>
     <button class="btn" onclick="dispatchStageCommand('resume')">▶ 继续</button>
     <button class="btn btn-danger" onclick="dispatchStageCommand('stop')">⏹ 停止</button>
-    <button class="btn btn-primary wide" onclick="dispatchStageCommand('finish')" ${!person||live.completed.includes(person.id)?"disabled":""}>✓ 确定比赛结束</button>
+    <button class="btn btn-primary wide" onclick="dispatchStageCommand('finish')" ${!person||live.completed.includes(person.entryId||person.id)?"disabled":""}>✓ 确定比赛结束</button>
     <button class="btn" onclick="dispatchStageCommand('previous')" ${!stagePreviousParticipant()?"disabled":""}>⬅ 上一位选手：${stagePreviousParticipant()?esc(stagePreviousParticipant().name):"无"}</button>
-    <button class="btn" onclick="dispatchStageCommand('next')" ${!next|| (person&&!live.completed.includes(person.id))?"disabled":""}>➡ 下一位选手：${next?esc(next.name):"没有待上场选手"}</button>
+    <button class="btn" onclick="dispatchStageCommand('next')" ${!next|| (person&&!live.completed.includes(person.entryId||person.id))?"disabled":""}>➡ 下一位选手：${next?esc(next.displayName||next.name):"没有待上场选手"}</button>
    </div>
   </div>
   <div class="stage-summary"><b>当前筛选：</b>${esc(live.category||"未选择类别")} / ${esc(live.subProject||"未选择具体项目")}　<b>项目进度：</b>${completed} / ${list.length} 位完成</div>
   <div class="stage-queue">
    <h3 style="margin:14px 0 4px">📋 选手顺序</h3>
    <small style="color:#88796d">可拖动选手调整出场顺序；点击选手可快速切换当前选手。</small>
-   ${list.map((p,i)=>`<div class="stage-queue-item ${p.id===live.currentPid?"current":""} ${(live.completed||[]).includes(p.id)?"done":""}" draggable="true" ondragstart="onStageQueueDragStart(event,'${esc(p.id)}')" ondragover="onStageQueueDragOver(event)" ondrop="onStageQueueDrop(event,'${esc(p.id)}')" onclick="selectStageParticipant('${esc(p.id)}')" style="cursor:grab">
-    <span>☰ ${i+1}. ${esc(p.name)}${stageMusicFor(p.id)?` <small>· ${esc(stageMusicFor(p.id).name)}</small>`:` <small>· 未分配音乐</small>`}</span>
+   ${list.map((p,i)=>`<div class="stage-queue-item ${p.id===live.currentPid?"current":""} ${(live.completed||[]).includes(p.id)?"done":""}" draggable="true" ondragstart="onStageQueueDragStart(event,'${esc(p.id)}')" ondragover="onStageQueueDragOver(event)" ondrop="onStageQueueDrop(event,'${esc(p.id)}')" onclick="selectStageParticipant('${esc(p.entryId||p.id)}')" style="cursor:grab">
+    <span>☰ ${i+1}. ${esc(p.displayName||p.name)}${stageMusicFor(p.entryId||p.id)?` <small>· ${esc(stageMusicFor(p.entryId||p.id).name)}</small>`:` <small>· 未分配音乐</small>`}</span>
     <span>${(live.completed||[]).includes(p.id)?"已完成":p.id===live.currentPid?"当前选手":"待上场"}</span>
    </div>`).join("")||`<div class="empty">这个项目没有选手。</div>`}
   </div>
@@ -2107,7 +2131,7 @@ function renderParticipants(){
 
  // 从赛事管理点击项目后，进入该项目的选手名单
  if(active){
-  const list=state.participants.filter(p=>participantInCategory(p,active));
+  const list=getCompetitionEntries(active);
   document.getElementById("content").innerHTML=`
   <div class="card participant-detail-card">
    <div class="list-section-head">
@@ -2138,8 +2162,8 @@ function renderParticipants(){
       ${list.length
        ? list.map(p=>`<tr>
           <td>${esc(p.team||"")}</td>
-          <td>${esc(p.name||"")}</td>
-          <td><button class="btn btn-small" onclick="editParticipant('${esc(p.id)}')">编辑</button> <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(p.id)}')">删除</button></td>
+          <td>${esc(p.displayName||p.name||"")}${p.isPair?`<div class="muted">组合编号：${esc(p.pairId)}</div>`:""}</td>
+          <td>${(p.members||[p]).map(m=>`<button class="btn btn-small" onclick="editParticipant('${esc(m.id)}')">编辑 ${esc(m.name||"")}</button> <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(m.id)}')">删除 ${esc(m.name||"")}</button>`).join(" ")}</td>
          </tr>`).join("")
        : `<tr><td colspan="2" class="empty">这个项目目前没有参赛选手</td></tr>`
       }
@@ -3020,7 +3044,7 @@ function renderScoringPage(){
  }
 
  const judgeSlot=(assignment?.judges||[]).indexOf(judgeId)+1;
- const count=(state.participants||[]).filter(p=>participantInCategory(p,category)).length;
+ const count=getCompetitionEntries(category).length;
 
  document.getElementById("content").innerHTML=`
   <div class="scoring-page">
@@ -3098,7 +3122,7 @@ function selectJudgeForDirectProject(judgeId){
 
 function renderScoringTableCard(category,judgeId,judge){
  criteria=criteriaForCategory(category);
- const participants=(state.participants||[]).filter(p=>participantInCategory(p,category));
+ const participants=getCompetitionEntries(category);
  const maxes=criteria.map(x=>Number(x[1]));
  return `
   <div class="table-wrap scoring-table-wrap">
@@ -3128,11 +3152,12 @@ function getScoreValue(judgeId,pid,criterionIndex){
 
 function renderScoreRow(p,judgeId,category){
  const rowCriteria=criteriaForCategory(category);
- const withdrawn=isWithdrawn(p.id,category);
+ const pid=p.entryId||p.id;
+ const withdrawn=isWithdrawn(pid,category);
  const maxes=rowCriteria.map(x=>Number(x[1]));
- const scoreRecord=state.scores.find(x=>(x.j===judgeId&&x.p===p.id)||(x.judge===judgeId&&x.participant===p.id));
+ const scoreRecord=state.scores.find(x=>(x.j===judgeId&&x.p===pid)||(x.judge===judgeId&&x.participant===pid));
  const values=maxes.map((max,i)=>{
-  const value=getScoreValue(judgeId,p.id,i);
+  const value=getScoreValue(judgeId,pid,i);
   if(!scoreRecord) return "";
   if(Array.isArray(scoreRecord.filled)) return scoreRecord.filled[i] ? value : "";
   // 旧版自动补入的 0 视为空白；实际填写的 0 会由 filled 标记保留
@@ -3141,13 +3166,13 @@ function renderScoreRow(p,judgeId,category){
  const total=values.reduce((a,v)=>a+(parseFloat(v)||0),0);
  return `<tr class="${withdrawn ? "withdrawn-score-row" : ""}">
   <td class="score-team-name">${esc(p.team||"")}</td>
-  <td class="score-player-name">${esc(p.name||"")}</td>
+  <td class="score-player-name">${esc(p.displayName||p.name||"")}</td>
   ${maxes.map((max,i)=>{
    const shown=values[i]===""||values[i]===null||values[i]===undefined?"":values[i];
-   return `<td class="score-input-cell"><input class="score-cell" ${withdrawn?"disabled":""} type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-max="${max}" data-jpid="${esc(judgeId)}-${esc(p.id)}" data-judge="${esc(judgeId)}" data-pid="${esc(p.id)}" data-index="${i}" value="${esc(String(shown))}" oninput="handleScoreInput(this)" onkeydown="handleScoreKeydown(event,this)" onchange="handleScoreChange(this)"></td>`;
+   return `<td class="score-input-cell"><input class="score-cell" ${withdrawn?"disabled":""} type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-max="${max}" data-jpid="${esc(judgeId)}-${esc(p.id)}" data-judge="${esc(judgeId)}" data-pid="${esc(pid)}" data-index="${i}" value="${esc(String(shown))}" oninput="handleScoreInput(this)" onkeydown="handleScoreKeydown(event,this)" onchange="handleScoreChange(this)"></td>`;
   }).join("")}
-  <td class="row-total" id="total-${esc(judgeId)}-${esc(p.id)}">${withdrawn?"—":total.toFixed(1)}</td>
-  <td class="withdraw-cell"><input type="checkbox" aria-label="弃赛" ${withdrawn?"checked":""} onchange="toggleWithdrawal('${esc(p.id)}','${esc(category)}',this.checked)"></td>
+  <td class="row-total" id="total-${esc(judgeId)}-${esc(pid)}">${withdrawn?"—":total.toFixed(1)}</td>
+  <td class="withdraw-cell"><input type="checkbox" aria-label="弃赛" ${withdrawn?"checked":""} onchange="toggleWithdrawal('${esc(pid)}','${esc(category)}',this.checked)"></td>
  </tr>`;
 }
 
@@ -3298,20 +3323,21 @@ function renderDeductions(){
  if(state.activeDeductionCategory&&!isEnabledCompetitionProject(state.activeDeductionCategory)){state.activeDeductionCategory="";state.activeDeductionGroupIndex=-1;}
  const category=state.activeDeductionCategory||"";
  const groupIndex=Number.isInteger(state.activeDeductionGroupIndex)?state.activeDeductionGroupIndex:-1;
- const people=category?state.participants.filter(p=>participantInCategory(p,category)):[];
- const records=category?state.deductions.map((d,i)=>({...d,_index:i})).filter(d=>d.category===category&&people.some(p=>p.id===d.participant)):[];
+ const people=category?getCompetitionEntries(category):[];
+ const records=category?state.deductions.map((d,i)=>({...d,_index:i})).filter(d=>d.category===category&&people.some(p=>(p.entryId||p.id)===d.participant)):[];
  const filters=enabledCompetitionGroups().map(g=>{const i=competitionGroups.indexOf(g);return `<div class="field"><label>${i+1}. ${esc(g.name)}</label><select onchange="selectDeductionProject(${i},this.value)"><option value="">请选择项目</option>${g.items.map(c=>`<option value="${esc(c)}" ${groupIndex===i&&c===category?"selected":""}>${esc(c)}</option>`).join("")}</select></div>`;}).join("");
  document.getElementById("content").innerHTML=`
  <div class="card"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px"><h2 style="margin:0">⚠️ 失误扣分</h2><button type="button" class="btn btn-primary" onclick="copyMistakeEntryLink()">🔗 复制入口链接</button></div><div class="notice" style="margin-top:14px">选择三大类别中的比赛项目后，自动显示该项目所有选手。每位选手分别记录小失误（每次 0.5 分）及大失误（每次 1 分），系统自动计算总失误分。</div>
  <div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px">${filters}</div>
  ${category?`<div class="notice" style="margin-top:14px"><b>比赛项目：</b>${esc(category)}　·　<b>选手人数：</b>${people.length} 位</div>
  <div class="table-wrap" style="margin-top:16px;overflow-x:auto"><table><thead><tr><th>选手名单</th><th>小失误（0.5分）</th><th>大失误（1分）</th><th>总失误分</th><th>手动输入分数</th></tr></thead><tbody>${people.length?people.map(p=>{
-  const own=records.filter(d=>d.participant===p.id);
+  const entryId=p.entryId||p.id;
+  const own=records.filter(d=>d.participant===entryId);
   const small=own.filter(d=>(d.type|| (Number(d.amount)>=1?"大失误":"小失误"))==="小失误").length;
   const big=own.filter(d=>(d.type|| (Number(d.amount)>=1?"大失误":"小失误"))==="大失误").length;
   const manual=own.filter(d=>d.type==="手动输入分数").reduce((sum,d)=>sum+Math.max(0,Number(d.amount)||0),0);
   const total=small*0.5+big+manual;
-  return `<tr><td><b>${esc(p.name||"—")}</b></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',-1)" ${small===0?"disabled":""}>−</button><b>${small}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',1)">＋</button></div></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',-1)" ${big===0?"disabled":""}>−</button><b>${big}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',1)">＋</button></div></td><td><b class="pill pill-red">-${total.toFixed(1)}</b></td><td><input type="number" min="0" step="0.1" value="${manual?manual.toFixed(1):''}" placeholder="输入扣分" style="width:110px;text-align:center" onchange="setManualDeduction('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)"></td></tr>`;
+  return `<tr><td><b>${esc(p.displayName||p.name||"—")}</b></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',-1)" ${small===0?"disabled":""}>−</button><b>${small}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',1)">＋</button></div></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',-1)" ${big===0?"disabled":""}>−</button><b>${big}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',1)">＋</button></div></td><td><b class="pill pill-red">-${total.toFixed(1)}</b></td><td><input type="number" min="0" step="0.1" value="${manual?manual.toFixed(1):''}" placeholder="输入扣分" style="width:110px;text-align:center" onchange="setManualDeduction('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)"></td></tr>`;
  }).join(""):`<tr><td colspan="5" class="empty">这个项目暂无选手</td></tr>`}</tbody></table></div>`:`<div class="notice" style="margin-top:16px">请选择上方其中一个比赛类别的项目，其他两个类别会自动恢复「请选择项目」。</div>`}
  </div>`;
 }
@@ -3452,42 +3478,44 @@ function selectJudgeOverviewCategory(groupName,category){
 
 function finalResultsProjectSheet(category){
  criteria=criteriaForCategory(category);
- const people=(state.participants||[]).filter(p=>participantInCategory(p,category));
+ const people=getCompetitionEntries(category);
  const assignment=state.judgeAssignments?.find(x=>x.category===category);
  const judgeIds=Array.from({length:Number(state.competition.judges||3)},(_,i)=>assignment?.judges?.[i]||"");
  const judgeNames=judgeIds.map((id,i)=>state.judges?.find(j=>j.id===id)?.name||`评审${i+1}`);
  const scoreRows=people.map(p=>{
-  const finals=judgeIds.map(id=>id?finalScore(id,p.id,category):null);
-  const rawTotals=judgeIds.map(id=>{if(isWithdrawn(p.id,category))return null;const sc=id?scoreFor(id,p.id):null;return sc?rawTotal(sc):null});
+  const pid=p.entryId||p.id;
+  const finals=judgeIds.map(id=>id?finalScore(id,pid,category):null);
+  const rawTotals=judgeIds.map(id=>{if(isWithdrawn(pid,category))return null;const sc=id?scoreFor(id,pid):null;return sc?rawTotal(sc):null});
   const available=finals.filter(v=>v!==null);
   const average=available.length?available.reduce((a,b)=>a+b,0)/available.length:null;
   const ranksByJudge=judgeIds.map((id,j)=>{
    if(!id)return null;
-   const ranked=people.map(person=>({id:person.id,score:finalScore(id,person.id,category)})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
-   const pos=ranked.findIndex(x=>x.id===p.id);
+   const ranked=people.map(person=>({id:person.entryId||person.id,score:finalScore(id,person.entryId||person.id,category)})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
+   const pos=ranked.findIndex(x=>x.id===pid);
    if(pos<0)return null;
    return ranked.findIndex(x=>x.score===ranked[pos].score)+1;
   });
   const rankAverage=average===null?null:people.map(person=>{
-   const vals=judgeIds.map(id=>id?finalScore(id,person.id,category):null).filter(v=>v!==null);
-   return {id:person.id,score:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null};
+   const personId=person.entryId||person.id;
+   const vals=judgeIds.map(id=>id?finalScore(id,personId,category):null).filter(v=>v!==null);
+   return {id:personId,score:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null};
   }).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
-  const avgPos=rankAverage.findIndex(x=>x.id===p.id);
+  const avgPos=rankAverage.findIndex(x=>x.id===pid);
   const averageRank=avgPos<0?null:rankAverage.findIndex(x=>x.score===rankAverage[avgPos].score)+1;
   const ranksComplete=ranksByJudge.every(v=>v!==null);
   const seatSum=ranksComplete?ranksByJudge.reduce((a,b)=>a+b,0):null;
-  const deduction=deductionsFor(p,category);
+  const deduction=deductionsFor(pid,category);
   return {p,finals,rawTotals,average,averageRank,ranksByJudge,seatSum,deduction,other:0,firsts:ranksByJudge.filter(v=>v===1).length};
  });
  const seatSorted=scoreRows.filter(r=>r.seatSum!==null).slice().sort((a,b)=>a.seatSum-b.seatSum||(b.average??-1)-(a.average??-1)||b.firsts-a.firsts);
  const seatRank=new Map();
  let lastKey=null,lastRank=0;
- seatSorted.forEach((r,i)=>{const key=`${r.seatSum}|${(r.average??0).toFixed(8)}|${r.firsts}`;if(key!==lastKey)lastRank=i+1;seatRank.set(r.p.id,lastRank);lastKey=key;});
+ seatSorted.forEach((r,i)=>{const key=`${r.seatSum}|${(r.average??0).toFixed(8)}|${r.firsts}`;if(key!==lastKey)lastRank=i+1;seatRank.set(r.p.entryId||r.p.id,lastRank);lastKey=key;});
  const fmt=v=>v===null||v===undefined?'—':Number(v).toFixed(1);
  const rows=scoreRows.map((r,i)=>{
-  const rank=seatRank.get(r.p.id);
+  const rank=seatRank.get(r.p.entryId||r.p.id);
   return `<tr>
-   <td>${i+1}</td><td class="final-result-name">${esc(r.p.team||r.p.name||'')}</td>
+   <td>${i+1}</td><td class="final-result-name">${esc(r.p.displayName||r.p.name||'')}</td>
    ${r.rawTotals.map(v=>`<td class="score-group-a">${fmt(v)}</td>`).join('')}
    ${r.ranksByJudge.map(v=>`<td class="score-group-b">${v??'—'}</td>`).join('')}
    <td>${r.deduction.toFixed(1)}</td><td>${r.other.toFixed(1)}</td>
