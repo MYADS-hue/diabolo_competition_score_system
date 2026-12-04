@@ -421,6 +421,14 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
  .final-result-table th,.final-result-table td{padding:4px 5px!important;white-space:normal!important;}
 }
 
+
+/* 超出该评分标准上限时，红框提示并阻止 Enter 跳格 */
+.score-cell.score-invalid{
+ border:2px solid #dc2626 !important;
+ background:#fef2f2 !important;
+ color:#b91c1c !important;
+ box-shadow:0 0 0 3px rgba(220,38,38,.14) !important;
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1693,6 +1701,11 @@ function handleScoreInput(input){
  const parts=raw.split(".");
  if(parts.length>2) raw=parts[0]+"."+parts.slice(1).join("");
  if(raw!==input.value) input.value=raw;
+ const max=Number(input.dataset.max);
+ const num=raw.trim()===""?null:Number(raw);
+ const invalid=num!==null && Number.isFinite(num) && num>max;
+ input.classList.toggle("score-invalid",invalid);
+ input.title=invalid?`输入错误：此项最高 ${max} 分，请修改后再继续。`:"";
  updateRowTotalFromInput(input);
 }
 
@@ -1713,6 +1726,19 @@ function updateRowTotalFromInput(input){
 function handleScoreKeydown(e,input){
  if(input.disabled)return;
  if(e.key!=="Enter" && e.key!=="ArrowDown" && e.key!=="ArrowUp") return;
+ const raw=String(input.value).trim();
+ const value=raw===""?null:Number(raw);
+ const max=Number(input.dataset.max);
+ if(value!==null && (!Number.isFinite(value) || value>max)){
+  input.classList.add("score-invalid");
+  input.title=`输入错误：此项最高 ${max} 分，请修改后再继续。`;
+  e.preventDefault();
+  e.stopPropagation();
+  input.focus({preventScroll:true});
+  return;
+ }
+ input.classList.remove("score-invalid");
+ input.title="";
  e.preventDefault();
  e.stopPropagation();
  updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
