@@ -2135,7 +2135,7 @@ function renderParticipants(){
  }
 
  // 默认：总览所有比赛项目
- const projectSections=competitionGroups.map(group=>({
+ const projectSections=competitionGroups.filter(group=>isCompetitionCategoryEnabled(group.name)).map(group=>({
   group:group.name,
   items:group.items.map(category=>({
    category,
@@ -2246,15 +2246,15 @@ function openParticipantForm(editId=""){
   <div class="participant-category-grid">
    <div class="participant-category-field">
     <label>个人舞台赛</label>
-    <select id="pfPersonal"><option value="">不参加</option>${competitionGroups[0].items.map(x=>`<option value="${esc(x)}" ${current.personalCategory===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
+    <select id="pfPersonal"><option value="">不参加</option>${(isCompetitionCategoryEnabled("个人舞台赛")?competitionGroups[0].items:[]).map(x=>`<option value="${esc(x)}" ${current.personalCategory===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
    </div>
    <div class="participant-category-field">
     <label>双人舞台赛</label>
-    <select id="pfDouble"><option value="">不参加</option>${competitionGroups[1].items.map(x=>`<option value="${esc(x)}" ${current.doubleCategory===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
+    <select id="pfDouble"><option value="">不参加</option>${(isCompetitionCategoryEnabled("双人舞台赛")?competitionGroups[1].items:[]).map(x=>`<option value="${esc(x)}" ${current.doubleCategory===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
    </div>
    <div class="participant-category-field">
     <label>团体赛</label>
-    <select id="pfTeamProject"><option value="">不参加</option>${competitionGroups[2].items.map(x=>`<option value="${esc(x)}" ${current.teamCategory===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
+    <select id="pfTeamProject"><option value="">不参加</option>${(isCompetitionCategoryEnabled("团体舞台赛")?competitionGroups[2].items:[]).map(x=>`<option value="${esc(x)}" ${current.teamCategory===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
    </div>
   </div>
 
