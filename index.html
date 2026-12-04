@@ -461,6 +461,21 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .modal-card{background:#fff;border-radius:16px;padding:20px;width:min(760px,96vw);max-height:85vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 
+
+/* Shared evaluator portal */
+body.judge-portal .sidebar{display:none!important}
+body.judge-portal .main{margin-left:0!important;max-width:none;padding:22px;min-height:100vh}
+body.judge-portal .topbar{justify-content:center}
+body.judge-portal .topbar h1{font-size:26px}
+body.judge-portal .sync-bar{display:none!important}
+body.judge-portal .scoring-home-btn,
+body.judge-portal .scoring-page .actions button[onclick="backToHome()"],
+body.judge-portal .scoring-page .actions button[onclick="backToScoringProjects()"]{display:none!important}
+body.judge-portal .scoring-entry-divider,
+body.judge-portal .scoring-entry-block:nth-of-type(2){display:none!important}
+body.judge-portal #content{max-width:1100px;margin:0 auto}
+body.judge-portal .scoring-control-card{margin-top:12px}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1508,8 +1523,11 @@ function getAssignedProjectsForJudge(judgeId){
  return [...new Set(result)];
 }
 
+const JUDGE_PORTAL_MODE=new URLSearchParams(window.location.search).get("mode")==="judge";
+if(JUDGE_PORTAL_MODE)document.body.classList.add("judge-portal");
+
 function renderScoringEntry(){
- pageTitle("评审输入");
+ pageTitle(JUDGE_PORTAL_MODE?"评审专用入口":"评审输入");
  const judges=state.judges||[];
  const judgeId=state.activeJudgeId||"";
  const judge=judges.find(j=>j.id===judgeId);
@@ -1529,7 +1547,7 @@ function renderScoringEntry(){
     <div class="scoring-title-row">
      <div>
       <h2>📝 评审输入</h2>
-      <div class="muted">提供两种进入评分表的方式。</div>
+      <div class="muted">${JUDGE_PORTAL_MODE?"请选择自己的姓名，再选择负责的比赛项目。":"提供两种进入评分表的方式。"}</div>
      </div>
     </div>
 
@@ -2364,7 +2382,13 @@ function showPage(nextPage){
 }
 function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
-renderHome();
+if(JUDGE_PORTAL_MODE){
+ state.activeJudgeId="";
+ state.activeScoringProject="";
+ renderScoringEntry();
+}else{
+ renderHome();
+}
 initCloudSync();
 </script>
 </body>
