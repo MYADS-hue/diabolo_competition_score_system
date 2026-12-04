@@ -713,6 +713,97 @@ html,body,button,input,select,textarea,table{
   word-break:break-word!important;box-sizing:border-box!important;
 }
 
+
+
+/* 评审输入页面视觉优化：内容收窄居中、步骤卡片化 */
+.scoring-page{
+  width:100%!important;max-width:920px!important;
+  margin:0 auto!important;box-sizing:border-box!important;
+}
+.scoring-page>.actions{
+  justify-content:center!important;align-items:center!important;
+  margin:0 auto 20px!important;
+}
+.scoring-page .scoring-control-card{
+  width:100%!important;max-width:920px!important;
+  margin:0 auto 20px!important;padding:28px 32px!important;
+  border:1px solid #e7dcc8!important;border-radius:20px!important;
+  box-sizing:border-box!important;
+  box-shadow:0 8px 26px rgba(91,64,28,.07)!important;
+}
+.scoring-page .scoring-title-row{
+  justify-content:center!important;text-align:center!important;
+  margin-bottom:26px!important;
+}
+.scoring-page .scoring-title-row h2{
+  margin:0!important;font-size:25px!important;text-align:center!important;
+}
+.scoring-page .scoring-entry-block{
+  background:linear-gradient(135deg,#fffaf2,#fffdf9)!important;
+  border:1px solid #eee1ce!important;border-radius:15px!important;
+  padding:20px 22px!important;margin:0!important;
+  box-sizing:border-box!important;
+}
+.scoring-page .scoring-entry-title{
+  font-size:18px!important;font-weight:700!important;
+  color:#75430c!important;text-align:left!important;
+  margin-bottom:12px!important;
+}
+.scoring-page .scoring-entry-block .field{
+  width:100%!important;max-width:none!important;
+  margin:0!important;
+}
+.scoring-page .scoring-entry-block label{
+  display:block!important;margin-bottom:8px!important;
+  font-weight:700!important;
+}
+.scoring-page .scoring-entry-block select{
+  display:block!important;width:100%!important;
+  min-height:50px!important;box-sizing:border-box!important;
+  font-size:16px!important;border-radius:11px!important;
+}
+.scoring-page .scoring-entry-divider{
+  display:none!important;
+}
+.scoring-page .scoring-control-card>.scoring-entry-block{
+  margin-bottom:16px!important;
+}
+.scoring-page .scoring-control-card>.scoring-entry-block:last-child{
+  margin-bottom:0!important;
+}
+.scoring-page .scoring-project-list-title{
+  text-align:center!important;margin:18px 0 12px!important;
+  font-weight:700!important;font-size:17px!important;
+}
+.scoring-page .assigned-project-grid{
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important;
+}
+.scoring-page .assigned-project-card{
+  width:100%!important;min-width:0!important;
+  text-align:center!important;border-radius:13px!important;
+  padding:16px!important;box-sizing:border-box!important;
+}
+@media(min-width:760px){
+ .scoring-page .scoring-control-card{
+  display:grid!important;grid-template-columns:1fr 1fr!important;
+  gap:18px!important;align-items:start!important;
+ }
+ .scoring-page .scoring-title-row{grid-column:1/-1!important}
+ .scoring-page .scoring-entry-block{min-width:0!important}
+}
+@media(max-width:650px){
+ .scoring-page{max-width:100%!important;padding:0!important}
+ .scoring-page>.actions{justify-content:center!important;gap:8px!important}
+ .scoring-page .scoring-control-card{
+  padding:18px 14px!important;border-radius:16px!important;
+ }
+ .scoring-page .scoring-title-row{margin-bottom:18px!important}
+ .scoring-page .scoring-title-row h2{font-size:21px!important}
+ .scoring-page .scoring-entry-block{padding:16px 13px!important}
+ .scoring-page .scoring-entry-title{font-size:16px!important}
+ .scoring-page .assigned-project-grid{grid-template-columns:1fr!important}
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
