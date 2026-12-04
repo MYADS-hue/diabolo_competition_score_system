@@ -455,6 +455,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 
 
 .home-project-board .competition-project-item.project-in-progress{border-color:#d97706;background:#fff4df}
+.project-finished-label{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:10px;background:#e5e7eb;color:#374151;font-size:11px;font-weight:700}
 .project-live-label{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:10px;background:#dcfce7;color:#166534;font-size:11px;font-weight:700}
 .modal-overlay{position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:20px}
 .modal-card{background:#fff;border-radius:16px;padding:20px;width:min(760px,96vw);max-height:85vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
@@ -766,23 +767,34 @@ function showSyncHelp(){
 function renderHome(){
  state=normalizeState(state);
  pageTitle("比赛评审系统");
- const activeProjects=competitionGroups.flatMap(g=>g.items).filter(cat=>
-  state.scores.some(s=>{
+ const submissions=state.submissions||[];
+ const assignedByProject=competitionGroups.flatMap(g=>g.items).map(category=>{
+  const assignment=(state.judgeAssignments||[]).find(a=>a.category===category);
+  const judgeIds=[...new Set((assignment?.judges||[]).filter(Boolean))];
+  const submittedIds=[...new Set(submissions.filter(s=>s.category===category).map(s=>s.judgeId))];
+  const finished=judgeIds.length>0 && judgeIds.every(id=>submittedIds.includes(id));
+  return {category,judgeIds,submittedIds,finished};
+ });
+ const endedProjects=assignedByProject.filter(x=>x.finished);
+ const endedCount=endedProjects.length;
+ const activeProjects=competitionGroups.flatMap(g=>g.items).filter(cat=>{
+  const project=assignedByProject.find(x=>x.category===cat);
+  if(project?.finished)return false;
+  return state.scores.some(s=>{
    const pid=s.p??s.participant, judgeId=s.j??s.judge;
    const hasValue=Array.isArray(s.filled)?s.filled.some(Boolean):
     (Array.isArray(s.values)?s.values.some(v=>v!==""&&v!==null&&v!==undefined):false);
    return hasValue && participantInCategory(participant(pid)||{},cat) &&
     (state.judgeAssignments||[]).some(a=>a.category===cat&&(a.judges||[]).includes(judgeId));
-  })
- );
- const submissions=state.submissions||[];
+  });
+ });
  const submittedCount=submissions.length;
- const totalJudges=state.judges?.length||0;
+ const totalAssignedJudges=assignedByProject.reduce((sum,x)=>sum+x.judgeIds.length,0);
  document.getElementById("content").innerHTML=`
  <div class="grid4">
   <div class="stat"><div class="label">当前进行中的比赛项目</div><div class="num">${activeProjects.length}</div><div class="muted" style="margin-top:8px;font-size:13px">${activeProjects.length?activeProjects.map(esc).join("、"):"目前没有评审填写分数"}</div></div>
-  <div class="stat"><div class="label">参赛选手 / 队伍</div><div class="num">${state.participants.length}</div></div>
-  <div class="stat"><div class="label">各项目评审人数</div><div class="num">${totalJudges}</div><div class="muted" style="margin-top:8px;font-size:13px">按各比赛项目分别安排</div></div>
+  <div class="stat"><div class="label">项目已经结束</div><div class="num">${endedCount}</div><div class="muted" style="margin-top:8px;font-size:13px">${endedCount?endedProjects.map(x=>esc(x.category)).join("、"):"目前还没有完成提交的项目"}</div></div>
+  <div class="stat"><div class="label">各项目评审人数</div><div class="num">${totalAssignedJudges}</div><div class="muted" style="margin-top:8px;font-size:13px">按各比赛项目分别安排</div></div>
   <div class="stat"><div class="label">已提交评分</div><div class="num">${submittedCount}</div><button class="btn btn-primary" style="margin-top:10px" type="button" onclick="showSubmittedScores()">查看</button></div>
  </div>
  <div class="card"><h2>🏆 ${esc(state.competition.name)}</h2>
@@ -798,8 +810,9 @@ function renderHome(){
      ${g.items.map(cat=>{
        const count=state.participants.filter(p=>participantInCategory(p,cat)).length;
        const active=activeProjects.includes(cat);
-       return `<button class="competition-project-item ${active?"project-in-progress":""}" onclick="openProjectParticipants('${String(cat).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}')">
-        <span>${esc(cat)}${active?'<small class="project-live-label">进行中</small>':""}</span><b>${count} 人</b>
+       const ended=assignedByProject.some(x=>x.category===cat&&x.finished);
+       return `<button class="competition-project-item ${active?"project-in-progress":ended?"project-finished":""}" onclick="openProjectParticipants('${String(cat).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}')">
+        <span>${esc(cat)}${active?'<small class="project-live-label">进行中</small>':ended?'<small class="project-finished-label">已结束</small>':""}</span><b>${count} 人</b>
        </button>`;
      }).join("")}
     </div>
@@ -808,6 +821,7 @@ function renderHome(){
  </div>
  <div class="card"><h2>评分结构</h2><table><thead><tr><th>评分项目</th><th>满分</th><th>比例</th></tr></thead><tbody>${state.competition.personalCriteria.map(c=>`<tr><td>${esc(c[0])}</td><td>${c[1]}</td><td>${c[1]}%</td></tr>`).join("")}<tr><th>合计</th><th>100</th><th>100%</th></tr></tbody></table></div>`;
 }
+
 function showSubmittedScores(){
  const submissions=state.submissions||[];
  const rows=submissions.map(s=>{
