@@ -1607,21 +1607,20 @@ function renderDeductions(){
  const category=state.activeDeductionCategory||"";
  const groupIndex=Number.isInteger(state.activeDeductionGroupIndex)?state.activeDeductionGroupIndex:-1;
  const people=category?state.participants.filter(p=>participantInCategory(p,category)):[];
- const validIds=new Set(people.map(p=>p.id));
- const records=category?state.deductions.map((d,i)=>({...d,_index:i})).filter(d=>d.category===category&&validIds.has(d.participant)):[];
+ const records=category?state.deductions.map((d,i)=>({...d,_index:i})).filter(d=>d.category===category&&people.some(p=>p.id===d.participant)):[];
  const filters=competitionGroups.map((g,i)=>`<div class="field"><label>${i+1}. ${esc(g.name)}</label><select onchange="selectDeductionProject(${i},this.value)"><option value="">请选择项目</option>${g.items.map(c=>`<option value="${esc(c)}" ${groupIndex===i&&c===category?"selected":""}>${esc(c)}</option>`).join("")}</select></div>`).join("");
  document.getElementById("content").innerHTML=`
- <div class="card"><h2>⚠️ 失误扣分</h2><div class="notice">先从三大比赛类别中选择项目，系统会自动显示该项目的选手名单。小失误扣 0.5 分，大失误扣 1 分；每笔失误独立记录。</div>
+ <div class="card"><h2>⚠️ 失误扣分</h2><div class="notice">选择三大类别中的比赛项目后，自动显示该项目所有选手。每位选手分别记录小失误（每次 0.5 分）及大失误（每次 1 分），系统自动计算总失误分。</div>
  <div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px">${filters}</div>
- ${category?`<div class="notice" style="margin-top:14px"><b>当前项目：</b>${esc(category)}　·　<b>参赛选手：</b>${people.length} 位</div>
- <div class="row" style="margin-top:16px;align-items:end">
-  <div class="field"><label>① 选择该项目选手</label><select id="dp"><option value="">请选择选手</option>${people.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></div>
-  <div class="field"><label>② 失误类别</label><select id="dmistake"><option value="小失误" data-amount="0.5">小失误（0.5 分）</option><option value="大失误" data-amount="1">大失误（1 分）</option></select></div>
-  <div class="field"><label>失误备注</label><input id="dnote" placeholder="例如：掉铃、器材失误"></div>
-  <div><button class="btn btn-amber" onclick="addDeduction()">＋记录失误</button></div>
- </div>`:`<div class="notice" style="margin-top:16px">请选择上方其中一个比赛类别的项目，其他两个类别会自动恢复「请选择项目」。</div>`}
- </div>
- ${category?`<div class="card"><h2>失误记录 — ${esc(category)}</h2><table><thead><tr><th>选手</th><th>失误类别</th><th>备注</th><th>扣分</th><th>操作</th></tr></thead><tbody>${records.length?records.map(d=>`<tr><td>${esc(participant(d.participant)?.name||"—")}</td><td>${esc(d.type||(Number(d.amount)>=1?"大失误":"小失误"))}</td><td>${esc(d.note||"—")}</td><td class="pill pill-red">-${Number(d.amount).toFixed(1)}</td><td><button class="btn btn-danger" onclick="removeDeduction(${d._index})">删除</button></td></tr>`).join(""):`<tr><td colspan="5" class="empty">这个项目暂无失误记录</td></tr>`}</tbody></table></div>`:""}`;
+ ${category?`<div class="notice" style="margin-top:14px"><b>比赛项目：</b>${esc(category)}　·　<b>选手人数：</b>${people.length} 位</div>
+ <div class="table-wrap" style="margin-top:16px;overflow-x:auto"><table><thead><tr><th>比赛项目</th><th>选手名单</th><th>小失误（0.5分）</th><th>大失误（1分）</th><th>总失误分</th></tr></thead><tbody>${people.length?people.map(p=>{
+  const own=records.filter(d=>d.participant===p.id);
+  const small=own.filter(d=>(d.type|| (Number(d.amount)>=1?"大失误":"小失误"))==="小失误").length;
+  const big=own.filter(d=>(d.type|| (Number(d.amount)>=1?"大失误":"小失误"))==="大失误").length;
+  const total=small*0.5+big;
+  return `<tr><td>${esc(category)}</td><td><b>${esc(p.name||"—")}</b></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',-1)" ${small===0?"disabled":""}>−</button><b>${small}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',1)">＋</button></div></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',-1)" ${big===0?"disabled":""}>−</button><b>${big}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(p.id).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',1)">＋</button></div></td><td><b class="pill pill-red">-${total.toFixed(1)}</b></td></tr>`;
+ }).join(""):`<tr><td colspan="5" class="empty">这个项目暂无选手</td></tr>`}</tbody></table></div>`:`<div class="notice" style="margin-top:16px">请选择上方其中一个比赛类别的项目，其他两个类别会自动恢复「请选择项目」。</div>`}
+ </div>`;
 }
 function selectDeductionProject(groupIndex,category){
  state.activeDeductionGroupIndex=category?groupIndex:-1;
@@ -1629,15 +1628,18 @@ function selectDeductionProject(groupIndex,category){
  save();
  renderDeductions();
 }
-function addDeduction(){
+function changeDeductionCount(participantId,type,delta){
  const category=state.activeDeductionCategory||"";
- const p=document.getElementById("dp")?.value||"";
- if(!category||!p)return;
- const select=document.getElementById("dmistake");
- const type=select?.value||"小失误";
- const amount=type==="大失误"?1:0.5;
- const note=document.getElementById("dnote")?.value.trim()||"";
- state.deductions.push({participant:p,category,type,note,amount});
+ if(!category||!participantId)return;
+ if(delta>0){
+  state.deductions.push({participant:participantId,category,type,note:"",amount:type==="大失误"?1:0.5});
+ }else{
+  for(let i=state.deductions.length-1;i>=0;i--){
+   const d=state.deductions[i];
+   const dType=d.type||(Number(d.amount)>=1?"大失误":"小失误");
+   if(d.category===category&&d.participant===participantId&&dType===type){state.deductions.splice(i,1);break;}
+  }
+ }
  save();
  renderDeductions();
 }
