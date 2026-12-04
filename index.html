@@ -679,8 +679,13 @@ async function initCloudSync(){
   cloudChannel=supabaseClient.channel("competition-state-sync")
    .on("postgres_changes",{event:"UPDATE",schema:"public",table:SUPABASE_CONFIG.table,filter:`id=eq.${SUPABASE_CONFIG.rowId}`},payload=>{
     if(!payload.new?.data)return;
-    // 接收云端更新时，保留当前评分格的焦点与尚未提交的输入内容。
+    // 本机正在编辑评分，或尚有待上传的本机修改时，不接受云端旧快照覆盖本机状态。
     const active=document.activeElement;
+    if((active && active.classList && active.classList.contains("score-cell")) || cloudSaveTimer){
+      setSyncStatus("本机评分保存中...","syncing");
+      return;
+    }
+    // 接收云端更新时，保留当前评分格的焦点与尚未提交的输入内容。
     const keepScoreFocus=!!(active && active.classList && active.classList.contains("score-cell"));
     const focusInfo=keepScoreFocus?{
       judge:active.dataset.judge,
@@ -717,14 +722,20 @@ async function initCloudSync(){
   console.error("Cloud sync error",e);
  }
 }
+let cloudPushQueue=Promise.resolve();
 async function pushStateToCloud(){
  if(!supabaseClient)return;
- try{
-  setSyncStatus("同步中...","syncing");
-  const {error}=await supabaseClient.from(SUPABASE_CONFIG.table).upsert({id:SUPABASE_CONFIG.rowId,data:state,updated_at:new Date().toISOString()});
-  if(error)throw error;
-  setSyncStatus("手机同步中","online");
- }catch(e){setSyncStatus("同步失败","error");console.error("Cloud push error",e)}
+ const snapshot=JSON.parse(JSON.stringify(state));
+ const snapshotTime=new Date().toISOString();
+ cloudPushQueue=cloudPushQueue.then(async()=>{
+  try{
+   setSyncStatus("同步中...","syncing");
+   const {error}=await supabaseClient.from(SUPABASE_CONFIG.table).upsert({id:SUPABASE_CONFIG.rowId,data:snapshot,updated_at:snapshotTime});
+   if(error)throw error;
+   setSyncStatus("手机同步中","online");
+  }catch(e){setSyncStatus("同步失败","error");console.error("Cloud push error",e)}
+ });
+ return cloudPushQueue;
 }
 function handleScoreKeydown(e,input){
  if(input.disabled)return;
@@ -1792,7 +1803,7 @@ function confirmScoringSubmission(){
  const old=state.submissions.find(x=>x.category===category&&x.judgeId===judgeId);
  if(old)old.submittedAt=new Date().toISOString();
  else state.submissions.push({category,judgeId,submittedAt:new Date().toISOString()});
- save();clearTimeout(cloudSaveTimer);pushStateToCloud();
+ save();clearTimeout(cloudSaveTimer);cloudSaveTimer=null;pushStateToCloud();
  const status=document.getElementById("scoringSubmitStatus");
  if(status)status.textContent="✓ 已确认提交（仍可继续修改评分）";
  alert("评分已确认提交！你仍然可以继续修改分数。");
@@ -1914,6 +1925,10 @@ function handleScoreInput(input){
   if(!input.classList.contains("score-missing")) input.title="";
  }
  updateRowTotalFromInput(input);
+ // 输入过程中即写入本机状态并启动云端防抖同步，避免快速切换/同步时丢失最后几笔修改。
+ if(!invalid){
+  updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),raw);
+ }
 }
 
 function handleScoreChange(input){
