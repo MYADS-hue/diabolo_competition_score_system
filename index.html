@@ -789,16 +789,22 @@ function renderHome(){
   });
  });
  const submittedCount=submissions.length;
- const totalAssignedJudges=assignedByProject.reduce((sum,x)=>sum+x.judgeIds.length,0);
+ const pendingReviews=activeProjects.flatMap(category=>{
+  const project=assignedByProject.find(x=>x.category===category);
+  return (project?.judgeIds||[]).filter(judgeId=>!(project.submittedIds||[]).includes(judgeId)).map(judgeId=>{
+   const judge=(state.judges||[]).find(j=>j.id===judgeId);
+   return {category,judgeName:judge?.name||"评审资料已不存在"};
+  });
+ });
  document.getElementById("content").innerHTML=`
  <div class="grid4">
   <div class="stat"><div class="label">当前进行中的比赛项目</div><div class="num">${activeProjects.length}</div><div class="muted" style="margin-top:8px;font-size:13px">${activeProjects.length?activeProjects.map(esc).join("、"):"目前没有评审填写分数"}</div></div>
   <div class="stat"><div class="label">项目已经结束</div><div class="num">${endedCount}</div><div class="muted" style="margin-top:8px;font-size:13px">${endedCount?endedProjects.map(x=>esc(x.category)).join("、"):"目前还没有完成提交的项目"}</div></div>
-  <div class="stat"><div class="label">各项目评审人数</div><div class="num">${totalAssignedJudges}</div><div class="muted" style="margin-top:8px;font-size:13px">按各比赛项目分别安排</div></div>
+  <div class="stat"><div class="label">待完成评审</div><div class="num">${pendingReviews.length}</div><div class="muted" style="margin-top:8px;font-size:13px">${pendingReviews.length?pendingReviews.map(x=>`${esc(x.category)}：${esc(x.judgeName)}`).join("<br>"):"目前没有待提交的评审"}</div></div>
   <div class="stat"><div class="label">已提交评分</div><div class="num">${submittedCount}</div><button class="btn btn-primary" style="margin-top:10px" type="button" onclick="showSubmittedScores()">查看</button></div>
  </div>
  <div class="card"><h2>🏆 ${esc(state.competition.name)}</h2>
- <p class="muted">当前进行中的项目：${activeProjects.length?activeProjects.map(esc).join("、"):"暂无"}</p>
+ <p class="muted">当前进行中的项目及尚未提交评审：${pendingReviews.length?pendingReviews.map(x=>`${esc(x.category)} — ${esc(x.judgeName)}`).join("；"):"暂无"}</p>
  <div class="notice"><b>正式排名规则：</b>先计算每位评审的最终得分（100分原始评分 − 统一失误扣分），再进行席次法排名；平均最终分用于复核及席次同分时破同分。</div>
  </div>
  <div class="card"><h2>🏆 比赛项目</h2>
