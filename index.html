@@ -1925,22 +1925,53 @@ function renderStageControl(){
  const subProjectOptions=stageSubProjectOptions();
  document.getElementById("content").innerHTML=`
  <div class="card">
-  <h2>🎤 现场播报及音乐控制</h2>
+  <h2>🎤 现场播报控制台</h2>
   <p class="stage-device-note">建议在连接现场音响的电脑或手机打开本页面，并只使用这一台设备播放音乐及语音。首次使用请先启用音频设备。</p>
   <div class="stage-toolbar">
    <button class="btn btn-primary" onclick="enableStageAudio()">🔊 启用音频设备</button>
    <select onchange="changeStageCategory(this.value)">
-    <option value="">请选择比赛项目</option>
+    <option value="">筛选赛事组别（四大类别）</option>
     ${categoryOptions.map(c=>`<option value="${esc(c)}" ${live.category===c?"selected":""}>${esc(c)}</option>`).join("")}
    </select>
    <select onchange="changeStageSubProject(this.value)" ${!live.category?"disabled":""} aria-label="筛选具体比赛项目">
-    <option value="">请选择具体项目</option>
+    <option value="">筛选具体比赛项目</option>
     ${subProjectOptions.map(c=>`<option value="${esc(c)}" ${live.subProject===c?"selected":""}>${esc(c)}</option>`).join("")}
    </select>
+  </div>
+  <div class="stage-current">
+   <div class="stage-status">当前上场选手</div>
+   <div class="stage-name">${person?esc(person.name):"尚未选择选手"}</div>
+   <div class="stage-status" id="stageStatusLabel">${stageStatusLabel(live.status)}</div>
+   <div class="stage-status">${person&&music?`🎵 ${esc(music.name)}`:person?"⚠️ 尚未分配音乐":"请先选择比赛项目"}</div>
+   <div class="stage-progress"><div id="stageProgressFill"></div></div>
+   <div class="stage-status" id="stageTimeLabel">00:00 / 00:00</div>
+   <div class="stage-controls">
+    <div style="grid-column:1/-1;font-weight:700;margin:4px 0">▶ 播放与现场操作</div>
+    <button class="btn btn-primary" onclick="dispatchStageCommand('announce')" ${!person?"disabled":""}>🗣️ 播报选手</button>
+    <button class="btn" onclick="dispatchStageCommand('ready')">📢 提醒下一位选手</button>
+    <button class="btn btn-primary wide" onclick="dispatchStageCommand('announceStart')" ${!person||!music?"disabled":""}>🎬 选手预备开始（播报后自动播放音乐）</button>
+    <button class="btn" onclick="dispatchStageCommand('play')" ${!person||!music?"disabled":""}>▶ 单独播放音乐</button>
+    <button class="btn" onclick="dispatchStageCommand('pause')">⏸ 暂停</button>
+    <button class="btn" onclick="dispatchStageCommand('resume')">▶ 继续</button>
+    <button class="btn btn-danger" onclick="dispatchStageCommand('stop')">⏹ 停止</button>
+    <button class="btn btn-primary wide" onclick="dispatchStageCommand('finish')" ${!person||live.completed.includes(person.id)?"disabled":""}>✓ 确定比赛结束</button>
+    <button class="btn" onclick="dispatchStageCommand('previous')" ${!stagePreviousParticipant()?"disabled":""}>⬅ 上一位选手：${stagePreviousParticipant()?esc(stagePreviousParticipant().name):"无"}</button>
+    <button class="btn" onclick="dispatchStageCommand('next')" ${!next|| (person&&!live.completed.includes(person.id))?"disabled":""}>➡ 下一位选手：${next?esc(next.name):"没有待上场选手"}</button>
+   </div>
+  </div>
+  <div class="stage-toolbar" style="margin:12px 0">
    <select id="stageVoiceSelect" onchange="changeStageVoice(this.value)" aria-label="选择播报声音">
     <option value="">系统默认中文声音</option>
    </select>
    <button class="btn" onclick="previewStageVoice()">🔈 试听声音</button>
+  </div>
+  <div class="stage-summary"><b>当前筛选：</b>${esc(live.category||"未选择类别")} / ${esc(live.subProject||"未选择具体项目")}　<b>项目进度：</b>${completed} / ${list.length} 位完成</div>
+  <div class="stage-queue">
+   <h3 style="margin:14px 0 8px">📋 选手顺序</h3>
+   ${list.map((p,i)=>`<div class="stage-queue-item ${p.id===live.currentPid?"current":""} ${(live.completed||[]).includes(p.id)?"done":""}">
+    <span>${i+1}. ${esc(p.name)}${stageMusicFor(p.id)?` <small>· ${esc(stageMusicFor(p.id).name)}</small>`:` <small>· 未分配音乐</small>`}</span>
+    <span>${(live.completed||[]).includes(p.id)?"已完成":p.id===live.currentPid?"当前选手":"待上场"}</span>
+   </div>`).join("")||`<div class="empty">这个项目没有选手。</div>`}
   </div>
   <div class="stage-voice-settings card" style="margin-top:12px;padding:14px">
    <b>🎚️ 播报情绪与语气（免费系统语音）</b>
@@ -1957,33 +1988,6 @@ function renderStageControl(){
     <label>音调 <input id="stageVoicePitch" type="range" min="0.7" max="1.5" step="0.05" value="${stageVoiceSettings.pitch}" oninput="changeStageVoicePitch(this.value)"><span id="stageVoicePitchValue">${Number(stageVoiceSettings.pitch).toFixed(2)}</span></label>
    </div>
    <small>可选择男声或女声（视设备语音库而定），再调整语速和音调。不同设备的实际音色可能不同。</small>
-  </div>
-  <div class="stage-current">
-   <div class="stage-status">当前上场选手</div>
-   <div class="stage-name">${person?esc(person.name):"尚未选择选手"}</div>
-   <div class="stage-status" id="stageStatusLabel">${stageStatusLabel(live.status)}</div>
-   <div class="stage-status">${person&&music?`🎵 ${esc(music.name)}`:person?"⚠️ 尚未分配音乐":"请先选择比赛项目"}</div>
-   <div class="stage-progress"><div id="stageProgressFill"></div></div>
-   <div class="stage-status" id="stageTimeLabel">00:00 / 00:00</div>
-   <div class="stage-controls">
-    <button class="btn btn-primary" onclick="dispatchStageCommand('announce')" ${!person?"disabled":""}>🗣️ 播报选手</button>
-    <button class="btn" onclick="dispatchStageCommand('ready')">📢 提醒下一位选手</button>
-    <button class="btn btn-primary wide" onclick="dispatchStageCommand('announceStart')" ${!person||!music?"disabled":""}>🎬 选手预备开始（播报后自动播放音乐）</button>
-    <button class="btn" onclick="dispatchStageCommand('play')" ${!person||!music?"disabled":""}>▶ 单独播放音乐</button>
-    <button class="btn" onclick="dispatchStageCommand('pause')">⏸ 暂停</button>
-    <button class="btn" onclick="dispatchStageCommand('resume')">▶ 继续</button>
-    <button class="btn btn-danger" onclick="dispatchStageCommand('stop')">⏹ 停止</button>
-    <button class="btn btn-primary wide" onclick="dispatchStageCommand('finish')" ${!person||live.completed.includes(person.id)?"disabled":""}>✓ 确定比赛结束</button>
-    <button class="btn" onclick="dispatchStageCommand('previous')" ${!stagePreviousParticipant()?"disabled":""}>⬅ 上一位选手：${stagePreviousParticipant()?esc(stagePreviousParticipant().name):"无"}</button>
-    <button class="btn" onclick="dispatchStageCommand('next')" ${!next|| (person&&!live.completed.includes(person.id))?"disabled":""}>➡ 下一位选手：${next?esc(next.name):"没有待上场选手"}</button>
-   </div>
-  </div>
-  <div class="stage-summary"><b>当前筛选：</b>${esc(live.category||"未选择类别")} / ${esc(live.subProject||"未选择具体项目")}　<b>项目进度：</b>${completed} / ${list.length} 位完成</div>
-  <div class="stage-queue">
-   ${list.map((p,i)=>`<div class="stage-queue-item ${p.id===live.currentPid?"current":""} ${(live.completed||[]).includes(p.id)?"done":""}">
-    <span>${i+1}. ${esc(p.name)}${stageMusicFor(p.id)?` <small>· ${esc(stageMusicFor(p.id).name)}</small>`:` <small>· 未分配音乐</small>`}</span>
-    <span>${(live.completed||[]).includes(p.id)?"已完成":p.id===live.currentPid?"当前选手":"待上场"}</span>
-   </div>`).join("")||`<div class="empty">这个项目没有选手。</div>`}
   </div>
  </div>`;
  updateStageProgress();
