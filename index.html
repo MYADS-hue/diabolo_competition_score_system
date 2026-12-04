@@ -399,7 +399,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 }
 
 </style>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -1940,7 +1940,7 @@ function exportFinalResultsExcel(){
  ws["!merges"]=merges;
  ws["!cols"]=[{wch:6},{wch:22},...Array.from({length:judgeCount},()=>({wch:11})),{wch:11},{wch:9},...Array.from({length:judgeCount},()=>({wch:9})),{wch:11},{wch:9},{wch:11},{wch:9},{wch:10}];
  ws["!rows"]=[{hpt:26},{hpt:22},{hpt:20},{hpt:8},{hpt:24},{hpt:24},...rows.map(()=>({hpt:22}))];
- // Apply a clean, readable cell style palette; compatible Excel viewers will show grouped headers and aligned columns.
+ // Use xlsx-js-style so Excel preserves fills, fonts, alignment, merged headers, row heights, column widths and borders.
  for(let R=0;R<aoa.length;R++)for(let C=0;C<totalCols;C++){
   const addr=XLSX.utils.encode_cell({r:R,c:C});if(!ws[addr])ws[addr]={t:"s",v:""};
   ws[addr].s={alignment:{horizontal:"center",vertical:"center",wrapText:true},border:{top:{style:"thin",color:{rgb:"C8D3DA"}},bottom:{style:"thin",color:{rgb:"C8D3DA"}},left:{style:"thin",color:{rgb:"C8D3DA"}},right:{style:"thin",color:{rgb:"C8D3DA"}}}};
