@@ -1582,14 +1582,15 @@ function musicFileSafeName(name){return String(name||"music.mp3").normalize("NFK
 let musicFilterCategory="";
 let musicFilterProject="";
 function musicFilterProjects(){
- if(!musicFilterCategory)return [];
+ if(!musicFilterCategory||!isCompetitionCategoryEnabled(musicFilterCategory))return [];
  const aliases={
   "个人舞台赛":["个人舞台赛","个人赛"],
   "双人舞台赛":["双人舞台赛","双人赛"],
   "挑战赛":["挑战赛"],
   "团体舞台赛":["团体舞台赛","团体赛"]
  }[musicFilterCategory]||[musicFilterCategory];
- return [...new Set(state.participants.flatMap(p=>participantProjects(p)).filter(c=>aliases.some(a=>String(c).includes(a))))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
+ const valid=new Set((enabledCompetitionGroups().find(g=>g.name===musicFilterCategory)?.items)||[]);
+ return [...new Set(state.participants.flatMap(p=>participantProjects(p)).filter(c=>valid.has(c)&&aliases.some(a=>String(c).includes(a))))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
 }
 function changeMusicFilterCategory(value){
  musicFilterCategory=value;musicFilterProject="";renderMusicManagement();
@@ -1663,7 +1664,7 @@ function renderMusicManagement(){
   <div class="music-filter-row" style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0">
    <select onchange="changeMusicFilterCategory(this.value)" aria-label="筛选四大比赛类别">
     <option value="">第一步：选择四大类别</option>
-    ${STAGE_MAIN_CATEGORIES.map(c=>`<option value="${esc(c)}" ${musicFilterCategory===c?"selected":""}>${esc(c)}</option>`).join("")}
+    ${stageCategoryOptions().map(c=>`<option value="${esc(c)}" ${musicFilterCategory===c?"selected":""}>${esc(c)}</option>`).join("")}
    </select>
    <select onchange="changeMusicFilterProject(this.value)" ${!musicFilterCategory?"disabled":""} aria-label="筛选具体比赛项目">
     <option value="">第二步：选择具体项目</option>
@@ -1757,6 +1758,8 @@ function ensureStageAudio(){
  return stageAudio;
 }
 const STAGE_MAIN_CATEGORIES=["个人舞台赛","双人舞台赛","挑战赛","团体舞台赛"];
+function enabledCompetitionGroups(){return STAGE_MAIN_CATEGORIES.map(name=>(competitionGroups||[]).find(g=>g.name===name)).filter(g=>g&&isCompetitionCategoryEnabled(g.name));}
+function isEnabledCompetitionProject(project){return enabledCompetitionGroups().some(g=>(g.items||[]).includes(project));}
 function stageCategoryOptions(){return STAGE_MAIN_CATEGORIES.filter(isCompetitionCategoryEnabled);}
 function stageCategoryMatches(project,cat){
  const aliases={
@@ -1769,8 +1772,9 @@ function stageCategoryMatches(project,cat){
 }
 function stageSubProjectOptions(){
  const cat=state.liveShow?.category||"";
- if(!cat)return [];
- return [...new Set(state.participants.flatMap(p=>participantProjects(p)).filter(c=>stageCategoryMatches(c,cat)))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
+ if(!cat||!isCompetitionCategoryEnabled(cat))return [];
+ const valid=new Set((enabledCompetitionGroups().find(g=>g.name===cat)?.items)||[]);
+ return [...new Set(state.participants.flatMap(p=>participantProjects(p)).filter(c=>valid.has(c)&&stageCategoryMatches(c,cat)))].sort((a,b)=>a.localeCompare(b,"zh-CN"));
 }
 function stageParticipants(){
  const cat=state.liveShow?.category||"",sub=state.liveShow?.subProject||"";
@@ -2662,7 +2666,7 @@ function renderJudges(){
   <div class="card inner-card">
    <div class="judge-project-header"><h3>各项目评审安排</h3><div class="section-desc">每个项目可指定 ${Number(state.competition.judges||3)} 位评审。</div></div>
    <div class="judge-project-list">
-    ${competitionGroups.map(g=>`<div class="judge-group"><div class="judge-group-title">${esc(g.name)}</div>
+    ${enabledCompetitionGroups().map(g=>`<div class="judge-group"><div class="judge-group-title">${esc(g.name)}</div>
      ${g.items.map(cat=>`<div class="judge-project-row"><div class="judge-project-name">${esc(cat)}</div><div class="judge-selects" style="grid-template-columns:repeat(${Number(state.competition.judges||3)},minmax(0,1fr))">
       ${Array.from({length:Number(state.competition.judges||3)},(_,i)=>i).map(i=>`<select onchange="setJudgeForProject('${String(cat).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',${i},this.value)"><option value="">评审 ${i+1}</option>${state.judges.map(j=>`<option value="${esc(j.id)}" ${getProjectJudge(cat,i)===j.id?"selected":""}>${esc(j.name)}</option>`).join("")}</select>`).join("")}
      </div></div>`).join("")}
@@ -2740,7 +2744,7 @@ function judgeForSelectedProject(category,index){
 function getAssignedProjectsForJudge(judgeId){
  const result=[];
  (state.judgeAssignments||[]).forEach(row=>{
-  if((row.judges||[]).includes(judgeId) && row.category) result.push(row.category);
+  if((row.judges||[]).includes(judgeId) && row.category && isEnabledCompetitionProject(row.category)) result.push(row.category);
  });
  return [...new Set(result)];
 }
@@ -2769,7 +2773,7 @@ function renderScoringEntry(){
  const judgeId=state.activeJudgeId||"";
  const judge=judges.find(j=>j.id===judgeId);
  const assigned=judge ? getAssignedProjectsForJudge(judge.id) : [];
- const categoryFilters=(competitionGroups||[]).slice(0,4).map((group,index)=>`
+ const categoryFilters=enabledCompetitionGroups().map((group,index)=>`
   <div class="scoring-category-filter">
    <label for="scoringCategorySelect${index}">${esc(group.name)}</label>
    <select id="scoringCategorySelect${index}" onchange="openDirectProjectScoring(this.value)">
@@ -3291,11 +3295,12 @@ async function copyMistakeEntryLink(){
 
 function renderDeductions(){
  pageTitle("失误扣分");
+ if(state.activeDeductionCategory&&!isEnabledCompetitionProject(state.activeDeductionCategory)){state.activeDeductionCategory="";state.activeDeductionGroupIndex=-1;}
  const category=state.activeDeductionCategory||"";
  const groupIndex=Number.isInteger(state.activeDeductionGroupIndex)?state.activeDeductionGroupIndex:-1;
  const people=category?state.participants.filter(p=>participantInCategory(p,category)):[];
  const records=category?state.deductions.map((d,i)=>({...d,_index:i})).filter(d=>d.category===category&&people.some(p=>p.id===d.participant)):[];
- const filters=competitionGroups.map((g,i)=>`<div class="field"><label>${i+1}. ${esc(g.name)}</label><select onchange="selectDeductionProject(${i},this.value)"><option value="">请选择项目</option>${g.items.map(c=>`<option value="${esc(c)}" ${groupIndex===i&&c===category?"selected":""}>${esc(c)}</option>`).join("")}</select></div>`).join("");
+ const filters=enabledCompetitionGroups().map(g=>{const i=competitionGroups.indexOf(g);return `<div class="field"><label>${i+1}. ${esc(g.name)}</label><select onchange="selectDeductionProject(${i},this.value)"><option value="">请选择项目</option>${g.items.map(c=>`<option value="${esc(c)}" ${groupIndex===i&&c===category?"selected":""}>${esc(c)}</option>`).join("")}</select></div>`;}).join("");
  document.getElementById("content").innerHTML=`
  <div class="card"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px"><h2 style="margin:0">⚠️ 失误扣分</h2><button type="button" class="btn btn-primary" onclick="copyMistakeEntryLink()">🔗 复制入口链接</button></div><div class="notice" style="margin-top:14px">选择三大类别中的比赛项目后，自动显示该项目所有选手。每位选手分别记录小失误（每次 0.5 分）及大失误（每次 1 分），系统自动计算总失误分。</div>
  <div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px">${filters}</div>
