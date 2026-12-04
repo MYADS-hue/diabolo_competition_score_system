@@ -1767,7 +1767,7 @@ const DEDUCTION_PORTAL_MODE=new URLSearchParams(window.location.search).get("mod
 if(JUDGE_PORTAL_MODE)document.body.classList.add("judge-portal");
 
 async function copyJudgeEntryLink(){
- const link="https://diabolocompetitionscoresystem.vercel.app/?page=scoring";
+ const link="https://diabolocompetitionscoresystem.vercel.app/?page=judge";
  try{
   if(navigator.clipboard && window.isSecureContext){
    await navigator.clipboard.writeText(link);
@@ -2278,6 +2278,20 @@ function focusScoreCell(input,direction=1){
  try{next.select()}catch(_){}
 }
 
+async function copyMistakeEntryLink(){
+ const link="https://diabolocompetitionscoresystem.vercel.app/?page=mistake";
+ try{
+  if(navigator.clipboard && window.isSecureContext){
+   await navigator.clipboard.writeText(link);
+   alert("失误扣分入口链接已复制！可以分享给负责记录失误扣分的人员。");
+  }else{
+   window.prompt("请复制以下失误扣分入口链接：",link);
+  }
+ }catch(err){
+  window.prompt("请复制以下失误扣分入口链接：",link);
+ }
+}
+
 function renderDeductions(){
  pageTitle("失误扣分");
  const category=state.activeDeductionCategory||"";
@@ -2286,7 +2300,7 @@ function renderDeductions(){
  const records=category?state.deductions.map((d,i)=>({...d,_index:i})).filter(d=>d.category===category&&people.some(p=>p.id===d.participant)):[];
  const filters=competitionGroups.map((g,i)=>`<div class="field"><label>${i+1}. ${esc(g.name)}</label><select onchange="selectDeductionProject(${i},this.value)"><option value="">请选择项目</option>${g.items.map(c=>`<option value="${esc(c)}" ${groupIndex===i&&c===category?"selected":""}>${esc(c)}</option>`).join("")}</select></div>`).join("");
  document.getElementById("content").innerHTML=`
- <div class="card"><h2>⚠️ 失误扣分</h2><div class="notice">选择三大类别中的比赛项目后，自动显示该项目所有选手。每位选手分别记录小失误（每次 0.5 分）及大失误（每次 1 分），系统自动计算总失误分。</div>
+ <div class="card"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px"><h2 style="margin:0">⚠️ 失误扣分</h2><button type="button" class="btn btn-primary" onclick="copyMistakeEntryLink()">🔗 复制入口链接</button></div><div class="notice" style="margin-top:14px">选择三大类别中的比赛项目后，自动显示该项目所有选手。每位选手分别记录小失误（每次 0.5 分）及大失误（每次 1 分），系统自动计算总失误分。</div>
  <div class="grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px">${filters}</div>
  ${category?`<div class="notice" style="margin-top:14px"><b>比赛项目：</b>${esc(category)}　·　<b>选手人数：</b>${people.length} 位</div>
  <div class="table-wrap" style="margin-top:16px;overflow-x:auto"><table><thead><tr><th>选手名单</th><th>小失误（0.5分）</th><th>大失误（1分）</th><th>总失误分</th><th>手动输入分数</th></tr></thead><tbody>${people.length?people.map(p=>{
@@ -2659,7 +2673,8 @@ if(window.matchMedia && window.matchMedia("(max-width: 650px)").matches){
   }catch(e){}
 }
 
-const INITIAL_PAGE=new URLSearchParams(window.location.search).get("page")||"";
+const REQUESTED_PAGE=new URLSearchParams(window.location.search).get("page")||"";
+const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake"?"deductions":REQUESTED_PAGE);
 // 先把目标页面写入全局 page；云端同步完成后会调用 showPage(page)，避免被重置回首页。
 if(["scoring","deductions"].includes(INITIAL_PAGE)) page=INITIAL_PAGE;
 if(INITIAL_PAGE==="scoring"){
