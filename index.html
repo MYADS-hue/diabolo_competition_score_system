@@ -522,6 +522,36 @@ html,body,button,input,select,textarea,table{
   .topbar{margin-bottom:14px!important}
   .grid4{grid-template-columns:1fr!important}
 }
+
+/* 手机版比赛项目设置：两栏排列，挑战赛放在第三格 */
+@media(max-width:650px){
+  .competition-project-editor{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    grid-template-areas:
+      "personal pair"
+      "challenge team";
+    gap:10px!important;
+  }
+  .competition-project-editor .competition-project-column:nth-child(1){grid-area:personal}
+  .competition-project-editor .competition-project-column:nth-child(2){grid-area:pair}
+  .competition-project-editor .competition-project-column:nth-child(3){grid-area:team}
+  .competition-project-editor .competition-project-column:nth-child(4){grid-area:challenge}
+  .competition-project-editor .competition-project-title{
+    padding:12px 6px!important;font-size:15px!important;line-height:1.35
+  }
+  .competition-project-editor .competition-project-edit-row{
+    flex-direction:column;align-items:stretch;margin:8px 7px;gap:6px
+  }
+  .competition-project-editor .competition-project-edit-row input{
+    width:100%;font-size:14px;padding:9px 8px
+  }
+  .competition-project-editor .competition-project-edit-row .btn{
+    width:100%;padding:7px 8px;font-size:13px
+  }
+  .competition-project-editor .competition-project-column>.btn{
+    display:block;width:calc(100% - 14px);margin:8px 7px 0;padding:9px 5px;font-size:13px
+  }
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -535,7 +565,7 @@ html,body,button,input,select,textarea,table{
   <div class="brand-sub">Diabolo Competition Score</div>
   <div class="nav">
     <button data-page="home" class="active">🏠 首页</button>
-    <button data-page="competition">🏆 比赛管理</button>
+    <button data-page="competition">🏆 赛事管理系统</button>
     <button data-page="participants">👥 选手完整名单</button>
     <button data-page="judges">⚖️ 评审名单</button>
     <div class="nav-scoring-entry">
