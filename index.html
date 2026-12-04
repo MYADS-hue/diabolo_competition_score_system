@@ -588,6 +588,39 @@ html,body,button,input,select,textarea,table{
     width:100%!important;overflow-x:hidden!important;
   }
 }
+
+/* 手机版：②比赛项目进入后，三位评审卡片改为单列并可自然上下滑动 */
+@media(max-width:650px){
+  .direct-judge-grid{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    width:100%!important;
+    max-width:100%!important;
+    gap:10px!important;
+    margin-top:12px!important;
+  }
+  .direct-judge-card{
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    box-sizing:border-box!important;
+    padding:14px 12px!important;
+    min-height:0!important;
+  }
+  .scoring-page .card{
+    min-width:0!important;
+    overflow:visible!important;
+  }
+  .scoring-page .actions{
+    flex-wrap:wrap!important;
+    gap:7px!important;
+  }
+  .scoring-page .actions .btn{
+    max-width:100%!important;
+    white-space:normal!important;
+  }
+  #content{overflow-x:hidden!important}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
