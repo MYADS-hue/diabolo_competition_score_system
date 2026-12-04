@@ -2379,39 +2379,53 @@ function importParticipants(){ document.getElementById("participantFile").click(
 
 function downloadParticipantTemplate(){
  if(typeof XLSX==="undefined"){alert("Excel 模版组件尚未加载，请刷新页面后再试。");return;}
- const enabledGroups=competitionGroups.filter(g=>isCompetitionCategoryEnabled(g.name));
+ const categoryOrder=["个人舞台赛","双人舞台赛","挑战赛","团体舞台赛"];
+ const enabledGroups=categoryOrder
+  .map(name=>competitionGroups.find(g=>g.name===name))
+  .filter(g=>g&&isCompetitionCategoryEnabled(g.name));
  if(!enabledGroups.length){alert("目前没有纳入本届比赛的项目类别。");return;}
- const headers=["队伍","选手名字","联络号码"];
- enabledGroups.forEach(g=>headers.push(g.name));
- if(isCompetitionCategoryEnabled("双人舞台赛"))headers.push("双人组合编号");
+
+ // 主名单固定按四大类别顺序排列；每个类别栏位对应当前赛事设置中的项目。
+ const headers=["队伍","选手名字","联络号码",...enabledGroups.map(g=>g.name)];
+ if(enabledGroups.some(g=>g.name==="双人舞台赛"))headers.push("双人组合编号");
+
  const example=["民艺A队","张三","0123456789"];
- enabledGroups.forEach(g=>example.push(g.name==="双人舞台赛"?(g.items[0]||""):(g.items[0]||"")));
- if(isCompetitionCategoryEnabled("双人舞台赛"))example.push("A01");
+ enabledGroups.forEach(g=>example.push(""));
+ if(enabledGroups.some(g=>g.name==="双人舞台赛"))example.push("");
  const rows=[headers,example];
- if(isCompetitionCategoryEnabled("双人舞台赛")){
-  const second=[...example]; second[1]="李四"; second[2]="0123456788"; second[headers.indexOf("双人组合编号")]="A01"; rows.push(second);
- }
+
  const ws=XLSX.utils.aoa_to_sheet(rows);
  ws["!cols"]=headers.map(h=>({wch:Math.max(16,String(h).length*2+4)}));
  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(1,rows.length-1),c:headers.length-1}})};
  const wb=XLSX.utils.book_new();
  XLSX.utils.book_append_sheet(wb,ws,"选手名单");
- const guide=[["填写说明"],["每位选手独立一行，个人资料分别填写。"],["每个类别栏位只选择该选手实际参与的一个项目；不参加该类别请留空。"],["请使用赛事管理系统中「纳入本届比赛」的项目；未纳入本届比赛的类别不会出现在此模版。"]];
+
+ // 项目选项表直接读取赛事管理中已设置的项目名称，且只列出纳入本届比赛的类别。
+ const optionRows=[["比赛类别","可选择的项目"]];
  enabledGroups.forEach(g=>{
-  guide.push([`${g.name} 可选项目：`]);
-  g.items.forEach(item=>guide.push([`- ${item}`]));
+  (g.items||[]).forEach(item=>optionRows.push([g.name,item]));
  });
- if(isCompetitionCategoryEnabled("双人舞台赛")){
-  guide.push(["双人组合配对说明：同一组合的两位选手必须选择相同双人舞台赛项目，并填写相同的「双人组合编号」。"]);
-  guide.push(["例如：张三与李四都选择小学组双人舞台赛，并填写 A01。每个组合编号在同一个项目中必须对应两位不同选手。"]);
-  guide.push(["不参加双人赛的选手，「双人组合编号」留空。"]);
+ const optionsWs=XLSX.utils.aoa_to_sheet(optionRows);
+ optionsWs["!cols"]=[{wch:20},{wch:42}];
+ optionsWs["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(0,optionRows.length-1),c:1}})};
+ XLSX.utils.book_append_sheet(wb,optionsWs,"项目选项");
+
+ const guide=[
+  ["填写说明"],
+  ["选手名单的项目栏位，必须填写该选手实际参与的项目名称。"],
+  ["项目名称请从「项目选项」工作表复制，必须与赛事管理系统内设置的名称完全一致。"],
+  ["不参加该类别的选手请留空；未纳入本届比赛的类别不会出现在模版及项目选项中。"],
+  ["四大类别顺序：个人舞台赛、双人舞台赛、挑战赛、团体舞台赛（只显示已纳入本届比赛的类别）。"]
+ ];
+ if(enabledGroups.some(g=>g.name==="双人舞台赛")){
+  guide.push(["双人组合配对：同一组合的两位选手必须选择相同双人舞台赛项目，并填写相同的「双人组合编号」。"]);
+  guide.push(["每个组合编号在同一个双人赛项目中必须对应两位不同选手；不参加双人赛则留空。"]);
  }
  const guideWs=XLSX.utils.aoa_to_sheet(guide);
- guideWs["!cols"]=[{wch:105}];
+ guideWs["!cols"]=[{wch:110}];
  XLSX.utils.book_append_sheet(wb,guideWs,"填写说明");
  XLSX.writeFile(wb,"选手完整名单模版.xlsx");
 }
-
 function handleParticipantFile(file){
  if(!file)return;
  const ext=(file.name.split(".").pop()||"").toLowerCase();
