@@ -67,7 +67,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 
 .category-filter-wrap{margin-top:18px}
 .field-label{font-size:13px;font-weight:700;color:#475569;margin-bottom:9px}
-.category-filters{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.category-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .category-filter-card{border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
 .category-filter-card.active{border-color:var(--blue);box-shadow:0 4px 14px #2563eb18}
 .category-filter-btn{width:100%;border:0;background:#fffaf3;color:#172033;padding:14px 12px;font-size:16px;font-weight:800;cursor:pointer}
@@ -79,7 +79,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .sub-category-btn.selected{background:#ffe5c4;border-color:var(--blue);color:#8a4b08;font-weight:800}
 .selected-category{margin-top:10px;padding:11px 13px;border-radius:10px;background:#fffaf3;color:#7b6a5a;font-size:13px}
 .selected-category strong{color:#8a4b08}
-@media(max-width:900px){.category-filters{grid-template-columns:1fr}}
+@media(max-width:1050px){.category-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}\n@media(max-width:600px){.category-filters{grid-template-columns:1fr}}
 
 
 .top-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -438,20 +438,20 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 
 /* 首页比赛项目展示及比赛管理项目编辑 */
 .home-project-board-card{margin-top:18px}
-.home-project-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:stretch}
+.home-project-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:stretch}
 .home-project-board .competition-project-column{min-height:360px}
 .home-project-board .competition-project-title{text-align:center;font-size:20px;font-weight:800;padding:18px 12px;border-radius:14px 14px 0 0}
 .home-project-board .competition-project-list{padding:14px;gap:10px}
 .home-project-board .competition-project-item{min-height:54px;border-radius:13px;padding:12px 15px;text-align:left}
 .home-project-board .competition-project-item span{font-size:15px}
 .home-project-board .competition-project-item b{white-space:nowrap}
-.competition-project-editor{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.competition-project-editor{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .competition-project-editor .competition-project-column{padding-bottom:14px}
 .competition-project-edit-row{display:flex;gap:8px;align-items:center;margin:8px 10px}
 .competition-project-edit-row input{flex:1;min-width:0;width:100%;padding:10px 11px;border:1px solid #dfd2c4;border-radius:9px;background:#fffdf9;color:#3f2a18}
 .competition-project-edit-row input:focus{outline:2px solid #f3c98f;border-color:#d97706}
 .competition-project-editor .competition-project-column>.btn{margin:8px 10px}
-@media(max-width:800px){.home-project-board,.competition-project-editor{grid-template-columns:1fr}.home-project-board .competition-project-column{min-height:0}}
+@media(max-width:1050px){.home-project-board,.competition-project-editor{grid-template-columns:repeat(2,minmax(0,1fr))}}\n@media(max-width:600px){.home-project-board,.competition-project-editor{grid-template-columns:1fr}.home-project-board .competition-project-column{min-height:0}}
 
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
@@ -504,8 +504,9 @@ function normalizeState(input){
  const src=(input&&typeof input==="object")?input:{};
  const out={...base,...src};
  out.competition={...base.competition,...(src.competition||{})};
- out.competitionGroups=Array.isArray(src.competitionGroups)&&src.competitionGroups.length===3
-  ? src.competitionGroups.map((g,i)=>({name:["个人舞台赛","双人舞台赛","团体舞台赛"][i],items:Array.isArray(g.items)?g.items.map(x=>String(x||"").trim()).filter(Boolean):[]}))
+ out.competitionGroups=Array.isArray(src.competitionGroups)&&src.competitionGroups.length>=3
+  ? [...src.competitionGroups.slice(0,3).map((g,i)=>({name:["个人舞台赛","双人舞台赛","团体舞台赛","挑战赛"][i],items:Array.isArray(g.items)?g.items.map(x=>String(x||"").trim()).filter(Boolean):[]})),
+     {name:"挑战赛",items:Array.isArray(src.competitionGroups[3]?.items)?src.competitionGroups[3].items.map(x=>String(x||"").trim()).filter(Boolean):["挑战赛"]}]
   : null;
  out.competition.criteria=Array.isArray(out.competition.criteria)&&out.competition.criteria.length>0?out.competition.criteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):base.competition.criteria.map(x=>[...x]);
  out.participants=Array.isArray(src.participants)?src.participants:base.participants;
@@ -612,9 +613,10 @@ const defaultCompetitionGroups=[
   "小学高年组 团体舞台赛",
   "中学组 团体舞台赛",
   "公开组 团体舞台赛"
- ]}
+ ]},
+ {name:"挑战赛",items:["挑战赛"]}
 ];
-let competitionGroups=(state.competitionGroups&&state.competitionGroups.length===3)
+let competitionGroups=(state.competitionGroups&&state.competitionGroups.length===4)
  ? state.competitionGroups
  : defaultCompetitionGroups.map(g=>({name:g.name,items:[...g.items]}));
 state.competitionGroups=competitionGroups;
@@ -819,13 +821,13 @@ function removeCompetitionProject(groupIndex,button){
 }
 function saveCompetitionProjects(){
  const next=[];
- for(let i=0;i<3;i++){
+ for(let i=0;i<4;i++){
   const rows=[...document.querySelectorAll(`#competitionProjectRows${i} .competition-project-edit-row`)];
   const names=rows.map(row=>row.querySelector(".competition-project-name")?.value.trim()||"");
-  if(!names.length){alert(`${["个人舞台赛","双人舞台赛","团体舞台赛"][i]}至少需要保留一个项目`);return;}
-  if(names.some(x=>!x)){alert(`${["个人舞台赛","双人舞台赛","团体舞台赛"][i]}有空白项目名称，请填写或删除空白格`);return;}
-  if(new Set(names).size!==names.length){alert(`${["个人舞台赛","双人舞台赛","团体舞台赛"][i]}有重复项目名称，请检查`);return;}
-  next.push({name:["个人舞台赛","双人舞台赛","团体舞台赛"][i],items:names});
+  if(!names.length){alert(`${["个人舞台赛","双人舞台赛","团体舞台赛","挑战赛"][i]}至少需要保留一个项目`);return;}
+  if(names.some(x=>!x)){alert(`${["个人舞台赛","双人舞台赛","团体舞台赛","挑战赛"][i]}有空白项目名称，请填写或删除空白格`);return;}
+  if(new Set(names).size!==names.length){alert(`${["个人舞台赛","双人舞台赛","团体舞台赛","挑战赛"][i]}有重复项目名称，请检查`);return;}
+  next.push({name:["个人舞台赛","双人舞台赛","团体舞台赛","挑战赛"][i],items:names});
  }
  const oldNames=competitionGroups.flatMap(g=>g.items);
  const newNames=next.flatMap(g=>g.items);
