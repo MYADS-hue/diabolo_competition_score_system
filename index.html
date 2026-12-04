@@ -322,22 +322,27 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .direct-judge-action{font-size:14px;color:#a66b32;margin-top:10px;font-weight:700}
 @media(max-width:700px){.direct-judge-grid{grid-template-columns:1fr;max-width:none}.direct-judge-card{padding:14px}.direct-judge-name{font-size:19px}}
 
-/* Read-only judge score overview: printable sheet inspired by the supplied sample */
+/* Read-only judge score overview: coordinated soft pastel palette */
 .judge-overview-controls{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
-.judge-overview-sheet{background:#fffef8;border:1px solid #d9d1bd;border-radius:10px;padding:14px;margin-top:18px;box-shadow:0 2px 8px rgba(60,45,25,.06)}
+.judge-overview-sheet{background:#fffdf8;border:1px solid #ddd5c7;border-radius:10px;padding:14px;margin-top:18px;box-shadow:0 2px 8px rgba(76,61,42,.06)}
 .judge-sheet-table-wrap{overflow-x:auto}
-.judge-sheet-table{width:100%;min-width:900px;border-collapse:collapse;table-layout:fixed;font-size:13px;color:#171717;background:#e5f0df}
-.judge-sheet-table th,.judge-sheet-table td{border:1px solid #242424;padding:5px 6px;text-align:center;vertical-align:middle}
-.judge-sheet-title{background:#fff200;font-size:18px;font-weight:800;text-align:left!important;padding:8px 12px!important}
-.judge-sheet-judge{background:#e5f0df;font-size:16px;font-weight:800;text-align:left!important;padding:8px 12px!important}
-.judge-sheet-head{background:#c7def1;font-weight:800}
-.judge-sheet-total-head{background:#f7dfd0;font-weight:800}
-.judge-sheet-no{width:42px;background:#f8e7d9}
-.judge-sheet-team{text-align:center!important;vertical-align:middle!important;min-width:130px}
-.judge-sheet-score{font-variant-numeric:tabular-nums}
-.judge-sheet-final{background:#f8e0d2;font-weight:800;font-size:14px}
-.judge-sheet-average{background:#e4eedf;font-weight:800;font-size:13px}
-.judge-sheet-rank{background:#dce8f5;font-weight:800;font-size:14px}
+.judge-sheet-table{width:100%;min-width:900px;border-collapse:collapse;table-layout:fixed;font-size:13px;color:#342f28;background:#f1f4ed}
+.judge-sheet-table th,.judge-sheet-table td{border:1px solid #b9b8ad;padding:5px 6px;text-align:center;vertical-align:middle}
+.judge-sheet-title{background:#f3dfb9;color:#75501e;font-size:18px;font-weight:800;text-align:left!important;padding:8px 12px!important}
+.judge-sheet-judge{background:#e5ecdf;color:#536447;font-size:16px;font-weight:800;text-align:left!important;padding:8px 12px!important}
+.judge-sheet-head{background:#dce7ed;color:#405a69;font-weight:800}
+.judge-sheet-criteria-group{background:#d5e3e9;color:#405a69;font-weight:800}
+.judge-sheet-criteria-head{background:#f2e8d9;color:#765b37;font-weight:800;line-height:1.35}
+.judge-sheet-criteria-head small{display:block;margin-top:2px;color:#9a7440;font-size:11px;font-weight:700}
+.judge-sheet-total-head{background:#f1ded2;color:#80543e;font-weight:800}
+.judge-sheet-no{width:42px;background:#f5e9dc;color:#765b43}
+.judge-sheet-team{text-align:center!important;vertical-align:middle!important;min-width:130px;background:#edf1e8}
+.judge-sheet-score{font-variant-numeric:tabular-nums;background:#edf1e8}
+.judge-sheet-final{background:#f4e1d6;color:#754c39;font-weight:800;font-size:14px}
+.judge-sheet-deduction{background:#e5edf2;color:#4f6878;font-variant-numeric:tabular-nums}
+.judge-sheet-other{background:#eee8f2;color:#6c5b79;font-variant-numeric:tabular-nums}
+.judge-sheet-average{background:#e4ecdf;color:#506746;font-weight:800;font-size:13px}
+.judge-sheet-rank{background:#dfe9f2;color:#48647b;font-weight:800;font-size:14px}
 .judge-sheet-empty{padding:18px!important;color:#777}
 .judge-overview-readonly{font-size:13px;color:#806b52}
 @media print{
@@ -1585,7 +1590,7 @@ function renderJudgeOverviewSheet(category,judge,index){
  const people=(state.participants||[]).filter(p=>participantInCategory(p,category));
  const judgeId=judge?.id||"";
  const judgeName=judge?.name||`评审${index}`;
- const header=criteria.map(([name])=>`<th>${esc(name)}</th>`).join("");
+ const header=criteria.map(([name,weight])=>`<th class="judge-sheet-criteria-head">${esc(name)}<small>${Number(weight)}%</small></th>`).join("");
  // 每张表只按当前评审自己的最终得分计算平均分显示及排名，不混合其他评审的数据。
  const judgeRows=people.map(p=>({id:p.id,value:finalScore(judgeId,p.id)})).filter(x=>x.value!==null).sort((a,b)=>b.value-a.value);
  const judgeRanks=new Map();
@@ -1611,8 +1616,8 @@ function renderJudgeOverviewSheet(category,judge,index){
    <td class="judge-sheet-team">${esc(p.name||"")}</td>
    ${values.map(v=>`<td class="judge-sheet-score">${v}</td>`).join("")}
    <td class="judge-sheet-final">${raw===null?"—":raw.toFixed(1)}</td>
-   <td class="judge-sheet-score">${raw===null?"—":deduction.toFixed(1)}</td>
-   <td class="judge-sheet-score">0.0</td>
+   <td class="judge-sheet-deduction">${raw===null?"—":deduction.toFixed(1)}</td>
+   <td class="judge-sheet-other">0.0</td>
    <td class="judge-sheet-final">${final===null?"—":final.toFixed(1)}</td>
    <td class="judge-sheet-average">${judgeAverage===null?"—":judgeAverage.toFixed(2)}</td>
    <td class="judge-sheet-rank">${judgeRank===undefined?"—":judgeRank}</td>
@@ -1622,7 +1627,7 @@ function renderJudgeOverviewSheet(category,judge,index){
   <div class="judge-sheet-table-wrap"><table class="judge-sheet-table">
    <thead>
     <tr><th class="judge-sheet-title" colspan="${criteria.length+2}">${esc(category)}</th><th class="judge-sheet-judge" colspan="6">评审：${esc(judgeName)}</th></tr>
-    <tr><th class="judge-sheet-no" rowspan="2">No</th><th class="judge-sheet-head" rowspan="2">选手 / 队伍</th><th class="judge-sheet-head" colspan="${criteria.length}">分数</th><th class="judge-sheet-total-head" rowspan="2">总分<br>未扣分</th><th class="judge-sheet-head" rowspan="2">失误扣分</th><th class="judge-sheet-head" rowspan="2">其他扣分</th><th class="judge-sheet-total-head" rowspan="2">总分</th><th class="judge-sheet-head" rowspan="2">本评审平均分</th><th class="judge-sheet-head" rowspan="2">本评审排名<br>顺序</th></tr>
+    <tr><th class="judge-sheet-no" rowspan="2">No</th><th class="judge-sheet-head" rowspan="2">选手 / 队伍</th><th class="judge-sheet-criteria-group" colspan="${criteria.length}">评分标准</th><th class="judge-sheet-total-head" rowspan="2">总分<br>未扣分</th><th class="judge-sheet-head" rowspan="2">失误扣分</th><th class="judge-sheet-head" rowspan="2">其他扣分</th><th class="judge-sheet-total-head" rowspan="2">总分</th><th class="judge-sheet-head" rowspan="2">本评审平均分</th><th class="judge-sheet-head" rowspan="2">本评审排名<br>顺序</th></tr>
     <tr>${header}</tr>
    </thead>
    <tbody>${rows||`<tr><td class="judge-sheet-empty" colspan="${criteria.length+8}">这个项目目前没有参赛选手</td></tr>`}</tbody>
