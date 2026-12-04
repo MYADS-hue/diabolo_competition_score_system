@@ -552,6 +552,42 @@ html,body,button,input,select,textarea,table{
     display:block;width:calc(100% - 14px);margin:8px 7px 0;padding:9px 5px;font-size:13px
   }
 }
+
+/* 手机版选手完整名单：名单内容及表格统一居中 */
+@media(max-width:650px){
+  .participant-overview,
+  .participant-group-overview,
+  .participant-project-grid,
+  .participant-project-card,
+  .project-full-list{
+    width:100%!important;min-width:0!important;box-sizing:border-box!important;
+  }
+  .participant-project-grid{
+    grid-template-columns:minmax(0,1fr)!important;
+    justify-items:stretch!important;
+  }
+  .participant-project-card{
+    margin-left:auto!important;margin-right:auto!important;text-align:center!important;
+  }
+  .participant-project-card-head,
+  .participant-project-card-head>div{
+    width:100%!important;text-align:center!important;justify-content:center!important;
+  }
+  .participant-project-card table,
+  .project-full-list table{
+    width:100%!important;table-layout:fixed!important;margin-left:auto!important;margin-right:auto!important;
+  }
+  .participant-project-card th,
+  .participant-project-card td,
+  .project-full-list th,
+  .project-full-list td{
+    text-align:center!important;vertical-align:middle!important;
+    overflow-wrap:anywhere!important;word-break:break-word!important;
+  }
+  .participant-project-card .table-wrap{
+    width:100%!important;overflow-x:hidden!important;
+  }
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -2478,6 +2514,16 @@ if(mobileSidebarToggle){
 }
 if(mobileSidebarBackdrop)mobileSidebarBackdrop.addEventListener("click",closeMobileSidebar);
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",closeMobileSidebar));
+
+// 手机版屏蔽手机系统/浏览器的返回操作，避免评审填写时误退出当前页面。
+if(window.matchMedia && window.matchMedia("(max-width: 650px)").matches){
+  try{
+    history.pushState({stayOnCompetitionSystem:true},"",window.location.href);
+    window.addEventListener("popstate",()=>{
+      history.pushState({stayOnCompetitionSystem:true},"",window.location.href);
+    });
+  }catch(e){}
+}
 
 const INITIAL_PAGE=new URLSearchParams(window.location.search).get("page")||"";
 // 先把目标页面写入全局 page；云端同步完成后会调用 showPage(page)，避免被重置回首页。
