@@ -372,16 +372,16 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .final-result-table .final-result-name{background:#e8eef1!important;color:#40596a;font-weight:700;min-width:110px}
 .final-result-table .final-result-average{background:#e7f0eb!important;color:#4f6c5b;font-weight:800}
 .final-result-table .final-result-rank{background:#e9edf5!important;color:#53627d;font-weight:900;font-size:15px}
-/* 成绩总分与平均法：同色系深浅搭配 */
-.final-result-table thead .score-group-a{background:#dce8f2!important;color:#405d73}
-.final-result-table thead .score-group-a-sub{background:#eaf1f7!important;color:#526d82}
-.final-result-table tbody .score-group-a{background:#f3f7fa!important;color:#354f63}
-.final-result-table tbody tr:nth-child(even) .score-group-a{background:#eaf1f6!important}
-/* 裁判名次与席次法：另一组柔和绿系深浅搭配 */
-.final-result-table thead .score-group-b{background:#dfeae4!important;color:#456354}
-.final-result-table thead .score-group-b-sub{background:#edf3ef!important;color:#587363}
-.final-result-table tbody .score-group-b{background:#f3f8f4!important;color:#405b4c}
-.final-result-table tbody tr:nth-child(even) .score-group-b{background:#eaf2ec!important}
+/* 蓝色系：裁判总分 + 总分平均法。组标题深色、子标题与数据浅色 */
+.final-result-table thead tr:first-child .score-group-a{background:#315f83!important;color:#fff!important}
+.final-result-table thead tr:nth-child(2) .score-group-a-sub{background:#d8e8f4!important;color:#31536d!important}
+.final-result-table tbody .score-group-a{background:#f0f6fb!important;color:#29465d!important}
+.final-result-table tbody tr:nth-child(even) .score-group-a{background:#e7f0f8!important;color:#29465d!important}
+/* 红色系：裁判名次 + 席次法。组标题深色、子标题与数据浅色 */
+.final-result-table thead tr:first-child .score-group-b{background:#984b50!important;color:#fff!important}
+.final-result-table thead tr:nth-child(2) .score-group-b-sub{background:#f2dddd!important;color:#783b40!important}
+.final-result-table tbody .score-group-b{background:#fcf2f2!important;color:#713d41!important}
+.final-result-table tbody tr:nth-child(even) .score-group-b{background:#f7e8e9!important;color:#713d41!important}
 @media(max-width:760px){.final-result-filters{grid-template-columns:1fr}}
 @media print{body{background:#fff!important}.sidebar,.topbar,.final-result-controls,.final-result-filters,.final-result-filters-card{display:none!important}.main{padding:0!important}.final-result-sheet{box-shadow:none;border:0;margin:0;padding:0;break-inside:avoid}.final-result-table{min-width:0;font-size:9px}.final-result-table th,.final-result-table td{padding:4px}}
 
