@@ -949,6 +949,15 @@ html,body,button,input,select,textarea,table{
  .criteria-editor-grid{grid-template-columns:1fr!important;gap:12px!important}
 }
 
+
+.music-upload-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0}
+.music-actions{display:flex;gap:6px;flex-wrap:wrap}
+.music-name-input,.music-assignment-select{width:100%;min-width:130px;padding:9px 10px;border:1px solid #dfd2c4;border-radius:9px;background:#fffdf9;color:#3f2a18}
+.music-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.music-summary>div{background:#fff7ed;border:1px solid #f2dfc8;border-radius:12px;padding:14px;text-align:center;display:flex;flex-direction:column;gap:4px}
+.music-summary b{font-size:23px;color:#8a4b08}.music-summary span{font-size:13px;color:#78685a}
+@media(max-width:650px){.music-summary{gap:7px}.music-summary>div{padding:10px 5px}.music-summary b{font-size:19px}.music-actions .btn{padding:7px 8px}}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -964,6 +973,7 @@ html,body,button,input,select,textarea,table{
     <button data-page="home" class="active">🏠 首页</button>
     <button data-page="competition">🏆 赛事管理系统</button>
     <button data-page="participants">👥 选手完整名单</button>
+    <button data-page="music">🎵 音乐管理</button>
     <button data-page="judges">⚖️ 评审名单</button>
     <button data-page="scoring">📝 评审输入</button>
     <button data-page="deductions">⚠️ 失误扣分</button>
@@ -1012,6 +1022,8 @@ function normalizeState(input){
  out.competition.challengeCriteria=Array.isArray(src.competition?.challengeCriteria)&&src.competition.challengeCriteria.length?src.competition.challengeCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.pairTeamCriteria.map(x=>[...x]);
  out.competition.teamCriteria=Array.isArray(src.competition?.teamCriteria)&&src.competition.teamCriteria.length?src.competition.teamCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.pairTeamCriteria.map(x=>[...x]);
  out.participants=Array.isArray(src.participants)?src.participants:base.participants;
+ out.musicLibrary=Array.isArray(src.musicLibrary)?src.musicLibrary:[];
+ out.participantMusicAssignments=(src.participantMusicAssignments&&typeof src.participantMusicAssignments==="object")?src.participantMusicAssignments:{};
  out.scores=Array.isArray(src.scores)?src.scores:[];
  out.submissions=Array.isArray(src.submissions)?src.submissions:[];
  out.withdrawals=Array.isArray(src.withdrawals)?src.withdrawals:[];
@@ -1517,6 +1529,126 @@ function participantCategories(){
  const cats=[];
  competitionGroups.forEach(g=>g.items.forEach(x=>cats.push({group:g.name,name:x})));
  return cats;
+}
+
+
+const MUSIC_BUCKET="competition-music";
+function musicById(id){return (state.musicLibrary||[]).find(m=>m.id===id);}
+function musicAssignedCount(id){return Object.values(state.participantMusicAssignments||{}).filter(x=>x===id).length;}
+function musicAssignedNames(id){return state.participants.filter(p=>state.participantMusicAssignments?.[p.id]===id).map(p=>p.name);}
+function musicFileSafeName(name){return String(name||"music.mp3").normalize("NFKC").replace(/[^\w.\-\u4e00-\u9fff]+/g,"_").slice(0,100)||"music.mp3";}
+function renderMusicManagement(){
+ const library=state.musicLibrary||[];
+ const assigned=state.participantMusicAssignments||{};
+ const rows=state.participants.map(p=>{
+  const mid=assigned[p.id]||"";
+  const music=musicById(mid);
+  return `<tr>
+   <td><b>${esc(p.name)}</b><div class="muted">${esc(p.id)} · ${esc(p.team||"")}</div></td>
+   <td><select class="music-assignment-select" data-pid="${esc(p.id)}" onchange="assignParticipantMusic(this.dataset.pid,this.value)">
+    <option value="">未分配音乐</option>
+    ${library.map(m=>`<option value="${esc(m.id)}" ${mid===m.id?"selected":""}>${esc(m.name)}</option>`).join("")}
+   </select></td>
+   <td>${music?`<span class="status-pill status-done">已分配</span>`:`<span class="status-pill status-pending">未分配</span>`}</td>
+  </tr>`;
+ }).join("");
+ document.getElementById("content").innerHTML=`
+ <div class="card">
+  <h2>🎵 音乐资料库</h2>
+  <div class="notice">上传选手自行准备的 MP3，再分配给对应选手。同一首音乐可以分配给多位选手；每位选手也可以随时更换自己的音乐。</div>
+  <div class="music-upload-row">
+   <label class="btn btn-primary" for="musicUploadInput">＋ 上传 MP3 音乐</label>
+   <input id="musicUploadInput" type="file" accept=".mp3,audio/mpeg" multiple style="display:none" onchange="uploadMusicFiles(this.files)">
+   <span class="muted">支持一次选择多首 MP3</span>
+  </div>
+  <div id="musicUploadStatus" class="muted" style="margin-top:10px"></div>
+  ${library.length?`<div class="table-wrap"><table><thead><tr><th>音乐名称</th><th>分配情况</th><th>试听</th><th>操作</th></tr></thead><tbody>
+   ${library.map(m=>{
+    const count=musicAssignedCount(m.id);
+    const names=musicAssignedNames(m.id);
+    return `<tr>
+     <td><input class="music-name-input" id="musicName_${esc(m.id)}" value="${esc(m.name)}" aria-label="音乐名称"></td>
+     <td>${count?`<span class="status-pill status-done">${count} 位选手</span><div class="muted">${esc(names.join("、"))}</div>`:`<span class="status-pill status-pending">尚未分配</span>`}</td>
+     <td><audio controls preload="none" src="${esc(m.url)}" style="width:190px;max-width:100%"></audio></td>
+     <td><div class="music-actions">
+      <button class="btn btn-small" onclick="renameMusic('${esc(m.id)}')">保存名称</button>
+      <label class="btn btn-small" for="replaceMusic_${esc(m.id)}">更换文件</label>
+      <input id="replaceMusic_${esc(m.id)}" type="file" accept=".mp3,audio/mpeg" style="display:none" onchange="replaceMusicFile('${esc(m.id)}',this.files[0])">
+      <button class="btn btn-small btn-danger" onclick="deleteMusic('${esc(m.id)}')">删除</button>
+     </div></td>
+    </tr>`;
+   }).join("")}
+  </tbody></table></div>`:`<div class="empty">音乐库还没有 MP3，请先上传选手提供的音乐。</div>`}
+ </div>
+ <div class="card">
+  <h2>👥 选手音乐分配</h2>
+  <div class="notice">每位选手可分配一首音乐。允许多人共用同一首；更换某位选手的音乐不会影响其他选手。</div>
+  <div class="music-summary">
+   <div><b>${state.participants.filter(p=>assigned[p.id]&&musicById(assigned[p.id])).length}</b><span>已分配选手</span></div>
+   <div><b>${state.participants.filter(p=>!assigned[p.id]||!musicById(assigned[p.id])).length}</b><span>尚未分配</span></div>
+   <div><b>${library.length}</b><span>音乐总数</span></div>
+  </div>
+  <div class="table-wrap"><table><thead><tr><th>选手</th><th>指定音乐</th><th>状态</th></tr></thead><tbody>${rows||`<tr><td colspan="3" class="empty">尚未建立选手名单</td></tr>`}</tbody></table></div>
+ </div>`;
+}
+function assignParticipantMusic(pid,musicId){
+ if(musicId&&!musicById(musicId)){alert("找不到这首音乐，请刷新后再试。");renderMusicManagement();return;}
+ if(musicId)state.participantMusicAssignments[pid]=musicId;
+ else delete state.participantMusicAssignments[pid];
+ save();renderMusicManagement();
+}
+function renameMusic(id){
+ const item=musicById(id);const input=document.getElementById("musicName_"+id);
+ if(!item||!input)return;
+ const name=input.value.trim();
+ if(!name){alert("音乐名称不能为空。");return;}
+ item.name=name;save();renderMusicManagement();
+}
+async function uploadMusicFiles(fileList){
+ const files=[...(fileList||[])];if(!files.length)return;
+ if(!supabaseClient||!cloudSyncEnabled){alert("云端尚未连接，暂时无法上传音乐。请确认页面显示「手机同步中」后再上传。");return;}
+ const status=document.getElementById("musicUploadStatus");
+ for(let i=0;i<files.length;i++){
+  const file=files[i];
+  if(!/\.mp3$/i.test(file.name)&&file.type!=="audio/mpeg"){alert(`${file.name} 不是 MP3 文件，已跳过。`);continue;}
+  if(file.size>50*1024*1024){alert(`${file.name} 超过 50MB，已跳过。`);continue;}
+  if(status)status.textContent=`正在上传 ${i+1}/${files.length}：${file.name}`;
+  const id=(crypto.randomUUID?crypto.randomUUID():`m_${Date.now()}_${Math.random().toString(36).slice(2)}`);
+  const path=`${id}/${musicFileSafeName(file.name)}`;
+  const {error}=await supabaseClient.storage.from(MUSIC_BUCKET).upload(path,file,{contentType:"audio/mpeg",upsert:false});
+  if(error){console.error(error);alert(`上传失败：${file.name}\n${error.message}\n请确认已建立 Supabase 音乐储存空间及权限。`);continue;}
+  const {data}=supabaseClient.storage.from(MUSIC_BUCKET).getPublicUrl(path);
+  state.musicLibrary.push({id,name:file.name.replace(/\.mp3$/i,""),path,url:data.publicUrl,size:file.size,createdAt:new Date().toISOString()});
+  save();
+ }
+ if(status)status.textContent="上传处理完成。";
+ renderMusicManagement();
+}
+async function replaceMusicFile(id,file){
+ if(!file)return;
+ const item=musicById(id);
+ if(!item||!supabaseClient||!cloudSyncEnabled){alert("音乐资料或云端连接不存在。");return;}
+ if((!(/\.mp3$/i.test(file.name)||file.type==="audio/mpeg"))||file.size>50*1024*1024){alert("请上传 50MB 以内的 MP3 文件。");return;}
+ const path=`${id}/${musicFileSafeName(file.name)}`;
+ const {error}=await supabaseClient.storage.from(MUSIC_BUCKET).upload(path,file,{contentType:"audio/mpeg",upsert:true});
+ if(error){alert(`更换失败：${error.message}`);return;}
+ const {data}=supabaseClient.storage.from(MUSIC_BUCKET).getPublicUrl(path);
+ const oldPath=item.path;
+ item.path=path;item.url=data.publicUrl;item.size=file.size;item.updatedAt=new Date().toISOString();
+ save();renderMusicManagement();
+ if(oldPath&&oldPath!==path)await supabaseClient.storage.from(MUSIC_BUCKET).remove([oldPath]);
+}
+async function deleteMusic(id){
+ const item=musicById(id);if(!item)return;
+ const names=musicAssignedNames(id);
+ const warning=names.length?`\n\n目前分配给：${names.join("、")}\n删除后这些选手会变成「未分配音乐」。`:"";
+ if(!confirm(`确定删除「${item.name}」吗？${warning}`))return;
+ if(!supabaseClient||!cloudSyncEnabled){alert("云端尚未连接，无法删除音乐文件。");return;}
+ const {error}=await supabaseClient.storage.from(MUSIC_BUCKET).remove([item.path]);
+ if(error){alert(`删除文件失败：${error.message}`);return;}
+ state.musicLibrary=state.musicLibrary.filter(m=>m.id!==id);
+ Object.keys(state.participantMusicAssignments).forEach(pid=>{if(state.participantMusicAssignments[pid]===id)delete state.participantMusicAssignments[pid];});
+ save();renderMusicManagement();
 }
 
 function renderParticipants(){
@@ -2915,7 +3047,7 @@ function showPage(nextPage){
  if(!bypassUnsavedGuard && nextPage!==page && !confirmLeaveUnsaved())return;
  page=nextPage;
  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
- ({home:renderHome,competition:renderCompetition,participants:renderParticipants,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults}[page]||renderHome)();
+ ({home:renderHome,competition:renderCompetition,participants:renderParticipants,music:renderMusicManagement,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults}[page]||renderHome)();
 }
 function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
