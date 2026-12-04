@@ -2181,7 +2181,7 @@ function renderParticipants(){
   group:group.name,
   items:group.items.map(category=>({
    category,
-   participants:state.participants.filter(p=>participantInCategory(p,category))
+   participants:getCompetitionEntries(category)
   }))
  }));
 
@@ -2212,7 +2212,7 @@ function renderParticipants(){
         <div class="participant-project-card-head">
          <div>
           <h3>📋 ${esc(item.category)}</h3>
-          <span>${item.participants.length} 位选手 / 队伍</span>
+          <span>${item.participants.length} 组 / 位选手</span>
          </div>
         </div>
         <div class="table-wrap">
@@ -2220,7 +2220,7 @@ function renderParticipants(){
           <thead><tr><th>队伍</th><th>选手名字</th><th>操作</th></tr></thead>
           <tbody>
            ${item.participants.length
-            ? item.participants.map(p=>`<tr><td>${esc(p.team||"")}</td><td>${esc(p.name||"")}</td><td><button class="btn btn-small" onclick="editParticipant('${esc(p.id)}')">编辑</button> <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(p.id)}')">删除</button></td></tr>`).join("")
+            ? item.participants.map(p=>`<tr><td>${esc(p.team||"")}</td><td>${esc(p.displayName||p.name||"")}${p.isPair?`<div class="muted">组合编号：${esc(p.pairId)}</div>`:""}</td><td>${(p.members||[p]).map(m=>`<button class="btn btn-small" onclick="editParticipant('${esc(m.id)}')">编辑 ${esc(m.name||"")}</button> <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(m.id)}')">删除 ${esc(m.name||"")}</button>`).join(" ")}</td></tr>`).join("")
             : `<tr><td colspan="2" class="empty">目前没有参赛选手</td></tr>`
            }
           </tbody>
@@ -2251,24 +2251,17 @@ function showParticipantOverview(){
 }
 
 function renderParticipantTable(category){
- const list=state.participants.filter(p=>participantInCategory(p,category));
+ const list=getCompetitionEntries(category);
  const tbody=document.getElementById("participantTableBody");
  const count=document.getElementById("participantCount");
  if(!tbody)return;
- count.textContent=`${category} · 共 ${list.length} 位选手 / 队伍`;
+ count.textContent=`${category} · 共 ${list.length} 组 / 位选手`;
  tbody.innerHTML=list.length?list.map(p=>`
   <tr>
    <td>${esc(p.team||"")}</td>
-   <td>${esc(p.name||"")}</td>
-   <td>${esc(p.phone||"")}</td>
-   <td>${esc(p.personalCategory||"—")}</td>
-   <td>${esc(p.doubleCategory||"—")}</td>
-   <td>${esc(p.teamCategory||"—")}</td>
-   <td>
-    <button class="btn btn-small" onclick="editParticipant('${esc(p.id)}')">编辑</button>
-    <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(p.id)}')">删除</button>
-   </td>
-  </tr>`).join(""):`<tr><td colspan="7" class="empty">这个项目目前没有参赛资料</td></tr>`;
+   <td>${esc(p.displayName||p.name||"")}${p.isPair?`<div class="muted">组合编号：${esc(p.pairId)}</div>`:""}</td>
+   <td>${(p.members||[p]).map(m=>`<button class="btn btn-small" onclick="editParticipant('${esc(m.id)}')">编辑 ${esc(m.name||"")}</button> <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(m.id)}')">删除 ${esc(m.name||"")}</button>`).join(" ")}</td>
+  </tr>`).join(""):`<tr><td colspan="3" class="empty">这个项目目前没有参赛资料</td></tr>`;
 }
 function filterParticipantsByCategory(category){ renderParticipantTable(category); }
 
