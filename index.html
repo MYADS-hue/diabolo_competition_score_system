@@ -647,7 +647,7 @@ function renderHome(){
   <div class="stat"><div class="label">已提交评分</div><div class="num">${scored}</div></div>
  </div>
  <div class="card"><h2>🏆 ${esc(state.competition.name)}</h2>
- <p class="muted">项目：${esc(state.competition.category)}　｜　3位评审　｜　每位评审100分</p>
+ <p class="muted">项目：${esc(state.competition.category)}　｜　${Number(state.competition.judges||3)}位评审　｜　每位评审100分</p>
  <div class="notice"><b>正式排名规则：</b>先计算每位评审的最终得分（100分原始评分 − 统一失误扣分），再进行席次法排名；平均最终分用于复核及席次同分时破同分。</div>
  </div>
  <div class="card"><h2>评分结构</h2><table><thead><tr><th>评分项目</th><th>满分</th><th>比例</th></tr></thead><tbody>${criteria.map(c=>`<tr><td>${c[0]}</td><td>${c[1]}</td><td>${c[1]}%</td></tr>`).join("")}<tr><th>合计</th><th>100</th><th>100%</th></tr></tbody></table></div>`;
@@ -657,15 +657,15 @@ function renderCompetition(){
  document.getElementById("content").innerHTML=`<div class="card"><h2>⚙️ 比赛设置</h2>
  <div class="row">
   <div class="field"><label>比赛名称</label><input id="compName" value="${esc(state.competition.name)}"></div>
-  <div class="field"><label>评审人数</label><input value="3" disabled></div>
+  <div class="field"><label>评审人数</label><select id="judgeCountSelect">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${Number(state.competition.judges||3)===n?"selected":""}>${n} 位评审</option>`).join("")}</select></div>
  </div>
  <div class="actions"><button class="btn btn-primary" onclick="saveComp()">保存比赛设置</button><button class="btn btn-danger" onclick="resetAll()">清除本机测试数据</button></div>
  </div>
  <div class="card" style="margin-top:18px"><h2>📋 比赛标准</h2>
  <p class="muted">设置5个比赛标准及对应分数，五项分数总和必须为100分。</p>
- <div class="table-wrap"><table><thead><tr><th>格子</th><th>比赛标准</th><th>分数</th></tr></thead><tbody>
- ${criteria.map((item,i)=>`<tr><td>格子${i+1}</td><td><input id="criterionName${i}" value="${esc(item[0])}" maxlength="30" style="width:100%;min-width:120px"></td><td><input id="criterionScore${i}" type="number" min="0" max="100" step="0.5" value="${Number(item[1])}" style="width:100px;text-align:center"></td></tr>`).join("")}
- <tr><th colspan="2">总分</th><th>${criteria.reduce((a,x)=>a+Number(x[1]||0),0)}</th></tr>
+ <div class="table-wrap"><table><thead><tr><th>比赛标准</th><th>分数</th></tr></thead><tbody>
+ ${criteria.map((item,i)=>`<tr><td><input id="criterionName${i}" value="${esc(item[0])}" maxlength="30" style="width:100%;min-width:120px"></td><td><input id="criterionScore${i}" type="number" min="0" max="100" step="0.5" value="${Number(item[1])}" style="width:100px;text-align:center"></td></tr>`).join("")}
+ <tr><th>总分</th><th>${criteria.reduce((a,x)=>a+Number(x[1]||0),0)}</th></tr>
  </tbody></table></div><div class="actions"><button class="btn btn-primary" onclick="saveCompetitionCriteria()">保存比赛标准</button></div>
  </div>
  <div class="card" style="margin-top:18px"><h2>🏆 比赛项目</h2>
@@ -692,8 +692,8 @@ function saveCompetitionCriteria(){
  for(let i=0;i<5;i++){
   const name=document.getElementById(`criterionName${i}`).value.trim();
   const score=Number(document.getElementById(`criterionScore${i}`).value);
-  if(!name){alert(`请填写格子${i+1}的比赛标准`);return;}
-  if(!Number.isFinite(score)||score<0||score>100){alert(`格子${i+1}的分数必须在0至100之间`);return;}
+  if(!name){alert(`请填写第${i+1}项的比赛标准`);return;}
+  if(!Number.isFinite(score)||score<0||score>100){alert(`第${i+1}项的分数必须在0至100之间`);return;}
   next.push([name,score]);
  }
  const total=next.reduce((a,x)=>a+x[1],0);
@@ -710,9 +710,17 @@ function openProjectParticipants(category){
 
 function saveComp(){
  state.competition.name=document.getElementById("compName").value.trim();
+ const oldCount=Number(state.competition.judges||3);
+ const nextCount=Math.max(1,Math.min(6,Number(document.getElementById("judgeCountSelect")?.value||3)));
+ state.competition.judges=nextCount;
+ (state.judgeAssignments||[]).forEach(row=>{
+  const slots=Array.isArray(row.judges)?row.judges.slice(0,nextCount):[];
+  while(slots.length<nextCount) slots.push("");
+  row.judges=slots;
+ });
  save();
- renderHome();
- alert("比赛设置已保存");
+ renderCompetition();
+ alert(oldCount===nextCount?"比赛设置已保存":"比赛设置已保存，评审人数已更新；请检查各项目的评审安排。");
 }
 function participantCategories(){
  const cats=[];
@@ -1149,11 +1157,11 @@ function renderJudges(){
   </div>
   <div class="card inner-card" id="judgeFormWrap"></div>
   <div class="card inner-card">
-   <div class="judge-project-header"><h3>各项目评审安排</h3><div class="section-desc">每个项目可指定 3 位评审。</div></div>
+   <div class="judge-project-header"><h3>各项目评审安排</h3><div class="section-desc">每个项目可指定 ${Number(state.competition.judges||3)} 位评审。</div></div>
    <div class="judge-project-list">
     ${competitionGroups.map(g=>`<div class="judge-group"><div class="judge-group-title">${esc(g.name)}</div>
-     ${g.items.map(cat=>`<div class="judge-project-row"><div class="judge-project-name">${esc(cat)}</div><div class="judge-selects">
-      ${[0,1,2].map(i=>`<select onchange="setJudgeForProject('${String(cat).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',${i},this.value)"><option value="">评审 ${i+1}</option>${state.judges.map(j=>`<option value="${esc(j.id)}" ${getProjectJudge(cat,i)===j.id?"selected":""}>${esc(j.name)}</option>`).join("")}</select>`).join("")}
+     ${g.items.map(cat=>`<div class="judge-project-row"><div class="judge-project-name">${esc(cat)}</div><div class="judge-selects" style="grid-template-columns:repeat(${Number(state.competition.judges||3)},minmax(0,1fr))">
+      ${Array.from({length:Number(state.competition.judges||3)},(_,i)=>i).map(i=>`<select onchange="setJudgeForProject('${String(cat).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',${i},this.value)"><option value="">评审 ${i+1}</option>${state.judges.map(j=>`<option value="${esc(j.id)}" ${getProjectJudge(cat,i)===j.id?"selected":""}>${esc(j.name)}</option>`).join("")}</select>`).join("")}
      </div></div>`).join("")}
     </div>`).join("")}
    </div>
@@ -1170,7 +1178,7 @@ function getProjectJudge(category,index){
 function setJudgeForProject(category,index,judgeId){
  if(!state.judgeAssignments)state.judgeAssignments=[];
  let row=state.judgeAssignments.find(x=>x.category===category);
- if(!row){row={category,judges:["","",""]};state.judgeAssignments.push(row);}
+ if(!row){row={category,judges:Array(Number(state.competition.judges||3)).fill("")};state.judgeAssignments.push(row);}
  row.judges[index]=judgeId;
  save();
 }
@@ -1457,7 +1465,7 @@ function renderScoringPage(){
      ${assignedJudges.length ? `
       <div style="margin-top:20px">
        <div class="scoring-project-list-title">请选择评审进入对应评分表</div>
-       <div class="direct-judge-grid" style="margin-top:14px">
+       <div class="direct-judge-grid" style="margin-top:14px;grid-template-columns:repeat(${Math.min(3,assignedJudgeIds.length)},minmax(180px,1fr))">
         ${assignedJudgeIds.map((id,index)=>{
          const j=judges.find(x=>x.id===id);
          if(!j) return "";
@@ -1680,13 +1688,13 @@ function removeDeduction(i){state.deductions.splice(i,1);save();renderDeductions
 function renderAverage(){
  pageTitle("平均法");
  const rows=state.participants.map(p=>({p,fs:allFinal(p),a:avg(p)})).filter(x=>x.a!==null).sort((a,b)=>b.a-a.a);
- document.getElementById("content").innerHTML=`<div class="card"><h2>📊 平均最终分</h2><div class="notice">平均法作为复核及席次同分时的辅助依据。计算的是每位评审的「100分原始评分 − 统一失误扣分」后的最终得分。</div><div style="margin-top:16px">${rows.length?`<table><thead><tr><th>排名</th><th>参赛者</th><th>评审1</th><th>评审2</th><th>评审3</th><th>平均最终分</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.p.id)} · ${esc(r.p.name)}</td>${r.fs.map(x=>`<td>${x.toFixed(1)}</td>`).join("")}<td><b>${r.a.toFixed(2)}</b></td></tr>`).join("")}</tbody></table>`:`<div class="empty">尚无完整评分数据</div>`}</div></div>`;
+ document.getElementById("content").innerHTML=`<div class="card"><h2>📊 平均最终分</h2><div class="notice">平均法作为复核及席次同分时的辅助依据。计算的是每位评审的「100分原始评分 − 统一失误扣分」后的最终得分。</div><div style="margin-top:16px">${rows.length?`<table><thead><tr><th>排名</th><th>参赛者</th>${Array.from({length:Number(state.competition.judges||3)},(_,i)=>`<th>评审${i+1}</th>`).join("")}<th>平均最终分</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.p.id)} · ${esc(r.p.name)}</td>${r.fs.map(x=>`<td>${x.toFixed(1)}</td>`).join("")}<td><b>${r.a.toFixed(2)}</b></td></tr>`).join("")}</tbody></table>`:`<div class="empty">尚无完整评分数据</div>`}</div></div>`;
 }
 function renderRanking(){
  pageTitle("席次法");
  const rows=seatData();
- document.getElementById("content").innerHTML=`<div class="card"><h2>🏅 标准席次法</h2><div class="notice"><b>主要排名依据：</b>每位评审分别按照最终得分排名；席次总和越低越好。席次相同先比较平均最终分，再比较第一席次数，仍相同则并列。</div><div style="margin-top:16px">${rows.length?`<table><thead><tr><th>最终名次</th><th>参赛者</th><th>评审1席次</th><th>评审2席次</th><th>评审3席次</th><th>席次总和</th><th>平均最终分</th><th>第一席次数</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${i<3?"rank"+(i+1):""}"><td>${i+1}</td><td>${esc(r.p.id)} · ${esc(r.p.name)}</td>${r.rs.map(x=>`<td>${x}</td>`).join("")}<td><b>${r.sum}</b></td><td>${r.average.toFixed(2)}</td><td>${r.firsts}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">至少需要3位评审对参赛者完成评分后才会形成完整席次。</div>`}</div></div>
- <div class="card"><h2>各评审排名</h2>${[1,2,3].map(j=>`<h3>评审 ${j}</h3><table><thead><tr><th>席次</th><th>参赛者</th><th>最终得分</th></tr></thead><tbody>${ordinalRanks(rankingsByJudge(j)).map(x=>`<tr><td>${x.rank}</td><td>${esc(x.p.id)} · ${esc(x.p.name)}</td><td>${x.score.toFixed(1)}</td></tr>`).join("")||`<tr><td colspan="3" class="empty">暂无完整评分</td></tr>`}</tbody></table>`).join("")}</div>`;
+ document.getElementById("content").innerHTML=`<div class="card"><h2>🏅 标准席次法</h2><div class="notice"><b>主要排名依据：</b>每位评审分别按照最终得分排名；席次总和越低越好。席次相同先比较平均最终分，再比较第一席次数，仍相同则并列。</div><div style="margin-top:16px">${rows.length?`<table><thead><tr><th>最终名次</th><th>参赛者</th>${Array.from({length:Number(state.competition.judges||3)},(_,i)=>`<th>评审${i+1}席次</th>`).join("")}<th>席次总和</th><th>平均最终分</th><th>第一席次数</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${i<3?"rank"+(i+1):""}"><td>${i+1}</td><td>${esc(r.p.id)} · ${esc(r.p.name)}</td>${r.rs.map(x=>`<td>${x}</td>`).join("")}<td><b>${r.sum}</b></td><td>${r.average.toFixed(2)}</td><td>${r.firsts}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">需要所有已设置评审对参赛者完成评分后才会形成完整席次。</div>`}</div></div>
+ <div class="card"><h2>各评审排名</h2>${Array.from({length:Number(state.competition.judges||3)},(_,i)=>i+1).map(j=>`<h3>评审 ${j}</h3><table><thead><tr><th>席次</th><th>参赛者</th><th>最终得分</th></tr></thead><tbody>${ordinalRanks(rankingsByJudge(j)).map(x=>`<tr><td>${x.rank}</td><td>${esc(x.p.id)} · ${esc(x.p.name)}</td><td>${x.score.toFixed(1)}</td></tr>`).join("")||`<tr><td colspan="3" class="empty">暂无完整评分</td></tr>`}</tbody></table>`).join("")}</div>`;
 }
 function renderJudgeOverviewSheet(category,judge,index){
  const people=(state.participants||[]).filter(p=>participantInCategory(p,category));
@@ -1754,10 +1762,10 @@ function renderJudgeOverview(){
  let sheets="";
  if(activeGroup && activeCategory){
   const assignment=state.judgeAssignments?.find(x=>x.category===activeCategory);
-  const judgeIds=[0,1,2].map(i=>assignment?.judges?.[i]||"");
+  const judgeIds=Array.from({length:Number(state.competition.judges||3)},(_,i)=>assignment?.judges?.[i]||"");
   const judges=judgeIds.map(id=>state.judges?.find(j=>j.id===id)||null);
   sheets=`<div class="judge-overview-project-heading"><h2>${esc(activeCategory)}</h2></div>
-   ${[1,2,3].map((n,i)=>renderJudgeOverviewSheet(activeCategory,judges[i],n)).join("")}`;
+   ${judges.map((judge,i)=>renderJudgeOverviewSheet(activeCategory,judge,i+1)).join("")}`;
  }
  document.getElementById("content").innerHTML=`
   <div class="card">
@@ -1783,7 +1791,7 @@ function selectJudgeOverviewCategory(groupName,category){
 function finalResultsProjectSheet(category){
  const people=(state.participants||[]).filter(p=>participantInCategory(p,category));
  const assignment=state.judgeAssignments?.find(x=>x.category===category);
- const judgeIds=[0,1,2].map(i=>assignment?.judges?.[i]||"");
+ const judgeIds=Array.from({length:Number(state.competition.judges||3)},(_,i)=>assignment?.judges?.[i]||"");
  const judgeNames=judgeIds.map((id,i)=>state.judges?.find(j=>j.id===id)?.name||`评审${i+1}`);
  const scoreRows=people.map(p=>{
   const finals=judgeIds.map(id=>id?finalScore(id,p.id,category):null);
@@ -1827,9 +1835,9 @@ function finalResultsProjectSheet(category){
   <div class="final-result-heading"><div><h2>${esc(state.competition?.name||'DPC 2026 全柔中小学扯铃竞技交流赛')}</h2><div>比赛组别：${esc(category)}</div></div><div class="final-result-judges"><b>裁判</b>${judgeNames.map((n,i)=>`<span>裁判${i+1}：${esc(n)}</span>`).join('')}</div></div>
   <div class="final-result-table-wrap"><table class="final-result-table">
    <thead>
-    <tr><th rowspan="2">No</th><th rowspan="2">选手 / 队伍</th><th colspan="3" class="score-group-a">裁判总分</th><th colspan="3" class="score-group-b">裁判名次</th><th colspan="2">扣分制</th><th rowspan="2">最终名次</th></tr>
-    <tr><th class="score-group-a-sub">一</th><th class="score-group-a-sub">二</th><th class="score-group-a-sub">三</th><th class="score-group-b-sub">一</th><th class="score-group-b-sub">二</th><th class="score-group-b-sub">三</th><th>失误扣分</th><th>其他</th></tr>
-   </thead><tbody>${rows||`<tr><td colspan="11" class="empty">这个项目目前没有参赛选手</td></tr>`}</tbody>
+    <tr><th rowspan="2">No</th><th rowspan="2">选手 / 队伍</th><th colspan="${judgeIds.length}" class="score-group-a">裁判总分</th><th colspan="${judgeIds.length}" class="score-group-b">裁判名次</th><th colspan="2">扣分制</th><th rowspan="2">最终名次</th></tr>
+    <tr>${judgeIds.map((_,i)=>`<th class="score-group-a-sub">${["一","二","三","四","五","六"][i]}</th>`).join("")}${judgeIds.map((_,i)=>`<th class="score-group-b-sub">${["一","二","三","四","五","六"][i]}</th>`).join("")}<th>失误扣分</th><th>其他</th></tr>
+   </thead><tbody>${rows||`<tr><td colspan="${2+judgeIds.length*2+3}" class="empty">这个项目目前没有参赛选手</td></tr>`}</tbody>
   </table></div>
  </section>`;
 }
@@ -1847,7 +1855,7 @@ function renderResults(){
  }).join("");
  const sheet=activeGroup&&activeCategory?finalResultsProjectSheet(activeCategory):`<div class="card"><div class="empty">请先从上方选择比赛类别及项目，系统会自动汇总该项目的全部成绩。</div></div>`;
  document.getElementById("content").innerHTML=`
-  <div class="card final-result-controls"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>🏆 最终成绩</h2><div class="muted">汇总三位评审评分、各评审排名及该项目失误扣分；本页面只供查看与打印。</div></div><button class="btn btn-secondary" onclick="window.print()">🖨️ 打印最终成绩</button></div></div>
+  <div class="card final-result-controls"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>🏆 最终成绩</h2><div class="muted">汇总各位评审评分、各评审排名及该项目失误扣分；本页面只供查看与打印。</div></div><button class="btn btn-secondary" onclick="window.print()">🖨️ 打印最终成绩</button></div></div>
   <div class="card" style="margin-top:18px"><h2>选择比赛项目</h2><div class="final-result-filters">${filters}</div></div>
   <div class="final-result-content">${sheet}</div>`;
 }
