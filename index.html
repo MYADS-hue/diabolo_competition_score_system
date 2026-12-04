@@ -1613,7 +1613,14 @@ function getScoreValue(judgeId,pid,criterionIndex){
 function renderScoreRow(p,judgeId,category){
  const withdrawn=isWithdrawn(p.id,category);
  const maxes=criteria.map(x=>Number(x[1]));
- const values=maxes.map((max,i)=>getScoreValue(judgeId,p.id,i));
+ const scoreRecord=state.scores.find(x=>(x.j===judgeId&&x.p===p.id)||(x.judge===judgeId&&x.participant===p.id));
+ const values=maxes.map((max,i)=>{
+  const value=getScoreValue(judgeId,p.id,i);
+  if(!scoreRecord) return "";
+  if(Array.isArray(scoreRecord.filled)) return scoreRecord.filled[i] ? value : "";
+  // 旧版自动补入的 0 视为空白；实际填写的 0 会由 filled 标记保留
+  return Number(value)===0 ? "" : value;
+ });
  const total=values.reduce((a,v)=>a+(parseFloat(v)||0),0);
  return `<tr class="${withdrawn ? "withdrawn-score-row" : ""}">
   <td class="score-team-name">${esc(p.team||"")}</td>
@@ -1630,15 +1637,20 @@ function renderScoreRow(p,judgeId,category){
 function updateScore(judgeId,pid,index,value){
  if(isWithdrawn(pid,state.activeScoringProject))return;
  const maxes=criteria.map(x=>Number(x[1]));
- let v=parseFloat(String(value).replace(/[^0-9.]/g,''));
+ const raw=String(value??"").trim();
+ const isFilled=raw!=="";
+ let v=parseFloat(raw.replace(/[^0-9.]/g,''));
  if(isNaN(v))v=0;
  v=Math.max(0,Math.min(maxes[index],v));
  v=Math.round(v*2)/2;
  let s=state.scores.find(x=>x.j===judgeId&&x.p===pid);
- if(!s){s={j:judgeId,p:pid,values:Array(maxes.length).fill(0)};state.scores.push(s);}
+ if(!s){s={j:judgeId,p:pid,values:Array(maxes.length).fill(""),filled:Array(maxes.length).fill(false)};state.scores.push(s);}
  if(!Array.isArray(s.values)) s.values=[];
- while(s.values.length<maxes.length) s.values.push(0);
- s.values[index]=v;
+ if(!Array.isArray(s.filled)) s.filled=s.values.map(x=>x!==""&&x!==null&&x!==undefined&&Number(x)!==0);
+ while(s.values.length<maxes.length) s.values.push("");
+ while(s.filled.length<maxes.length) s.filled.push(false);
+ s.values[index]=isFilled?v:"";
+ s.filled[index]=isFilled;
  save();
  const totalEl=document.getElementById(`total-${judgeId}-${pid}`);
  if(totalEl) totalEl.textContent=s.values.reduce((a,x)=>a+(parseFloat(x)||0),0).toFixed(1);
@@ -1664,7 +1676,7 @@ function handleScoreInput(input){
 
 function handleScoreChange(input){
  const value=String(input.value).trim();
- updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),value===""?0:value);
+ updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),value);
 }
 
 function updateRowTotalFromInput(input){
@@ -1681,7 +1693,7 @@ function handleScoreKeydown(e,input){
  if(e.key!=="Enter" && e.key!=="ArrowDown" && e.key!=="ArrowUp") return;
  e.preventDefault();
  e.stopPropagation();
- updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value||0);
+ updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
  if(e.key==="Enter"){clearTimeout(cloudSaveTimer);pushStateToCloud();}
  focusScoreCell(input,e.key==="ArrowUp"?-1:1);
 }
