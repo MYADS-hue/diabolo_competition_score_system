@@ -321,6 +321,29 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .direct-judge-name{font-size:22px;font-weight:800;color:#3d2a1b}
 .direct-judge-action{font-size:14px;color:#a66b32;margin-top:10px;font-weight:700}
 @media(max-width:700px){.direct-judge-grid{grid-template-columns:1fr;max-width:none}.direct-judge-card{padding:14px}.direct-judge-name{font-size:19px}}
+
+/* Read-only judge score overview: printable sheet inspired by the supplied sample */
+.judge-overview-controls{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
+.judge-overview-sheet{background:#fffef8;border:1px solid #d9d1bd;border-radius:10px;padding:14px;margin-top:18px;box-shadow:0 2px 8px rgba(60,45,25,.06)}
+.judge-sheet-table-wrap{overflow-x:auto}
+.judge-sheet-table{width:100%;min-width:900px;border-collapse:collapse;table-layout:fixed;font-size:13px;color:#171717;background:#e5f0df}
+.judge-sheet-table th,.judge-sheet-table td{border:1px solid #242424;padding:5px 6px;text-align:center;vertical-align:middle}
+.judge-sheet-title{background:#fff200;font-size:18px;font-weight:800;text-align:left!important;padding:8px 12px!important}
+.judge-sheet-judge{background:#e5f0df;font-size:16px;font-weight:800;text-align:left!important;padding:8px 12px!important}
+.judge-sheet-head{background:#c7def1;font-weight:800}
+.judge-sheet-total-head{background:#f7dfd0;font-weight:800}
+.judge-sheet-no{width:42px;background:#f8e7d9}
+.judge-sheet-team{text-align:left!important;min-width:130px}
+.judge-sheet-score{font-variant-numeric:tabular-nums}
+.judge-sheet-final{background:#f8e0d2;font-weight:800;font-size:14px}
+.judge-sheet-empty{padding:18px!important;color:#777}
+.judge-overview-readonly{font-size:13px;color:#806b52}
+@media print{
+ body{background:#fff!important}.sidebar,.topbar,.judge-overview-controls,.judge-overview-readonly{display:none!important}
+ .main{padding:0!important}.judge-overview-sheet{box-shadow:none;border:0;padding:0;margin:0 0 18px;break-inside:avoid}
+ .judge-sheet-table{min-width:0;font-size:10px}.judge-sheet-table th,.judge-sheet-table td{padding:3px}
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -339,6 +362,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
     <button data-page="deductions">⚠️ 失误扣分</button>
     <button data-page="average">📊 平均法</button>
     <button data-page="ranking">🏅 席次法</button>
+    <button data-page="judgeOverview">📑 评审评分总览</button>
     <button data-page="results">📋 成绩表</button>
   </div>
 </aside>
@@ -1549,6 +1573,64 @@ function renderRanking(){
  document.getElementById("content").innerHTML=`<div class="card"><h2>🏅 标准席次法</h2><div class="notice"><b>主要排名依据：</b>每位评审分别按照最终得分排名；席次总和越低越好。席次相同先比较平均最终分，再比较第一席次数，仍相同则并列。</div><div style="margin-top:16px">${rows.length?`<table><thead><tr><th>最终名次</th><th>参赛者</th><th>评审1席次</th><th>评审2席次</th><th>评审3席次</th><th>席次总和</th><th>平均最终分</th><th>第一席次数</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${i<3?"rank"+(i+1):""}"><td>${i+1}</td><td>${esc(r.p.id)} · ${esc(r.p.name)}</td>${r.rs.map(x=>`<td>${x}</td>`).join("")}<td><b>${r.sum}</b></td><td>${r.average.toFixed(2)}</td><td>${r.firsts}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">至少需要3位评审对参赛者完成评分后才会形成完整席次。</div>`}</div></div>
  <div class="card"><h2>各评审排名</h2>${[1,2,3].map(j=>`<h3>评审 ${j}</h3><table><thead><tr><th>席次</th><th>参赛者</th><th>最终得分</th></tr></thead><tbody>${ordinalRanks(rankingsByJudge(j)).map(x=>`<tr><td>${x.rank}</td><td>${esc(x.p.id)} · ${esc(x.p.name)}</td><td>${x.score.toFixed(1)}</td></tr>`).join("")||`<tr><td colspan="3" class="empty">暂无完整评分</td></tr>`}</tbody></table>`).join("")}</div>`;
 }
+function renderJudgeOverviewSheet(category,judge,index){
+ const people=(state.participants||[]).filter(p=>participantInCategory(p,category));
+ const judgeId=judge?.id||"";
+ const judgeName=judge?.name||`评审${index}`;
+ const header=criteria.map(([name])=>`<th>${esc(name)}</th>`).join("");
+ const rows=people.map((p,i)=>{
+  const score=scoreFor(judgeId,p.id);
+  const values=criteria.map((_,k)=>{
+   const v=getScoreValue(judgeId,p.id,k);
+   return v===""||v===null||v===undefined?"—":Number(v).toFixed(1).replace(/\.0$/ ,"");
+  });
+  const raw=score?rawTotal(score):null;
+  const deduction=deductionsFor(p);
+  const final=raw===null?null:raw-deduction;
+  return `<tr>
+   <td class="judge-sheet-no">${i+1}</td>
+   <td class="judge-sheet-team">${esc(p.team||p.name||"")}</td>
+   ${values.map(v=>`<td class="judge-sheet-score">${v}</td>`).join("")}
+   <td class="judge-sheet-score">${raw===null?"—":deduction.toFixed(1)}</td>
+   <td class="judge-sheet-score">0.0</td>
+   <td class="judge-sheet-final">${raw===null?"—":raw.toFixed(1)}</td>
+   <td class="judge-sheet-final">${final===null?"—":final.toFixed(1)}</td>
+  </tr>`;
+ }).join("");
+ return `<section class="judge-overview-sheet">
+  <div class="judge-sheet-table-wrap"><table class="judge-sheet-table">
+   <thead>
+    <tr><th class="judge-sheet-title" colspan="${criteria.length+2}">${esc(category)}</th><th class="judge-sheet-judge" colspan="4">评审：${esc(judgeName)}</th></tr>
+    <tr><th class="judge-sheet-no" rowspan="2">No</th><th class="judge-sheet-head" rowspan="2">学校 / 队伍</th><th class="judge-sheet-head" colspan="${criteria.length}">分数</th><th class="judge-sheet-head" rowspan="2">失误扣分</th><th class="judge-sheet-head" rowspan="2">其他扣分</th><th class="judge-sheet-total-head" rowspan="2">总分<br>未扣分</th><th class="judge-sheet-total-head" rowspan="2">总分</th></tr>
+    <tr>${header}</tr>
+   </thead>
+   <tbody>${rows||`<tr><td class="judge-sheet-empty" colspan="${criteria.length+6}">这个项目目前没有参赛选手</td></tr>`}</tbody>
+  </table></div>
+ </section>`;
+}
+function renderJudgeOverview(){
+ pageTitle("评审评分总览");
+ const categories=competitionCategories||[];
+ const selected=state.activeOverviewCategory||state.competition?.category||categories[0]||"";
+ const assignment=state.judgeAssignments?.find(x=>x.category===selected);
+ const judgeIds=[0,1,2].map(i=>assignment?.judges?.[i]||"");
+ const judges=judgeIds.map((id,i)=>state.judges?.find(j=>j.id===id)||null);
+ document.getElementById("content").innerHTML=`
+  <div class="card">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div><h2>📑 评审评分总览</h2><div class="muted">只供查看与打印，不提供任何修改操作。</div></div>
+    <button class="btn btn-secondary" onclick="window.print()">🖨️ 打印总览</button>
+   </div>
+   <div class="judge-overview-controls" style="margin-top:16px">
+    <div class="field" style="min-width:280px;max-width:520px;flex:1"><label>选择比赛项目</label><select id="judgeOverviewCategory" onchange="selectJudgeOverviewCategory(this.value)">${categories.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
+    <div class="judge-overview-readonly">当前项目：${esc(selected)}</div>
+   </div>
+  </div>
+  ${[1,2,3].map((n,i)=>renderJudgeOverviewSheet(selected,judges[i],n)).join("")}
+ `;
+}
+function selectJudgeOverviewCategory(category){state.activeOverviewCategory=category;renderJudgeOverview();}
+
 function renderResults(){
  pageTitle("成绩表");
  const rows=seatData();
@@ -1560,7 +1642,7 @@ function resetAll(){if(confirm("确定清除本机全部测试数据并恢复示
 function showPage(nextPage){
  page=nextPage;
  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
- ({home:renderHome,competition:renderCompetition,participants:renderParticipants,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,results:renderResults}[page]||renderHome)();
+ ({home:renderHome,competition:renderCompetition,participants:renderParticipants,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults}[page]||renderHome)();
 }
 function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
