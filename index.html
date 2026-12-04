@@ -804,6 +804,32 @@ html,body,button,input,select,textarea,table{
  .scoring-page .assigned-project-grid{grid-template-columns:1fr!important}
 }
 
+
+
+/* 评审输入：比赛项目按四大类别分别筛选 */
+.scoring-page .scoring-category-filter-grid{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:14px!important;width:100%!important;margin-top:14px!important;
+}
+.scoring-page .scoring-category-filter{
+ min-width:0!important;display:flex!important;flex-direction:column!important;
+ gap:8px!important;padding:14px!important;border:1px solid #eee1ce!important;
+ border-radius:12px!important;background:#fff!important;box-sizing:border-box!important;
+}
+.scoring-page .scoring-category-filter label{
+ font-size:15px!important;font-weight:700!important;color:#75430c!important;
+}
+.scoring-page .scoring-category-filter select{
+ width:100%!important;min-width:0!important;min-height:48px!important;
+ box-sizing:border-box!important;border-radius:10px!important;
+}
+@media(max-width:650px){
+ .scoring-page .scoring-category-filter-grid{
+  grid-template-columns:1fr!important;gap:10px!important;
+ }
+ .scoring-page .scoring-category-filter{padding:12px!important}
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1877,10 +1903,14 @@ function renderScoringEntry(){
  const judgeId=state.activeJudgeId||"";
  const judge=judges.find(j=>j.id===judgeId);
  const assigned=judge ? getAssignedProjectsForJudge(judge.id) : [];
- const allProjects=[];
- (competitionGroups||[]).forEach(g=>(g.items||[]).forEach(cat=>{
-  if(cat && !allProjects.includes(cat)) allProjects.push(cat);
- }));
+ const categoryFilters=(competitionGroups||[]).slice(0,4).map((group,index)=>`
+  <div class="scoring-category-filter">
+   <label for="scoringCategorySelect${index}">${esc(group.name)}</label>
+   <select id="scoringCategorySelect${index}" onchange="openDirectProjectScoring(this.value)">
+    <option value="">请选择${esc(group.name)}项目</option>
+    ${(group.items||[]).filter(Boolean).map(cat=>`<option value="${esc(cat)}">${esc(cat)}</option>`).join("")}
+   </select>
+  </div>`).join("");
 
  document.getElementById("content").innerHTML=`
   <div class="scoring-page">
@@ -1930,12 +1960,8 @@ function renderScoringEntry(){
 
     <div class="scoring-entry-block">
      <div class="scoring-entry-title">② 比赛项目</div>
-     <div class="field" style="max-width:520px;margin-top:12px">
-      <label>选择项目</label>
-      <select id="scoringDirectProjectSelect" onchange="openDirectProjectScoring(this.value)">
-       <option value="">请选择项目</option>
-       ${allProjects.map(cat=>`<option value="${esc(cat)}">${esc(cat)}</option>`).join("")}
-      </select>
+     <div class="scoring-category-filter-grid">
+      ${categoryFilters}
      </div>
     </div>
    </div>
