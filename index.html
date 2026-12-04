@@ -1916,38 +1916,54 @@ function exportFinalResultsExcel(){
  const ranked=rows.filter(r=>r.seatSum!==null).slice().sort((a,b)=>a.seatSum-b.seatSum||(b.average??-1)-(a.average??-1)||b.firsts-a.firsts);
  const seatRanks=new Map();let lastKey="",lastRank=0;
  ranked.forEach((r,i)=>{const key=`${r.seatSum}|${(r.average??0).toFixed(8)}|${r.firsts}`;if(key!==lastKey)lastRank=i+1;seatRanks.set(r.p.id,lastRank);lastKey=key;});
- const avgCols=judgeCount?2:2, seatCols=2;
+ const avgCols=2,seatCols=2;
  const totalCols=2+judgeCount+avgCols+judgeCount+seatCols+2+1;
- const aoa=[];
- aoa.push([state.competition?.name||"比赛最终成绩"]);
- aoa.push([`比赛组别：${category}`]);
- aoa.push(["裁判",...judgeNames.map((n,i)=>`裁判${i+1}：${n}`)]);
- aoa.push([]);
- const groupRow=["No","学校 / 队伍","裁判总分",...Array(judgeCount-1).fill(null),"总分平均法",null,"裁判名次",...Array(judgeCount-1).fill(null),"席次法",null,"扣分制",null,"最终名次"];
- const subRow=["","",...Array.from({length:judgeCount},(_,i)=>["一","二","三","四","五","六"][i]||String(i+1)),"平均","排名",...Array.from({length:judgeCount},(_,i)=>["一","二","三","四","五","六"][i]||String(i+1)),"总积分","排名","失误扣分","其他","最终名次"];
- aoa.push(groupRow,subRow);
+ const judgeCol=totalCols-3;
+ const judgeRows=Math.max(3,judgeCount);
+ const groupRowIndex=judgeRows+1, subRowIndex=groupRowIndex+1, dataStart=subRowIndex+1;
+ const aoa=Array.from({length:dataStart},()=>Array(totalCols).fill(null));
+ aoa[0][0]=state.competition?.name||"比赛最终成绩";
+ aoa[1][0]=`比赛组别：${category}`;
+ judgeNames.forEach((name,i)=>{aoa[i][judgeCol]=`裁判${i+1}`;aoa[i][judgeCol+1]=name;});
+ const groupRow=Array(totalCols).fill(null);
+ groupRow[0]="No";groupRow[1]="学校 / 队伍";
+ let c=2;
+ groupRow[c]="裁判总分";c+=judgeCount;
+ groupRow[c]="总分平均法";c+=2;
+ groupRow[c]="裁判名次";c+=judgeCount;
+ groupRow[c]="席次法";c+=2;
+ groupRow[c]="扣分制";c+=2;
+ groupRow[c]="最终名次";
+ const subRow=Array(totalCols).fill(null);
+ subRow[0]="";subRow[1]="";
+ c=2;
+ [...Array.from({length:judgeCount},(_,i)=>["一","二","三","四","五","六"][i]||String(i+1)),"平均","排名",...Array.from({length:judgeCount},(_,i)=>["一","二","三","四","五","六"][i]||String(i+1)),"总积分","排名","失误扣分","其他","最终名次"].forEach(v=>subRow[c++]=v);
+ aoa[groupRowIndex]=groupRow;aoa[subRowIndex]=subRow;
  rows.forEach((r,i)=>{
   aoa.push([i+1,r.p.team||r.p.name||"",...r.raw.map(v=>v==null?"—":Number(v).toFixed(1)),r.average==null?"—":Number(r.average).toFixed(2),r.avgRank??"—",...r.ranks.map(v=>v??"—"),r.seatSum??"—",seatRanks.get(r.p.id)??"—",Number(r.deduction||0).toFixed(1),"0.0",seatRanks.get(r.p.id)??"—"]);
  });
  const ws=XLSX.utils.aoa_to_sheet(aoa);
- const merges=[{s:{r:0,c:0},e:{r:0,c:totalCols-1}},{s:{r:1,c:0},e:{r:1,c:totalCols-1}},{s:{r:2,c:0},e:{r:2,c:0}}];
- let c=2;
- merges.push({s:{r:4,c},e:{r:4,c:c+judgeCount-1}});c+=judgeCount;
- merges.push({s:{r:4,c},e:{r:4,c:c+1}});c+=2;
- merges.push({s:{r:4,c},e:{r:4,c:c+judgeCount-1}});c+=judgeCount;
- merges.push({s:{r:4,c},e:{r:4,c:c+1}});c+=2;
- merges.push({s:{r:4,c},e:{r:4,c:c+1}});
+ const merges=[
+  {s:{r:0,c:0},e:{r:0,c:Math.max(1,judgeCol-1)}},
+  {s:{r:1,c:0},e:{r:1,c:Math.max(1,judgeCol-1)}}
+ ];
+ c=2;
+ merges.push({s:{r:groupRowIndex,c},e:{r:groupRowIndex,c:c+judgeCount-1}});c+=judgeCount;
+ merges.push({s:{r:groupRowIndex,c},e:{r:groupRowIndex,c:c+1}});c+=2;
+ merges.push({s:{r:groupRowIndex,c},e:{r:groupRowIndex,c:c+judgeCount-1}});c+=judgeCount;
+ merges.push({s:{r:groupRowIndex,c},e:{r:groupRowIndex,c:c+1}});c+=2;
+ merges.push({s:{r:groupRowIndex,c},e:{r:groupRowIndex,c:c+1}});
  ws["!merges"]=merges;
  ws["!cols"]=[{wch:6},{wch:22},...Array.from({length:judgeCount},()=>({wch:11})),{wch:11},{wch:9},...Array.from({length:judgeCount},()=>({wch:9})),{wch:11},{wch:9},{wch:11},{wch:9},{wch:10}];
- ws["!rows"]=[{hpt:26},{hpt:22},{hpt:20},{hpt:8},{hpt:24},{hpt:24},...rows.map(()=>({hpt:22}))];
- // Use xlsx-js-style so Excel preserves fills, fonts, alignment, merged headers, row heights, column widths and borders.
+ ws["!rows"]=[...Array.from({length:judgeRows},(_,i)=>({hpt:i<2?26:20})),{hpt:8},{hpt:24},{hpt:24},...rows.map(()=>({hpt:22}))];
  for(let R=0;R<aoa.length;R++)for(let C=0;C<totalCols;C++){
   const addr=XLSX.utils.encode_cell({r:R,c:C});if(!ws[addr])ws[addr]={t:"s",v:""};
   ws[addr].s={alignment:{horizontal:"center",vertical:"center",wrapText:true},border:{top:{style:"thin",color:{rgb:"C8D3DA"}},bottom:{style:"thin",color:{rgb:"C8D3DA"}},left:{style:"thin",color:{rgb:"C8D3DA"}},right:{style:"thin",color:{rgb:"C8D3DA"}}}};
   if(R===0||R===1){ws[addr].s.font={bold:true,sz:R===0?16:11,color:{rgb:"263B4D"}};ws[addr].s.alignment={horizontal:"left",vertical:"center"};}
-  if(R===4){ws[addr].s.font={bold:true,color:{rgb:"FFFFFF"}};ws[addr].s.fill={fgColor:{rgb:C>=2&&C<2+judgeCount+2?"315F83":C>=2+judgeCount+2&&C<2+judgeCount+2+judgeCount+2?"984B50":"E8EDF2"}};}
-  if(R===5){ws[addr].s.font={bold:true,color:{rgb:"40596A"}};ws[addr].s.fill={fgColor:{rgb:C>=2&&C<2+judgeCount+2?"D8E8F4":C>=2+judgeCount+2&&C<2+judgeCount+2+judgeCount+2?"F2DDDD":"F3F5F6"}};}
-  if(R>=6){if(C>=2&&C<2+judgeCount+2)ws[addr].s.fill={fgColor:{rgb:"F0F6FB"}};else if(C>=2+judgeCount+2&&C<2+judgeCount+2+judgeCount+2)ws[addr].s.fill={fgColor:{rgb:"FCF2F2"}};else ws[addr].s.fill={fgColor:{rgb:R%2?"F8FAFB":"FFFFFF"}};}
+  if(R<judgeCount&&C>=judgeCol&&C<=judgeCol+1){ws[addr].s.fill={fgColor:{rgb:"E8EDF2"}};ws[addr].s.font={bold:C===judgeCol,color:{rgb:"263B4D"},sz:11};}
+  if(R===groupRowIndex){ws[addr].s.font={bold:true,color:{rgb:"FFFFFF"}};ws[addr].s.fill={fgColor:{rgb:C>=2&&C<2+judgeCount+2?"315F83":C>=2+judgeCount+2&&C<2+judgeCount+2+judgeCount+2?"984B50":"E8EDF2"}};}
+  if(R===subRowIndex){ws[addr].s.font={bold:true,color:{rgb:"40596A"}};ws[addr].s.fill={fgColor:{rgb:C>=2&&C<2+judgeCount+2?"D8E8F4":C>=2+judgeCount+2&&C<2+judgeCount+2+judgeCount+2?"F2DDDD":"F3F5F6"}};}
+  if(R>=dataStart){if(C>=2&&C<2+judgeCount+2)ws[addr].s.fill={fgColor:{rgb:"F0F6FB"}};else if(C>=2+judgeCount+2&&C<2+judgeCount+2+judgeCount+2)ws[addr].s.fill={fgColor:{rgb:"FCF2F2"}};else ws[addr].s.fill={fgColor:{rgb:R%2?"F8FAFB":"FFFFFF"}};}
  }
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"最终成绩");
  const safe=String(category||"最终成绩").replace(/[\\/:*?"<>|]/g,"_");
