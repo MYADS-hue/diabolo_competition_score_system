@@ -917,6 +917,31 @@ html,body,button,input,select,textarea,table{
  .home-scoring-structure-grid{grid-template-columns:1fr!important;gap:12px!important}
 }
 
+
+
+/* 赛事管理：四大类别评分标准采用田字形 2×2 排版 */
+.criteria-editor-grid{
+ display:grid!important;
+ grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ gap:18px!important;
+ align-items:stretch!important;
+ width:100%!important;
+}
+.criteria-editor-grid>.criteria-editor-section{
+ min-width:0!important;
+ width:100%!important;
+ margin:0!important;
+ box-sizing:border-box!important;
+}
+.criteria-editor-grid .table-wrap{
+ width:100%!important;
+ overflow-x:auto!important;
+}
+.criteria-editor-grid table{width:100%!important}
+@media(max-width:700px){
+ .criteria-editor-grid{grid-template-columns:1fr!important;gap:12px!important}
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1322,10 +1347,12 @@ function renderCompetition(){
  </div>
  <div class="actions"><button class="btn btn-primary" onclick="saveComp()">保存比赛设置</button><button class="btn btn-danger" onclick="resetAll()">清除本机测试数据</button></div>
  </div>
- ${renderCriteriaEditorSection("personal","个人舞台赛")}
- ${renderCriteriaEditorSection("pairTeam","双人舞台赛")}
- ${renderCriteriaEditorSection("challenge","挑战赛")}
- ${renderCriteriaEditorSection("team","团体舞台赛")}
+ <div class="criteria-editor-grid">
+  ${renderCriteriaEditorSection("personal","个人舞台赛")}
+  ${renderCriteriaEditorSection("pairTeam","双人舞台赛")}
+  ${renderCriteriaEditorSection("challenge","挑战赛")}
+  ${renderCriteriaEditorSection("team","团体舞台赛")}
+ </div>
  <div class="card" style="margin-top:18px"><h2>🏆 比赛项目设置</h2>
  <p class="muted">可按每场比赛实际组别修改名称、新增或删除项目。保存后首页及各项名单、评审和成绩页面会同步使用最新项目。</p>
  <div class="competition-project-editor">
