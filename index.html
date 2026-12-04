@@ -452,6 +452,7 @@ function normalizeState(input){
  out.competition.criteria=Array.isArray(out.competition.criteria)&&out.competition.criteria.length>0?out.competition.criteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):base.competition.criteria.map(x=>[...x]);
  out.participants=Array.isArray(src.participants)?src.participants:base.participants;
  out.scores=Array.isArray(src.scores)?src.scores:[];
+ out.withdrawals=Array.isArray(src.withdrawals)?src.withdrawals:[];
  out.deductions=Array.isArray(src.deductions)?src.deductions:[];
  out.judges=Array.isArray(src.judges)?src.judges:[];
  out.judgeAssignments=Array.isArray(src.judgeAssignments)?src.judgeAssignments:[];
@@ -510,7 +511,8 @@ function deductionsFor(p,category){
  return state.deductions.filter(d=>d.participant===p&&(!d.category||d.category===target)).reduce((a,b)=>a+Number(b.amount),0);
 }
 function rawTotal(s){if(!s)return 0;if(Array.isArray(s.values))return s.values.reduce((a,v)=>a+Number(v||0),0);return criteria.reduce((a,[k])=>a+Number(s[k]||0),0)}
-function finalScore(j,p,category){const s=scoreFor(j,p);return s?rawTotal(s)-deductionsFor(p,category):null}
+function isWithdrawn(pid,category){return (state.withdrawals||[]).some(x=>x.p===pid&&x.category===category);}
+function finalScore(j,p,category){if(isWithdrawn(p,category))return null;const s=scoreFor(j,p);return s?rawTotal(s)-deductionsFor(p,category):null}
 function allFinal(p){return [1,2,3].map(j=>finalScore(j,p))}
 function avg(p){const a=allFinal(p).filter(x=>x!==null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
 function rankingsByJudge(j){
@@ -623,6 +625,7 @@ async function pushStateToCloud(){
  }catch(e){setSyncStatus("同步失败","error");console.error("Cloud push error",e)}
 }
 function handleScoreKeydown(e,input){
+ if(input.disabled)return;
  if(e.key!=="Enter" && e.key!=="ArrowDown" && e.key!=="ArrowUp") return;
  e.preventDefault();
  updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
@@ -1565,16 +1568,12 @@ function renderScoringTableCard(category,judgeId,judge){
      <tr>
       <th>队伍</th>
       <th>选手</th>
-      <th>技术难度<br><small>35</small></th>
-      <th>舞台效果<br><small>20</small></th>
-      <th>流畅度<br><small>20</small></th>
-      <th>创意<br><small>15</small></th>
-      <th>服装<br><small>10</small></th>
-      <th>总分</th>
+      ${criteria.map(([name,score])=>`<th>${esc(name)}<br><small>${Number(score)}</small></th>`).join("")}
+      <th>总分</th><th>弃赛</th>
      </tr>
     </thead>
     <tbody>
-     ${participants.length ? participants.map(p=>renderScoreRow(p,judgeId)).join("") : `<tr><td colspan="8" class="empty">这个比赛项目目前没有参赛选手</td></tr>`}
+     ${participants.length ? participants.map(p=>renderScoreRow(p,judgeId,category)).join("") : `<tr><td colspan="${criteria.length+4}" class="empty">这个比赛项目目前没有参赛选手</td></tr>`}
     </tbody>
    </table>
   </div>
@@ -1588,7 +1587,8 @@ function getScoreValue(judgeId,pid,criterionIndex){
  return [s.技术难度,s.舞台效果,s.流畅度,s.创意,s.服装][criterionIndex]??"";
 }
 
-function renderScoreRow(p,judgeId){
+function renderScoreRow(p,judgeId,category){
+ const withdrawn=isWithdrawn(p.id,category);
  const maxes=criteria.map(x=>Number(x[1]));
  const values=maxes.map((max,i)=>getScoreValue(judgeId,p.id,i));
  const total=values.reduce((a,v)=>a+(parseFloat(v)||0),0);
@@ -1597,13 +1597,15 @@ function renderScoreRow(p,judgeId){
   <td class="score-player-name">${esc(p.name||"")}</td>
   ${maxes.map((max,i)=>{
    const shown=values[i]===""||values[i]===null||values[i]===undefined?"":values[i];
-   return `<td class="score-input-cell"><input class="score-cell" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-max="${max}" data-jpid="${esc(judgeId)}-${esc(p.id)}" data-judge="${esc(judgeId)}" data-pid="${esc(p.id)}" data-index="${i}" value="${esc(String(shown))}" oninput="handleScoreInput(this)" onkeydown="handleScoreKeydown(event,this)" onchange="handleScoreChange(this)"></td>`;
+   return `<td class="score-input-cell"><input class="score-cell" ${withdrawn?"disabled":""} type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-max="${max}" data-jpid="${esc(judgeId)}-${esc(p.id)}" data-judge="${esc(judgeId)}" data-pid="${esc(p.id)}" data-index="${i}" value="${esc(String(shown))}" oninput="handleScoreInput(this)" onkeydown="handleScoreKeydown(event,this)" onchange="handleScoreChange(this)"></td>`;
   }).join("")}
-  <td class="row-total" id="total-${esc(judgeId)}-${esc(p.id)}">${total.toFixed(1)}</td>
+  <td class="row-total" id="total-${esc(judgeId)}-${esc(p.id)}">${withdrawn?"—":total.toFixed(1)}</td>
+  <td class="withdraw-cell"><input type="checkbox" aria-label="弃赛" ${withdrawn?"checked":""} onchange="toggleWithdrawal('${esc(p.id)}','${esc(category)}',this.checked)"></td>
  </tr>`;
 }
 
 function updateScore(judgeId,pid,index,value){
+ if(isWithdrawn(pid,state.activeScoringProject))return;
  const maxes=criteria.map(x=>Number(x[1]));
  let v=parseFloat(String(value).replace(/[^0-9.]/g,''));
  if(isNaN(v))v=0;
@@ -1617,6 +1619,16 @@ function updateScore(judgeId,pid,index,value){
  save();
  const totalEl=document.getElementById(`total-${judgeId}-${pid}`);
  if(totalEl) totalEl.textContent=s.values.reduce((a,x)=>a+(parseFloat(x)||0),0).toFixed(1);
+}
+
+function toggleWithdrawal(pid,category,checked){
+ state.withdrawals=state.withdrawals||[];
+ state.withdrawals=state.withdrawals.filter(x=>!(x.p===pid&&x.category===category));
+ if(checked)state.withdrawals.push({p:pid,category});
+ save();
+ renderScoringPage();
+ clearTimeout(cloudSaveTimer);
+ pushStateToCloud();
 }
 
 function handleScoreInput(input){
@@ -1642,10 +1654,12 @@ function updateRowTotalFromInput(input){
 }
 
 function handleScoreKeydown(e,input){
+ if(input.disabled)return;
  if(e.key!=="Enter" && e.key!=="ArrowDown" && e.key!=="ArrowUp") return;
  e.preventDefault();
  e.stopPropagation();
  updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value||0);
+ if(e.key==="Enter"){clearTimeout(cloudSaveTimer);pushStateToCloud();}
  focusScoreCell(input,e.key==="ArrowUp"?-1:1);
 }
 
@@ -1821,7 +1835,7 @@ function finalResultsProjectSheet(category){
  const judgeNames=judgeIds.map((id,i)=>state.judges?.find(j=>j.id===id)?.name||`评审${i+1}`);
  const scoreRows=people.map(p=>{
   const finals=judgeIds.map(id=>id?finalScore(id,p.id,category):null);
-  const rawTotals=judgeIds.map(id=>{const sc=id?scoreFor(id,p.id):null;return sc?rawTotal(sc):null});
+  const rawTotals=judgeIds.map(id=>{if(isWithdrawn(p.id,category))return null;const sc=id?scoreFor(id,p.id):null;return sc?rawTotal(sc):null});
   const available=finals.filter(v=>v!==null);
   const average=available.length?available.reduce((a,b)=>a+b,0)/available.length:null;
   const ranksByJudge=judgeIds.map((id,j)=>{
@@ -1902,7 +1916,7 @@ function exportFinalResultsExcel(){
  const judgeNames=judgeIds.map((id,i)=>state.judges?.find(j=>j.id===id)?.name||`评审${i+1}`);
  const rows=people.map(p=>{
   const finals=judgeIds.map(id=>id?finalScore(id,p.id,category):null);
-  const raw=judgeIds.map(id=>{const sc=id?scoreFor(id,p.id):null;return sc?rawTotal(sc):null});
+  const raw=judgeIds.map(id=>{if(isWithdrawn(p.id,category))return null;const sc=id?scoreFor(id,p.id):null;return sc?rawTotal(sc):null});
   const avgVals=finals.filter(v=>v!==null);
   const average=avgVals.length?avgVals.reduce((a,b)=>a+b,0)/avgVals.length:null;
   const ranks=judgeIds.map(id=>{
