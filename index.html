@@ -1959,12 +1959,6 @@ function renderStageControl(){
     <button class="btn" onclick="dispatchStageCommand('next')" ${!next|| (person&&!live.completed.includes(person.id))?"disabled":""}>➡ 下一位选手：${next?esc(next.name):"没有待上场选手"}</button>
    </div>
   </div>
-  <div class="stage-toolbar" style="margin:12px 0">
-   <select id="stageVoiceSelect" onchange="changeStageVoice(this.value)" aria-label="选择播报声音">
-    <option value="">系统默认中文声音</option>
-   </select>
-   <button class="btn" onclick="previewStageVoice()">🔈 试听声音</button>
-  </div>
   <div class="stage-summary"><b>当前筛选：</b>${esc(live.category||"未选择类别")} / ${esc(live.subProject||"未选择具体项目")}　<b>项目进度：</b>${completed} / ${list.length} 位完成</div>
   <div class="stage-queue">
    <h3 style="margin:14px 0 8px">📋 选手顺序</h3>
@@ -1972,6 +1966,12 @@ function renderStageControl(){
     <span>${i+1}. ${esc(p.name)}${stageMusicFor(p.id)?` <small>· ${esc(stageMusicFor(p.id).name)}</small>`:` <small>· 未分配音乐</small>`}</span>
     <span>${(live.completed||[]).includes(p.id)?"已完成":p.id===live.currentPid?"当前选手":"待上场"}</span>
    </div>`).join("")||`<div class="empty">这个项目没有选手。</div>`}
+  </div>
+  <div class="stage-toolbar" style="margin:12px 0">
+   <select id="stageVoiceSelect" onchange="changeStageVoice(this.value)" aria-label="选择播报声音">
+    <option value="">系统默认中文声音</option>
+   </select>
+   <button class="btn" onclick="previewStageVoice()">🔈 试听声音</button>
   </div>
   <div class="stage-voice-settings card" style="margin-top:12px;padding:14px">
    <b>🎚️ 播报情绪与语气（免费系统语音）</b>
