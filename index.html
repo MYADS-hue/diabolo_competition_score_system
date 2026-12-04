@@ -1715,8 +1715,40 @@ function stageSubProjectOptions(){
 function stageParticipants(){
  const cat=state.liveShow?.category||"",sub=state.liveShow?.subProject||"";
  if(!cat||!sub)return [];
- return state.participants.filter(p=>participantProjects(p).includes(sub));
+ const base=state.participants.filter(p=>participantProjects(p).includes(sub));
+ const key=stageOrderKey();
+ const saved=state.liveShow.orderByProject?.[key]||[];
+ if(!saved.length)return base;
+ const rank=new Map(saved.map((id,i)=>[id,i]));
+ return [...base].sort((a,b)=>(rank.has(a.id)?rank.get(a.id):999999)-(rank.has(b.id)?rank.get(b.id):999999));
 }
+function stageOrderKey(){return `${state.liveShow?.category||""}::${state.liveShow?.subProject||""}`;}
+let draggedStagePid="";
+function reorderStageParticipant(pid,targetPid){
+ if(!pid||!targetPid||pid===targetPid)return;
+ const list=stageParticipants().map(p=>p.id);
+ const from=list.indexOf(pid),to=list.indexOf(targetPid);
+ if(from<0||to<0)return;
+ list.splice(to,0,list.splice(from,1)[0]);
+ state.liveShow.orderByProject=state.liveShow.orderByProject||{};
+ state.liveShow.orderByProject[stageOrderKey()]=list;
+ save();renderStageControl();
+}
+function selectStageParticipant(pid){
+ if(state.liveShow.status==="playing"||state.liveShow.status==="paused"){
+  alert("音乐播放或暂停期间不能切换选手，请先停止音乐。");return;
+ }
+ if(state.liveShow.currentPid&&!((state.liveShow.completed||[]).includes(state.liveShow.currentPid))&&state.liveShow.status!=="waiting"&&state.liveShow.status!=="stopped"){
+  alert("请先确认当前选手比赛结束，才可以切换选手。");return;
+ }
+ state.liveShow.currentPid=pid;state.liveShow.status="waiting";
+ state.liveShow.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"select",pid,at:new Date().toISOString()};
+ save();renderStageControl();
+}
+function onStageQueueDragStart(event,pid){draggedStagePid=pid;event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",pid);}
+function onStageQueueDragOver(event){event.preventDefault();event.dataTransfer.dropEffect="move";}
+function onStageQueueDrop(event,targetPid){event.preventDefault();const pid=event.dataTransfer.getData("text/plain")||draggedStagePid;draggedStagePid="";reorderStageParticipant(pid,targetPid);}
+
 function liveCategoryName(){return state.liveShow?.category||"比赛项目";}
 function stageCurrentParticipant(){
  return state.participants.find(p=>p.id===state.liveShow?.currentPid)||null;
@@ -1943,6 +1975,12 @@ function renderStageControl(){
    <div class="stage-name">${person?esc(person.name):"尚未选择选手"}</div>
    <div class="stage-status" id="stageStatusLabel">${stageStatusLabel(live.status)}</div>
    <div class="stage-status">${person&&music?`🎵 ${esc(music.name)}`:person?"⚠️ 尚未分配音乐":"请先选择比赛项目"}</div>
+   <div class="stage-toolbar" style="margin:10px 0">
+    <select onchange="selectStageParticipant(this.value)" ${!list.length?"disabled":""} aria-label="快速选择选手">
+     <option value="">快速选择本项目选手</option>
+     ${list.map((p,i)=>`<option value="${esc(p.id)}" ${p.id===live.currentPid?"selected":""}>${i+1}. ${esc(p.name)}${(live.completed||[]).includes(p.id)?"（已完成）":""}</option>`).join("")}
+    </select>
+   </div>
    <div class="stage-progress"><div id="stageProgressFill"></div></div>
    <div class="stage-status" id="stageTimeLabel">00:00 / 00:00</div>
    <div class="stage-controls">
@@ -1961,9 +1999,10 @@ function renderStageControl(){
   </div>
   <div class="stage-summary"><b>当前筛选：</b>${esc(live.category||"未选择类别")} / ${esc(live.subProject||"未选择具体项目")}　<b>项目进度：</b>${completed} / ${list.length} 位完成</div>
   <div class="stage-queue">
-   <h3 style="margin:14px 0 8px">📋 选手顺序</h3>
-   ${list.map((p,i)=>`<div class="stage-queue-item ${p.id===live.currentPid?"current":""} ${(live.completed||[]).includes(p.id)?"done":""}">
-    <span>${i+1}. ${esc(p.name)}${stageMusicFor(p.id)?` <small>· ${esc(stageMusicFor(p.id).name)}</small>`:` <small>· 未分配音乐</small>`}</span>
+   <h3 style="margin:14px 0 4px">📋 选手顺序</h3>
+   <small style="color:#88796d">可拖动选手调整出场顺序；点击选手可快速切换当前选手。</small>
+   ${list.map((p,i)=>`<div class="stage-queue-item ${p.id===live.currentPid?"current":""} ${(live.completed||[]).includes(p.id)?"done":""}" draggable="true" ondragstart="onStageQueueDragStart(event,'${esc(p.id)}')" ondragover="onStageQueueDragOver(event)" ondrop="onStageQueueDrop(event,'${esc(p.id)}')" onclick="selectStageParticipant('${esc(p.id)}')" style="cursor:grab">
+    <span>☰ ${i+1}. ${esc(p.name)}${stageMusicFor(p.id)?` <small>· ${esc(stageMusicFor(p.id).name)}</small>`:` <small>· 未分配音乐</small>`}</span>
     <span>${(live.completed||[]).includes(p.id)?"已完成":p.id===live.currentPid?"当前选手":"待上场"}</span>
    </div>`).join("")||`<div class="empty">这个项目没有选手。</div>`}
   </div>
