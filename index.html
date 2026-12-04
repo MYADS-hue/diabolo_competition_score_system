@@ -491,9 +491,12 @@ function migrateParticipants(){
 
 
 function scoreFor(j,p){return state.scores.find(s=>(s.j===j&&s.p===p)||(s.judge===j&&s.participant===p))}
-function deductionsFor(p){return state.deductions.filter(d=>d.participant===p).reduce((a,b)=>a+Number(b.amount),0)}
+function deductionsFor(p,category){
+ const target=category||participantPrimaryCategory(participant(p));
+ return state.deductions.filter(d=>d.participant===p&&(!d.category||d.category===target)).reduce((a,b)=>a+Number(b.amount),0);
+}
 function rawTotal(s){if(!s)return 0;if(Array.isArray(s.values))return s.values.reduce((a,v)=>a+Number(v||0),0);return criteria.reduce((a,[k])=>a+Number(s[k]||0),0)}
-function finalScore(j,p){const s=scoreFor(j,p);return s?rawTotal(s)-deductionsFor(p):null}
+function finalScore(j,p,category){const s=scoreFor(j,p);return s?rawTotal(s)-deductionsFor(p,category):null}
 function allFinal(p){return [1,2,3].map(j=>finalScore(j,p))}
 function avg(p){const a=allFinal(p).filter(x=>x!==null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
 function rankingsByJudge(j){
@@ -540,6 +543,7 @@ const competitionGroups=[
 const competitionCategories=competitionGroups.flatMap(g=>g.items);
 
 migrateParticipants();
+(state.deductions||[]).forEach(d=>{if(!d.category){const person=participant(d.participant);d.category=person?participantPrimaryCategory(person):"";}});
 
 async function initCloudSync(){
  if(!SUPABASE_CONFIG.url || !SUPABASE_CONFIG.anonKey){
@@ -1597,11 +1601,24 @@ function focusScoreCell(input,direction=1){
 
 function renderDeductions(){
  pageTitle("失误扣分");
- document.getElementById("content").innerHTML=`<div class="card"><h2>⚠️ 统一失误扣分记录</h2><div class="notice">失误扣分独立于五项评分，由统一扣分记录处理。每次可扣0.5分或1分，无上限；同一失误不会因为有3位评审而重复扣3次。</div>
- <div class="row" style="margin-top:16px"><div class="field"><label>参赛者 / 队伍</label><select id="dp">${state.participants.map(p=>`<option value="${esc(p.id)}">${esc(p.id)} · ${esc(p.name)}</option>`).join("")}</select></div><div class="field"><label>失误类型 / 备注</label><input id="dnote" placeholder="例如：掉铃、器材失误"></div><div class="field"><label>扣分</label><select id="dam"><option value="0.5">0.5 分</option><option value="1">1 分</option></select></div><div style="align-self:end"><button class="btn btn-amber" onclick="addDeduction()">＋记录失误</button></div></div></div>
- <div class="card"><h2>失误记录</h2><table><thead><tr><th>参赛者</th><th>备注</th><th>扣分</th><th>操作</th></tr></thead><tbody>${state.deductions.length?state.deductions.map((d,i)=>`<tr><td>${esc(participant(d.participant)?.id)} · ${esc(participant(d.participant)?.name)}</td><td>${esc(d.note||"—")}</td><td class="pill pill-red">-${Number(d.amount).toFixed(1)}</td><td><button class="btn btn-danger" onclick="removeDeduction(${i})">删除</button></td></tr>`).join(""):`<tr><td colspan="4" class="empty">暂无失误记录</td></tr>`}</tbody></table></div>`;
+ const category=state.activeDeductionCategory||"";
+ const people=category?state.participants.filter(p=>participantInCategory(p,category)):[];
+ const validIds=new Set(people.map(p=>p.id));
+ const records=category?state.deductions.map((d,i)=>({...d,_index:i})).filter(d=>d.category===category&&validIds.has(d.participant)):[];
+ const options=competitionGroups.map(g=>`<optgroup label="${esc(g.name)}">${g.items.map(c=>`<option value="${esc(c)}" ${c===category?"selected":""}>${esc(c)}</option>`).join("")}</optgroup>`).join("");
+ document.getElementById("content").innerHTML=`
+ <div class="card"><h2>⚠️ 统一失误扣分记录</h2><div class="notice">先选择比赛项目，再从该项目的参赛选手名单中选择选手。扣分只归属于当前项目，不会影响同一选手参加的其他项目。</div>
+ <div class="row" style="margin-top:16px;align-items:end">
+  <div class="field"><label>① 选择比赛项目</label><select id="deductionCategory" onchange="selectDeductionCategory(this.value)"><option value="">请选择项目</option>${options}</select></div>
+  <div class="field"><label>② 选择该项目选手</label><select id="dp" ${category?"":"disabled"}><option value="">${category?"请选择选手":"请先选择比赛项目"}</option>${people.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></div>
+  <div class="field"><label>失误类型 / 备注</label><input id="dnote" placeholder="例如：掉铃、器材失误" ${category?"":"disabled"}></div>
+  <div class="field"><label>扣分</label><select id="dam" ${category?"":"disabled"}><option value="0.5">0.5 分</option><option value="1">1 分</option></select></div>
+  <div style="align-self:end"><button class="btn btn-amber" onclick="addDeduction()" ${category?"":"disabled"}>＋记录失误</button></div>
+ </div></div>
+ <div class="card"><h2>失误记录 ${category?`— ${esc(category)}`:""}</h2><table><thead><tr><th>选手</th><th>备注</th><th>扣分</th><th>操作</th></tr></thead><tbody>${!category?`<tr><td colspan="4" class="empty">请先选择比赛项目</td></tr>`:records.length?records.map(d=>`<tr><td>${esc(participant(d.participant)?.name||"—")}</td><td>${esc(d.note||"—")}</td><td class="pill pill-red">-${Number(d.amount).toFixed(1)}</td><td><button class="btn btn-danger" onclick="removeDeduction(${d._index})">删除</button></td></tr>`).join(""):`<tr><td colspan="4" class="empty">这个项目暂无失误记录</td></tr>`}</tbody></table></div>`;
 }
-function addDeduction(){const p=document.getElementById("dp").value,n=document.getElementById("dnote").value.trim(),a=Number(document.getElementById("dam").value);state.deductions.push({participant:p,note:n,amount:a});save();renderDeductions()}
+function selectDeductionCategory(category){state.activeDeductionCategory=category||"";save();renderDeductions()}
+function addDeduction(){const category=state.activeDeductionCategory||"";const p=document.getElementById("dp")?.value||"";if(!category||!p)return;const n=document.getElementById("dnote").value.trim(),a=Number(document.getElementById("dam").value);state.deductions.push({participant:p,category,note:n,amount:a});save();renderDeductions()}
 function removeDeduction(i){state.deductions.splice(i,1);save();renderDeductions()}
 function renderAverage(){
  pageTitle("平均法");
@@ -1620,7 +1637,7 @@ function renderJudgeOverviewSheet(category,judge,index){
  const judgeName=judge?.name||`评审${index}`;
  const header=criteria.map(([name,weight])=>`<th class="judge-sheet-criteria-head">${esc(name)}<small>${Number(weight)}%</small></th>`).join("");
  // 每张表只按当前评审自己的最终得分计算平均分显示及排名，不混合其他评审的数据。
- const judgeRows=people.map(p=>({id:p.id,value:finalScore(judgeId,p.id)})).filter(x=>x.value!==null).sort((a,b)=>b.value-a.value);
+ const judgeRows=people.map(p=>({id:p.id,value:finalScore(judgeId,p.id,category)})).filter(x=>x.value!==null).sort((a,b)=>b.value-a.value);
  const judgeRanks=new Map();
  let previous=null,rank=0;
  judgeRows.forEach((item,index)=>{
@@ -1635,7 +1652,7 @@ function renderJudgeOverviewSheet(category,judge,index){
    return v===""||v===null||v===undefined?"—":Number(v).toFixed(1).replace(/\.0$/ ,"");
   });
   const raw=score?rawTotal(score):null;
-  const deduction=deductionsFor(p);
+  const deduction=deductionsFor(p,category);
   const final=raw===null?null:raw-deduction;
   const judgeAverage=finalScore(judgeId,p.id);
   const judgeRank=judgeRanks.get(p.id);
@@ -1712,26 +1729,26 @@ function finalResultsProjectSheet(category){
  const judgeIds=[0,1,2].map(i=>assignment?.judges?.[i]||"");
  const judgeNames=judgeIds.map((id,i)=>state.judges?.find(j=>j.id===id)?.name||`评审${i+1}`);
  const scoreRows=people.map(p=>{
-  const finals=judgeIds.map(id=>id?finalScore(id,p.id):null);
+  const finals=judgeIds.map(id=>id?finalScore(id,p.id,category):null);
   const rawTotals=judgeIds.map(id=>{const sc=id?scoreFor(id,p.id):null;return sc?rawTotal(sc):null});
   const available=finals.filter(v=>v!==null);
   const average=available.length?available.reduce((a,b)=>a+b,0)/available.length:null;
   const ranksByJudge=judgeIds.map((id,j)=>{
    if(!id)return null;
-   const ranked=people.map(person=>({id:person.id,score:finalScore(id,person.id)})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
+   const ranked=people.map(person=>({id:person.id,score:finalScore(id,person.id,category)})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
    const pos=ranked.findIndex(x=>x.id===p.id);
    if(pos<0)return null;
    return ranked.findIndex(x=>x.score===ranked[pos].score)+1;
   });
   const rankAverage=average===null?null:people.map(person=>{
-   const vals=judgeIds.map(id=>id?finalScore(id,person.id):null).filter(v=>v!==null);
+   const vals=judgeIds.map(id=>id?finalScore(id,person.id,category):null).filter(v=>v!==null);
    return {id:person.id,score:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null};
   }).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
   const avgPos=rankAverage.findIndex(x=>x.id===p.id);
   const averageRank=avgPos<0?null:rankAverage.findIndex(x=>x.score===rankAverage[avgPos].score)+1;
   const ranksComplete=ranksByJudge.every(v=>v!==null);
   const seatSum=ranksComplete?ranksByJudge.reduce((a,b)=>a+b,0):null;
-  const deduction=deductionsFor(p);
+  const deduction=deductionsFor(p,category);
   return {p,finals,rawTotals,average,averageRank,ranksByJudge,seatSum,deduction,other:0,firsts:ranksByJudge.filter(v=>v===1).length};
  });
  const seatSorted=scoreRows.filter(r=>r.seatSum!==null).slice().sort((a,b)=>a.seatSum-b.seatSum||(b.average??-1)-(a.average??-1)||b.firsts-a.firsts);
@@ -1744,9 +1761,7 @@ function finalResultsProjectSheet(category){
   return `<tr>
    <td>${i+1}</td><td class="final-result-name">${esc(r.p.team||r.p.name||'')}</td>
    ${r.rawTotals.map(v=>`<td class="score-group-a">${fmt(v)}</td>`).join('')}
-   <td class="score-group-a final-result-average">${r.average===null?'—':r.average.toFixed(2)}</td><td class="score-group-a">${r.averageRank??'—'}</td>
    ${r.ranksByJudge.map(v=>`<td class="score-group-b">${v??'—'}</td>`).join('')}
-   <td class="score-group-b">${r.seatSum??'—'}</td><td class="score-group-b">${rank??'—'}</td>
    <td>${r.deduction.toFixed(1)}</td><td>${r.other.toFixed(1)}</td>
    <td class="final-result-rank">${rank??'—'}</td>
   </tr>`;
@@ -1755,9 +1770,9 @@ function finalResultsProjectSheet(category){
   <div class="final-result-heading"><div><h2>${esc(state.competition?.name||'DPC 2026 全柔中小学扯铃竞技交流赛')}</h2><div>比赛组别：${esc(category)}</div></div><div class="final-result-judges"><b>裁判</b>${judgeNames.map((n,i)=>`<span>裁判${i+1}：${esc(n)}</span>`).join('')}</div></div>
   <div class="final-result-table-wrap"><table class="final-result-table">
    <thead>
-    <tr><th rowspan="2">No</th><th rowspan="2">学校 / 队伍</th><th colspan="3" class="score-group-a">裁判总分</th><th colspan="2" class="score-group-a">总分平均法</th><th colspan="3" class="score-group-b">裁判名次</th><th colspan="2" class="score-group-b">席次法</th><th colspan="2">扣分制</th><th rowspan="2">最终名次</th></tr>
-    <tr><th class="score-group-a-sub">一</th><th class="score-group-a-sub">二</th><th class="score-group-a-sub">三</th><th class="score-group-a-sub">平均</th><th class="score-group-a-sub">排名</th><th class="score-group-b-sub">一</th><th class="score-group-b-sub">二</th><th class="score-group-b-sub">三</th><th class="score-group-b-sub">总积分</th><th class="score-group-b-sub">排名</th><th>失误扣分</th><th>其他</th></tr>
-   </thead><tbody>${rows||`<tr><td colspan="15" class="empty">这个项目目前没有参赛选手</td></tr>`}</tbody>
+    <tr><th rowspan="2">No</th><th rowspan="2">选手 / 队伍</th><th colspan="3" class="score-group-a">裁判总分</th><th colspan="3" class="score-group-b">裁判名次</th><th colspan="2">扣分制</th><th rowspan="2">最终名次</th></tr>
+    <tr><th class="score-group-a-sub">一</th><th class="score-group-a-sub">二</th><th class="score-group-a-sub">三</th><th class="score-group-b-sub">一</th><th class="score-group-b-sub">二</th><th class="score-group-b-sub">三</th><th>失误扣分</th><th>其他</th></tr>
+   </thead><tbody>${rows||`<tr><td colspan="11" class="empty">这个项目目前没有参赛选手</td></tr>`}</tbody>
   </table></div>
  </section>`;
 }
@@ -1775,7 +1790,7 @@ function renderResults(){
  }).join("");
  const sheet=activeGroup&&activeCategory?finalResultsProjectSheet(activeCategory):`<div class="card"><div class="empty">请先从上方选择比赛类别及项目，系统会自动汇总该项目的全部成绩。</div></div>`;
  document.getElementById("content").innerHTML=`
-  <div class="card final-result-controls"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>🏆 最终成绩</h2><div class="muted">根据评审评分、平均法、席次法及扣分记录自动汇总；本页面只供查看与打印。</div></div><button class="btn btn-secondary" onclick="window.print()">🖨️ 打印最终成绩</button></div></div>
+  <div class="card final-result-controls"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>🏆 最终成绩</h2><div class="muted">汇总三位评审评分、各评审排名及该项目失误扣分；本页面只供查看与打印。</div></div><button class="btn btn-secondary" onclick="window.print()">🖨️ 打印最终成绩</button></div></div>
   <div class="card" style="margin-top:18px"><h2>选择比赛项目</h2><div class="final-result-filters">${filters}</div></div>
   <div class="final-result-content">${sheet}</div>`;
 }
