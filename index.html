@@ -1671,7 +1671,8 @@ function updateScore(judgeId,pid,index,value){
  const isFilled=raw!=="";
  let v=parseFloat(raw.replace(/[^0-9.]/g,''));
  if(isNaN(v))v=0;
- v=Math.max(0,Math.min(maxes[index],v));
+ // Reject invalid values; do not silently clamp them to the maximum.
+ if(v<0 || v>maxes[index] || !Number.isFinite(v)) return false;
  v=Math.round(v*2)/2;
  let s=state.scores.find(x=>x.j===judgeId&&x.p===pid);
  if(!s){s={j:judgeId,p:pid,values:Array(maxes.length).fill(""),filled:Array(maxes.length).fill(false)};state.scores.push(s);}
@@ -1684,6 +1685,7 @@ function updateScore(judgeId,pid,index,value){
  save();
  const totalEl=document.getElementById(`total-${judgeId}-${pid}`);
  if(totalEl) totalEl.textContent=s.values.reduce((a,x)=>a+(parseFloat(x)||0),0).toFixed(1);
+ return true;
 }
 
 function toggleWithdrawal(pid,category,checked){
@@ -1703,15 +1705,25 @@ function handleScoreInput(input){
  if(raw!==input.value) input.value=raw;
  const max=Number(input.dataset.max);
  const num=raw.trim()===""?null:Number(raw);
- const invalid=num!==null && Number.isFinite(num) && num>max;
+ const invalid=num!==null && (!Number.isFinite(num) || num<0 || num>max);
  input.classList.toggle("score-invalid",invalid);
  input.title=invalid?`输入错误：此项最高 ${max} 分，请修改后再继续。`:"";
  updateRowTotalFromInput(input);
 }
 
 function handleScoreChange(input){
- const value=String(input.value).trim();
- updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),value);
+ const raw=String(input.value).trim();
+ const max=Number(input.dataset.max);
+ const value=raw===""?null:Number(raw);
+ if(value!==null && (!Number.isFinite(value) || value<0 || value>max)){
+  input.classList.add("score-invalid");
+  input.title=`输入错误：此项最高 ${max} 分，请修改后再继续。`;
+  return false;
+ }
+ input.classList.remove("score-invalid");
+ input.title="";
+ updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),raw);
+ return true;
 }
 
 function updateRowTotalFromInput(input){
@@ -1729,7 +1741,7 @@ function handleScoreKeydown(e,input){
  const raw=String(input.value).trim();
  const value=raw===""?null:Number(raw);
  const max=Number(input.dataset.max);
- if(value!==null && (!Number.isFinite(value) || value>max)){
+ if(value!==null && (!Number.isFinite(value) || value<0 || value>max)){
   input.classList.add("score-invalid");
   input.title=`输入错误：此项最高 ${max} 分，请修改后再继续。`;
   e.preventDefault();
