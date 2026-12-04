@@ -1696,12 +1696,18 @@ function ensureStageAudio(){
  }
  return stageAudio;
 }
-function stageCategoryOptions(){
- return [...new Set(state.participants.flatMap(p=>participantProjects(p)))].filter(Boolean);
-}
+const STAGE_MAIN_CATEGORIES=["个人舞台赛","双人舞台赛","挑战赛","团体舞台赛"];
+function stageCategoryOptions(){return STAGE_MAIN_CATEGORIES;}
 function stageParticipants(){
  const cat=state.liveShow?.category||"";
- return state.participants.filter(p=>!cat||participantInCategory(p,cat));
+ if(!cat)return [];
+ const aliases={
+  "个人舞台赛":["个人舞台赛","个人赛"],
+  "双人舞台赛":["双人舞台赛","双人赛"],
+  "挑战赛":["挑战赛"],
+  "团体舞台赛":["团体舞台赛","团体赛"]
+ }[cat]||[cat];
+ return state.participants.filter(p=>participantProjects(p).some(c=>aliases.some(a=>String(c).includes(a))));
 }
 function liveCategoryName(){return state.liveShow?.category||"比赛项目";}
 function stageCurrentParticipant(){
@@ -1711,6 +1717,10 @@ function stageNextParticipant(){
  const list=stageParticipants(),done=state.liveShow.completed||[];
  const idx=list.findIndex(p=>p.id===state.liveShow.currentPid);
  return list.slice(Math.max(0,idx+1)).find(p=>!done.includes(p.id))||list.find(p=>!done.includes(p.id)&&p.id!==state.liveShow.currentPid)||null;
+}
+function stagePreviousParticipant(){
+ const list=stageParticipants(),idx=list.findIndex(p=>p.id===state.liveShow.currentPid);
+ return idx>0?list[idx-1]:null;
 }
 function stageMusicFor(pid){
  const mid=state.participantMusicAssignments?.[pid];
@@ -1732,11 +1742,32 @@ function updateStageProgress(){
  if(time)time.textContent=`${formatStageTime(stageAudio.currentTime)} / ${formatStageTime(duration)}`;
 }
 function formatStageTime(s){if(!Number.isFinite(s))return"00:00";return `${String(Math.floor(s/60)).padStart(2,"0")}:${String(Math.floor(s%60)).padStart(2,"0")}`;}
+let selectedStageVoiceName=localStorage.getItem("stageVoiceName")||"";
+function stageVoices(){
+ if(!("speechSynthesis" in window))return [];
+ return window.speechSynthesis.getVoices().filter(v=>/^zh/i.test(v.lang)||/chinese|中文|普通话|mandarin/i.test(v.name));
+}
+function updateStageVoiceOptions(){
+ const sel=document.getElementById("stageVoiceSelect");if(!sel)return;
+ const voices=stageVoices();
+ sel.innerHTML='<option value="">系统默认中文声音</option>'+voices.map(v=>`<option value="${esc(v.name)}">${esc(v.name)}（${esc(v.lang)}）</option>`).join("");
+ if(voices.some(v=>v.name===selectedStageVoiceName))sel.value=selectedStageVoiceName;
+ else sel.value="";
+}
+function changeStageVoice(name){
+ selectedStageVoiceName=name||"";
+ localStorage.setItem("stageVoiceName",selectedStageVoiceName);
+}
+function previewStageVoice(){
+ stageSpeak("您好，现场播报声音试听。");
+}
 function stageSpeak(text,onDone){
  if(!("speechSynthesis" in window)){alert("此浏览器不支持中文语音播报。");return;}
  window.speechSynthesis.cancel();
  const utterance=new SpeechSynthesisUtterance(String(text||""));
  utterance.lang="zh-CN";utterance.rate=0.9;utterance.pitch=1;
+ const voice=stageVoices().find(v=>v.name===selectedStageVoiceName);
+ if(voice){utterance.voice=voice;utterance.lang=voice.lang||"zh-CN";}
  if(typeof onDone==="function")utterance.onend=onDone;
  window.speechSynthesis.speak(utterance);
 }
@@ -1788,6 +1819,15 @@ function dispatchStageCommand(command){
   if(!(live.completed||[]).includes(p.id))live.completed.push(p.id);
   live.status="finished";
   live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"finish",pid:p.id,at:new Date().toISOString()};
+  save();renderStageControl();return;
+ }
+ if(command==="previous"){
+  const previous=stagePreviousParticipant();
+  if(!previous){alert("目前已经是这个项目的第一位选手。");return;}
+  const audio=ensureStageAudio();audio.pause();audio.currentTime=0;
+  if("speechSynthesis" in window)window.speechSynthesis.cancel();
+  live.currentPid=previous.id;live.status="waiting";
+  live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"select",pid:previous.id,at:new Date().toISOString()};
   save();renderStageControl();return;
  }
  if(command==="next"){
@@ -1846,6 +1886,10 @@ function renderStageControl(){
     <option value="">请选择比赛项目</option>
     ${categoryOptions.map(c=>`<option value="${esc(c)}" ${live.category===c?"selected":""}>${esc(c)}</option>`).join("")}
    </select>
+   <select id="stageVoiceSelect" onchange="changeStageVoice(this.value)" aria-label="选择播报声音">
+    <option value="">系统默认中文声音</option>
+   </select>
+   <button class="btn" onclick="previewStageVoice()">🔈 试听声音</button>
   </div>
   <div class="stage-current">
    <div class="stage-status">当前上场选手</div>
@@ -1863,7 +1907,8 @@ function renderStageControl(){
     <button class="btn" onclick="dispatchStageCommand('resume')">▶ 继续</button>
     <button class="btn btn-danger" onclick="dispatchStageCommand('stop')">⏹ 停止</button>
     <button class="btn btn-primary wide" onclick="dispatchStageCommand('finish')" ${!person||live.completed.includes(person.id)?"disabled":""}>✓ 确定比赛结束</button>
-    <button class="btn wide" onclick="dispatchStageCommand('next')" ${!next|| (person&&!live.completed.includes(person.id))?"disabled":""}>➡ 下一位选手：${next?esc(next.name):"没有待上场选手"}</button>
+    <button class="btn" onclick="dispatchStageCommand('previous')" ${!stagePreviousParticipant()?"disabled":""}>⬅ 上一位选手：${stagePreviousParticipant()?esc(stagePreviousParticipant().name):"无"}</button>
+    <button class="btn" onclick="dispatchStageCommand('next')" ${!next|| (person&&!live.completed.includes(person.id))?"disabled":""}>➡ 下一位选手：${next?esc(next.name):"没有待上场选手"}</button>
    </div>
   </div>
   <div class="stage-summary"><b>项目进度：</b>${completed} / ${list.length} 位完成</div>
@@ -1875,6 +1920,8 @@ function renderStageControl(){
   </div>
  </div>`;
  updateStageProgress();
+ updateStageVoiceOptions();
+ if("speechSynthesis" in window)window.speechSynthesis.onvoiceschanged=updateStageVoiceOptions;
 }
 function renderParticipants(){
  pageTitle("选手完整名单");
