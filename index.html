@@ -1236,7 +1236,7 @@ function renderScoringEntry(){
     </div>
 
     <div class="scoring-entry-block">
-     <div class="scoring-entry-title">① Filter 评审</div>
+     <div class="scoring-entry-title">① 评审</div>
      <div class="field" style="max-width:520px;margin-top:12px">
       <label>选择评审</label>
       <select id="scoringJudgeSelect" onchange="selectScoringJudge(this.value)">
@@ -1269,7 +1269,7 @@ function renderScoringEntry(){
     <div class="scoring-entry-divider"></div>
 
     <div class="scoring-entry-block">
-     <div class="scoring-entry-title">② Filter 项目</div>
+     <div class="scoring-entry-title">② 比赛项目</div>
      <div class="field" style="max-width:520px;margin-top:12px">
       <label>选择项目</label>
       <select id="scoringDirectProjectSelect" onchange="openDirectProjectScoring(this.value)">
@@ -1311,7 +1311,7 @@ function renderScoringProjectPicker(judge){
   <div class="card" style="margin-top:18px">
    <div class="scoring-title-row">
     <div>
-     <h2>① Filter 评审</h2>
+     <h2>① 评审</h2>
      <div class="muted">评审：<strong>${esc(judge.name)}</strong></div>
     </div>
     <span class="assigned-count">${assigned.length} 个项目</span>
@@ -1413,7 +1413,7 @@ function renderScoringPage(){
   return;
  }
 
- // 由「② Filter 项目」进入时，如果尚未指定评审，在评分页面选择该项目的评审。
+ // 由「② 比赛项目」进入时，如果尚未指定评审，在评分页面选择该项目的评审。
  if(!judge){
   document.getElementById("content").innerHTML=`
    <div class="scoring-page">
@@ -1424,7 +1424,7 @@ function renderScoringPage(){
      </div>
      <div class="scoring-title-row">
       <div>
-       <div class="scoring-project-label">② Filter 项目 → 评分表</div>
+       <div class="scoring-project-label">② 比赛项目 → 评分表</div>
        <h2 style="margin:6px 0">${esc(category)}</h2>
        <div class="muted">请选择要进行评分的评审。</div>
       </div>
