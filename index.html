@@ -559,6 +559,8 @@ html,body,button,input,select,textarea,table{
 }
 
 /* 选手完整名单：点击项目后的详情内容整体居中 */
+.participant-row-actions{white-space:nowrap}
+.participant-row-actions .btn{margin:2px}
 .participant-detail-card{max-width:1100px!important;margin-left:auto!important;margin-right:auto!important}
 .participant-detail-card .list-section-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;text-align:center;gap:16px}
 .participant-detail-card .list-section-head>div:first-child{width:100%;text-align:center}
@@ -2189,7 +2191,10 @@ function renderParticipants(){
        ? list.map(p=>`<tr>
           <td>${esc(p.isPair?p.pairId:(p.team||""))}</td>
           <td>${p.isPair?(p.members||[]).map(m=>esc(m.name||"")).join("&nbsp;&nbsp;&nbsp;"):esc(p.displayName||p.name||"")}</td>
-          <td><button class="btn btn-small" onclick="${p.isPair?`editPairEntry('${esc(active)}','${esc(p.pairId)}')`:`editParticipant('${esc((p.members||[p])[0].id)}')`} ">修改</button></td>
+          <td class="participant-row-actions">
+           <button class="btn btn-small" onclick="${p.isPair?`editPairEntry('${esc(active)}','${esc(p.pairId)}')`:`editParticipant('${esc((p.members||[p])[0].id)}')`}">修改</button>
+           <button class="btn btn-small btn-danger" onclick="${p.isPair?`deletePairEntry('${esc(active)}','${esc(p.pairId)}')`:`deleteParticipant('${esc((p.members||[p])[0].id)}')`}">删除</button>
+          </td>
          </tr>`).join("")
        : `<tr><td colspan="2" class="empty">这个项目目前没有参赛选手</td></tr>`
       }
@@ -2397,6 +2402,26 @@ function savePairEntry(category,oldPairId,id1,id2){
  save();clearFormDirty();renderParticipants();
 }
 function editParticipant(id){openParticipantForm(id)}
+
+function deletePairEntry(category,pairId){
+ const entry=getCompetitionEntries(category).find(x=>x.isPair&&String(x.pairId)===String(pairId));
+ if(!entry||!entry.members?.length)return;
+ const names=entry.members.map(m=>m.name||"").join("、");
+ if(!confirm(`确定删除「${pairId}」组合（${names}）在这个双人赛项目的参赛资料吗？\\n\\n两位选手的个人资料及其他比赛项目不会删除。`))return;
+ const ids=new Set(entry.members.map(m=>m.id));
+ // Remove this pair's participation only; preserve each participant's other events.
+ state.participants=state.participants.map(p=>{
+  if(!ids.has(p.id))return p;
+  if(p.doubleCategory===category){
+   p.doubleCategory="";
+   p.doublePairId="";
+  }
+  return p;
+ }).filter(p=>p.personalCategory||p.doubleCategory||p.teamCategory||(p.categories||[]).length||p.name||p.team||p.phone);
+ state.scores=(state.scores||[]).filter(x=>!ids.has(x.p)||x.category!==category);
+ state.deductions=(state.deductions||[]).filter(x=>!ids.has(x.p)||x.category!==category);
+ save();renderParticipants();
+}
 
 function deleteParticipant(id){
  const p=state.participants.find(x=>x.id===id); if(!p)return;
