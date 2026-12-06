@@ -1026,6 +1026,20 @@ html,body,button,input,select,textarea,table{
 .auth-card button{width:100%;padding:12px;border:0;border-radius:9px;background:#1d4770;color:#fff;font-size:16px;font-weight:700;margin-top:16px;cursor:pointer}
 .auth-card button.secondary{background:#edf1f6;color:#26364b;margin-top:9px}.auth-message{min-height:22px;margin-top:12px;color:#b54736;font-size:13px;line-height:1.5}.auth-email{background:#f3f6fa;padding:10px 12px;border-radius:8px;font-weight:600;word-break:break-word}
 .auth-hidden{display:none!important}
+
+/* v120.16：完整名单总览编号栏 */
+.participant-project-card th.participant-list-no,
+.participant-project-card td.participant-list-no{width:12%!important;text-align:center!important;font-variant-numeric:tabular-nums;color:#8a4b08}
+.participant-project-card th:nth-child(2),.participant-project-card td:nth-child(2){width:24%!important}
+.participant-project-card th:nth-child(3),.participant-project-card td:nth-child(3){width:42%!important}
+.participant-project-card th:nth-child(4),.participant-project-card td:nth-child(4){width:22%!important}
+@media(max-width:650px){
+ .participant-project-card th.participant-list-no,.participant-project-card td.participant-list-no{width:12%!important}
+ .participant-project-card th:nth-child(2),.participant-project-card td:nth-child(2){width:22%!important}
+ .participant-project-card th:nth-child(3),.participant-project-card td:nth-child(3){width:42%!important}
+ .participant-project-card th:nth-child(4),.participant-project-card td:nth-child(4){width:24%!important}
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -2628,11 +2642,11 @@ function renderParticipants(){
         </div>
         <div class="table-wrap">
          <table>
-          <thead><tr><th>组别</th><th>选手名字</th><th>操作</th></tr></thead>
+          <thead><tr><th class="participant-list-no">编号</th><th>组别</th><th>选手名字</th><th>操作</th></tr></thead>
           <tbody>
            ${item.participants.length
-            ? item.participants.map(p=>`<tr><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${p.isPair?(p.members||[]).map(m=>esc(m.name||"")).join("&nbsp;&nbsp;&nbsp;"):esc(p.displayName||p.name||"")}</td><td>${p.isPair?`<button class="btn btn-small" onclick="editPairEntry('${esc(item.category)}','${esc(p.pairId)}')">修改</button>`:`<button class="btn btn-small" onclick="editParticipant('${esc((p.members||[p])[0].id)}')">修改</button>`}</td></tr>`).join("")
-            : `<tr><td colspan="2" class="empty">目前没有参赛选手</td></tr>`
+            ? item.participants.map((p,index)=>`<tr><td class="participant-list-no">${index+1}</td><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${p.isPair?(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("&nbsp;&nbsp;&nbsp;"):esc(formatParticipantNameSpacing(p.displayName||p.name||""))}</td><td>${p.isPair?`<button class="btn btn-small" onclick="editPairEntry('${esc(item.category)}','${esc(p.pairId)}')">修改</button>`:`<button class="btn btn-small" onclick="editParticipant('${esc((p.members||[p])[0].id)}')">修改</button>`}</td></tr>`).join("")
+            : `<tr><td colspan="4" class="empty">目前没有参赛选手</td></tr>`
            }
           </tbody>
          </table>
