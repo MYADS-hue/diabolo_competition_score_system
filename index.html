@@ -2004,56 +2004,46 @@ function showStageTouchLock(){
   layer.innerHTML=`<div style="max-width:420px;width:100%">
    <div style="font-size:48px;margin-bottom:14px">🔒</div>
    <div style="font-size:24px;font-weight:800;margin-bottom:10px">现场防误触已启动</div>
-   <div style="font-size:16px;line-height:1.7;margin-bottom:22px">音乐正在播放，屏幕操作已暂时锁定。<br>请持续按住下方按钮满 2 秒解除锁定。</div>
-   <button id="stageUnlockButton" type="button" style="font-size:18px;font-weight:800;padding:20px 28px;border:2px solid #fff;border-radius:14px;background:#fff;color:#173b5a;min-width:250px;min-height:64px;touch-action:none;-webkit-user-select:none;user-select:none">按住这里 2 秒</button>
+   <div style="font-size:16px;line-height:1.7;margin-bottom:22px">音乐正在播放，屏幕操作已暂时锁定。<br>请在下方按钮上连续点击两下解除锁定。</div>
+   <button id="stageUnlockButton" type="button" style="font-size:18px;font-weight:800;padding:20px 28px;border:2px solid #fff;border-radius:14px;background:#fff;color:#173b5a;min-width:250px;min-height:64px;touch-action:none;-webkit-user-select:none;user-select:none">点击两下解除锁定</button>
    <div id="stageUnlockProgress" style="height:8px;background:rgba(255,255,255,.25);border-radius:99px;margin:16px auto 8px;max-width:250px;overflow:hidden"><div id="stageUnlockProgressBar" style="height:100%;width:0%;background:#fbbf24;border-radius:99px"></div></div>
-   <div id="stageUnlockHint" style="font-size:13px;opacity:.85;margin-top:10px">手指不要移开，完成后自动解除</div>
+   <div id="stageUnlockHint" style="font-size:13px;opacity:.85;margin-top:10px">第一次点击后，请在 1 秒内再点击一次</div>
   </div>`;
   document.body.appendChild(layer);
   const btn=layer.querySelector("#stageUnlockButton");
   const bar=layer.querySelector("#stageUnlockProgressBar");
   const hint=layer.querySelector("#stageUnlockHint");
-  let activePointer=null, completed=false;
-  const cancel=()=>{
-   if(stageUnlockTimer){clearInterval(stageUnlockTimer);stageUnlockTimer=null;}
-   stageUnlockStart=0;activePointer=null;
-   if(stageTouchLock){btn.textContent="按住这里 2 秒";bar.style.width="0%";hint.textContent="手指不要移开，完成后自动解除";}
-  };
-  const start=(e)=>{
-   if(!stageTouchLock||activePointer!==null)return;
-   if(e.cancelable)e.preventDefault();
-   activePointer=(e.pointerId!==undefined)?e.pointerId:"touch";
-   try{if(e.pointerId!==undefined)btn.setPointerCapture(e.pointerId);}catch(err){}
-   stageUnlockStart=Date.now();completed=false;
-   btn.textContent="请继续按住…";hint.textContent="正在确认持续按压";
-   if(stageUnlockTimer)clearInterval(stageUnlockTimer);
-   stageUnlockTimer=setInterval(()=>{
-    const elapsed=Date.now()-stageUnlockStart;
-    const pct=Math.min(100,elapsed/2000*100);
-    bar.style.width=pct+"%";
-    btn.textContent=elapsed>=2000?"解除中…":`请继续按住 ${((2000-elapsed)/1000).toFixed(1)} 秒`;
-    if(elapsed>=2000&&!completed){
-     completed=true;clearInterval(stageUnlockTimer);stageUnlockTimer=null;
-     unlockStageTouchLock();
+  let firstTapAt=0, resetTimer=null;
+  // Android Chrome：改用 click 双击，不再依赖长按/pointer capture。
+  btn.addEventListener("click",e=>{
+   e.preventDefault();e.stopPropagation();
+   if(!stageTouchLock)return;
+   const now=Date.now();
+   if(firstTapAt && now-firstTapAt<=1000){
+    firstTapAt=0;
+    if(resetTimer){clearTimeout(resetTimer);resetTimer=null;}
+    bar.style.width="100%";
+    btn.textContent="正在解除…";
+    hint.textContent="已确认，正在解除屏幕锁定";
+    unlockStageTouchLock();
+    return;
+   }
+   firstTapAt=now;
+   btn.textContent="再点击一次";
+   hint.textContent="请在 1 秒内再次点击按钮";
+   bar.style.width="50%";
+   if(resetTimer)clearTimeout(resetTimer);
+   resetTimer=setTimeout(()=>{
+    firstTapAt=0;resetTimer=null;
+    if(stageTouchLock){
+     btn.textContent="点击两下解除锁定";
+     hint.textContent="第一次点击后，请在 1 秒内再点击一次";
+     bar.style.width="0%";
     }
-   },30);
-  };
-  const end=(e)=>{
-   if(activePointer===null)return;
-   if(e&&e.pointerId!==undefined&&activePointer!==e.pointerId)return;
-   if(e&&e.cancelable)e.preventDefault();
-   if(!completed)cancel();
-  };
-  // Pointer events：适用于 Android Chrome / 大多数现代手机浏览器
-  btn.addEventListener("pointerdown",start);
-  btn.addEventListener("pointerup",end);
-  btn.addEventListener("pointercancel",end);
-  // Touch fallback：兼容部分触控浏览器；避免 pointer/touch 重复启动
-  btn.addEventListener("touchstart",e=>{if(activePointer===null)start(e);},{passive:false});
-  btn.addEventListener("touchend",end,{passive:false});
-  btn.addEventListener("touchcancel",end,{passive:false});
+   },1000);
+  },{passive:false});
   btn.addEventListener("contextmenu",e=>e.preventDefault());
-  btn.addEventListener("click",e=>e.preventDefault());
+  btn.addEventListener("dblclick",e=>e.preventDefault());
  }
 }
 function unlockStageTouchLock(){
@@ -2439,7 +2429,7 @@ function renderStageControl(){
    <h2 style="margin:0">🎤 现场播报控制台（Play Music）</h2>
    <button type="button" class="btn btn-primary" onclick="copyPlayMusicEntryLink()">🔗 复制 Play Music 入口链接</button>
   </div>
-  <p class="stage-device-note">建议在连接现场音响的电脑或手机打开本页面，并只使用这一台设备播放音乐及语音。首次使用请先启用音频设备。播放音乐时会自动开启防误触锁定，并在支持的浏览器中申请保持屏幕常亮；长按 2 秒可解除锁定。</p>
+  <p class="stage-device-note">建议在连接现场音响的电脑或手机打开本页面，并只使用这一台设备播放音乐及语音。首次使用请先启用音频设备。播放音乐时会自动开启防误触锁定，并在支持的浏览器中申请保持屏幕常亮；连续点击两下可解除锁定。</p>
   <div class="stage-toolbar">
    <button class="btn btn-primary" onclick="enableStageAudio()">🔊 启用音频设备</button>
    <select onchange="changeStageCategory(this.value)">
@@ -4153,10 +4143,10 @@ if(mobileSidebarBackdrop)mobileSidebarBackdrop.addEventListener("click",closeMob
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",closeMobileSidebar));
 
 const REQUESTED_PAGE=new URLSearchParams(window.location.search).get("page")||"";
-const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake"?"deductions":(REQUESTED_PAGE==="playmusic"?"stageControl":(REQUESTED_PAGE==="musicmanagement"?"music":REQUESTED_PAGE)));
+const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake"?"deductions":(["playmusic","stageControl"].includes(REQUESTED_PAGE)?"stageControl":(REQUESTED_PAGE==="musicmanagement"?"music":REQUESTED_PAGE)));
 // 评审输入、失误扣分输入、现场播放控制台：离开页面前确认
 (function installLeavePageGuard(){
-  const protectedPage=["judge","mistake","playmusic"].includes(REQUESTED_PAGE);
+  const protectedPage=["judge","mistake","playmusic","stageControl"].includes(REQUESTED_PAGE);
   if(!protectedPage) return;
 
   let allowLeave=false;
@@ -4176,7 +4166,7 @@ const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake
     title.textContent="⚠️ 确定要离开当前页面？";
     title.style.cssText="font-size:20px;font-weight:800;margin-bottom:12px;";
     const message=document.createElement("div");
-    message.textContent=REQUESTED_PAGE==="playmusic"
+    message.textContent=["playmusic","stageControl"].includes(REQUESTED_PAGE)
       ?"离开后可能影响现场音乐播放及比赛调度，请确认是否继续。"
       :"离开后将退出当前输入页面，请确认已完成并提交资料。";
     message.style.cssText="font-size:15px;line-height:1.7;color:#7b6a5a;margin-bottom:22px;";
@@ -4190,13 +4180,13 @@ const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake
     leave.style.cssText="border:1px solid #eadbc9;border-radius:10px;padding:12px 20px;background:#fff5e9;color:#8a4b08;font-size:15px;font-weight:700;min-width:125px;cursor:pointer;";
     stay.addEventListener("click",()=>{
       overlay.remove();leaveDialogOpen=false;
+      // 用户选择留下：当前 popstate 已经回退到上一条记录，重新补上保护记录。
       try{history.pushState({leaveGuard:true},"",window.location.href);}catch(e){}
     });
     leave.addEventListener("click",()=>{
+      // popstate 触发时浏览器已经回到上一条历史记录；确认离开只需关闭提示，不能再 back 一次。
       allowLeave=true;
       overlay.remove();leaveDialogOpen=false;
-      // popstate 已回到进入本页面时的历史记录，再退一次才真正离开。
-      setTimeout(()=>history.back(),0);
     });
     actions.append(stay,leave);
     panel.append(title,message,actions);
@@ -4209,8 +4199,8 @@ const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake
     history.pushState({leaveGuard:true},"",window.location.href);
     window.addEventListener("popstate",()=>{
       if(allowLeave) return;
-      // 先补回保护记录，避免用户连续按返回直接离开。
-      try{history.pushState({leaveGuard:true},"",window.location.href);}catch(e){}
+      // Android Chrome 按返回时先显示确认框；不要在弹窗出现前补 pushState，
+      // 否则会造成历史记录堆叠，用户确认离开时反而退不出去。
       showLeaveDialog();
     });
   }catch(e){}
