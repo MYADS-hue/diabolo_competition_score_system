@@ -557,7 +557,12 @@ html,body,button,input,select,textarea,table{
 .participant-detail-card{max-width:1100px!important;margin-left:auto!important;margin-right:auto!important}
 .participant-detail-card .list-section-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;text-align:center;gap:16px}
 .participant-detail-card .list-section-head>div:first-child{width:100%;text-align:center}
-.participant-detail-card .top-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.participant-detail-card .participant-toolbar{width:100%;display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.participant-detail-card .participant-toolbar-left{display:flex;justify-content:flex-start;flex:0 0 auto}
+.participant-detail-card .participant-toolbar-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:1}
+.participant-detail-card .participant-toolbar-main,
+.participant-detail-card .participant-toolbar-secondary{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.participant-detail-card .participant-toolbar .btn{margin:0!important}
 .participant-detail-card .selected-project-banner{text-align:center}
 .participant-detail-card .project-full-list{width:100%;max-width:900px;margin:18px auto 0}
 .participant-detail-card .project-full-list h3{text-align:center}
@@ -574,15 +579,17 @@ html,body,button,input,select,textarea,table{
     text-align:center!important;
   }
   .participant-detail-card .list-section-head,
-  .participant-detail-card .list-section-head>div,
-  .participant-detail-card .top-actions{
+  .participant-detail-card .list-section-head>div{
     width:100%!important;max-width:100%!important;
     justify-content:center!important;align-items:center!important;
     text-align:center!important;box-sizing:border-box!important;
   }
-  .participant-detail-card .top-actions .btn{
-    margin:0!important;white-space:normal!important;
-  }
+  .participant-detail-card .participant-toolbar{flex-direction:column;align-items:stretch!important;gap:10px}
+  .participant-detail-card .participant-toolbar-left{justify-content:flex-start!important}
+  .participant-detail-card .participant-toolbar-right{width:100%;align-items:flex-end!important}
+  .participant-detail-card .participant-toolbar-main,
+  .participant-detail-card .participant-toolbar-secondary{width:100%;justify-content:flex-end!important}
+  .participant-detail-card .participant-toolbar .btn{white-space:normal!important}
   .participant-detail-card .selected-project-banner{
     width:100%!important;box-sizing:border-box!important;
     margin:16px auto!important;text-align:center!important;
@@ -2145,31 +2152,39 @@ function renderParticipants(){
      <h2>👥 选手完整名单</h2>
      <div class="section-desc">选手完整名单　›　${esc(active)}</div>
     </div>
-    <div class="top-actions">
-     <button class="btn" onclick="showParticipantOverview()">← 返回项目总览</button>
-     <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
-     <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
-     <button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
-     <button class="btn" onclick="exportParticipantData()">📤 导出资料</button>
-     <button class="btn btn-danger" onclick="secureDeleteAllParticipants()">🗑️ 删除所有选手资料</button>
+    <div class="participant-toolbar">
+     <div class="participant-toolbar-left">
+      <button class="btn" onclick="showParticipantOverview()">← 返回项目总览</button>
+     </div>
+     <div class="participant-toolbar-right">
+      <div class="participant-toolbar-main">
+       <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
+       <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
+       <button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
+      </div>
+      <div class="participant-toolbar-secondary">
+       <button class="btn" onclick="exportParticipantData()">📤 导出资料</button>
+       <button class="btn btn-danger" onclick="secureDeleteAllParticipants()">🗑️ 删除所有选手资料</button>
+      </div>
+     </div>
      <input id="participantFile" type="file" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
     </div>
    </div>
 
    <div class="selected-project-banner">
-    当前项目：<strong>${esc(active)}</strong>　·　共 ${list.length} 位选手 / 队伍
+    当前项目：<strong>${esc(active)}</strong>　·　共 ${list.length} 组 / 位选手
    </div>
 
    <div class="project-full-list">
     <h3>📋 ${esc(active)} · 选手名单</h3>
     <table>
-     <thead><tr><th>队伍</th><th>选手名字</th><th>操作</th></tr></thead>
+     <thead><tr><th>组别</th><th>选手名字</th><th>操作</th></tr></thead>
      <tbody>
       ${list.length
        ? list.map(p=>`<tr>
-          <td>${esc(p.team||"")}</td>
-          <td>${esc(p.displayName||p.name||"")}${p.isPair?`<div class="muted">组合编号：${esc(p.pairId)}</div>`:""}</td>
-          <td>${(p.members||[p]).map(m=>`<button class="btn btn-small" onclick="editParticipant('${esc(m.id)}')">编辑 ${esc(m.name||"")}</button> <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(m.id)}')">删除 ${esc(m.name||"")}</button>`).join(" ")}</td>
+          <td>${esc(p.isPair?p.pairId:(p.team||""))}</td>
+          <td>${esc(p.displayName||p.name||"")}</td>
+          <td><button class="btn btn-small" onclick="editParticipant('${esc((p.members||[p])[0].id)}')">修改</button></td>
          </tr>`).join("")
        : `<tr><td colspan="2" class="empty">这个项目目前没有参赛选手</td></tr>`
       }
@@ -2223,7 +2238,7 @@ function renderParticipants(){
         </div>
         <div class="table-wrap">
          <table>
-          <thead><tr><th>队伍</th><th>选手名字</th><th>操作</th></tr></thead>
+          <thead><tr><th>组别</th><th>选手名字</th><th>操作</th></tr></thead>
           <tbody>
            ${item.participants.length
             ? item.participants.map(p=>`<tr><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${esc(p.displayName||p.name||"")}</td><td>${(p.members||[p]).map(m=>`<button class="btn btn-small" onclick="editParticipant('${esc(m.id)}')">编辑 ${esc(m.name||"")}</button> <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(m.id)}')">删除 ${esc(m.name||"")}</button>`).join(" ")}</td></tr>`).join("")
