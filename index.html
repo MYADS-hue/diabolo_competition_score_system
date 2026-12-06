@@ -4122,18 +4122,74 @@ if(mobileSidebarToggle){
 if(mobileSidebarBackdrop)mobileSidebarBackdrop.addEventListener("click",closeMobileSidebar);
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",closeMobileSidebar));
 
-// 手机版屏蔽手机系统/浏览器的返回操作，避免评审填写时误退出当前页面。
-if(window.matchMedia && window.matchMedia("(max-width: 650px)").matches){
-  try{
-    history.pushState({stayOnCompetitionSystem:true},"",window.location.href);
-    window.addEventListener("popstate",()=>{
-      history.pushState({stayOnCompetitionSystem:true},"",window.location.href);
-    });
-  }catch(e){}
-}
-
 const REQUESTED_PAGE=new URLSearchParams(window.location.search).get("page")||"";
 const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake"?"deductions":(REQUESTED_PAGE==="playmusic"?"stageControl":(REQUESTED_PAGE==="musicmanagement"?"music":REQUESTED_PAGE)));
+// 评审输入、失误扣分输入、现场播放控制台：离开页面前确认
+(function installLeavePageGuard(){
+  const protectedPage=["judge","mistake","playmusic"].includes(REQUESTED_PAGE);
+  if(!protectedPage) return;
+
+  let allowLeave=false;
+  let leaveDialogOpen=false;
+
+  function showLeaveDialog(){
+    if(leaveDialogOpen) return;
+    leaveDialogOpen=true;
+    const overlay=document.createElement("div");
+    overlay.id="leave-page-confirm";
+    overlay.style.cssText="position:fixed;inset:0;z-index:2147483646;background:rgba(15,23,42,.62);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Arial,'Microsoft YaHei',sans-serif;";
+    const panel=document.createElement("div");
+    panel.style.cssText="width:min(420px,100%);background:#fffdf9;border:1px solid #eadbc9;border-radius:18px;padding:24px 20px;box-shadow:0 18px 55px rgba(0,0,0,.28);text-align:center;color:#3f2a18;";
+    const title=document.createElement("div");
+    title.textContent="⚠️ 确定要离开当前页面？";
+    title.style.cssText="font-size:20px;font-weight:800;margin-bottom:12px;";
+    const message=document.createElement("div");
+    message.textContent=REQUESTED_PAGE==="playmusic"
+      ?"离开后可能影响现场音乐播放及比赛调度，请确认是否继续。"
+      :"离开后将退出当前输入页面，请确认已完成并提交资料。";
+    message.style.cssText="font-size:15px;line-height:1.7;color:#7b6a5a;margin-bottom:22px;";
+    const actions=document.createElement("div");
+    actions.style.cssText="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;";
+    const stay=document.createElement("button");
+    stay.type="button";stay.textContent="留在页面";
+    stay.style.cssText="border:0;border-radius:10px;padding:12px 20px;background:#c96f12;color:white;font-size:15px;font-weight:700;min-width:125px;cursor:pointer;";
+    const leave=document.createElement("button");
+    leave.type="button";leave.textContent="确定离开";
+    leave.style.cssText="border:1px solid #eadbc9;border-radius:10px;padding:12px 20px;background:#fff5e9;color:#8a4b08;font-size:15px;font-weight:700;min-width:125px;cursor:pointer;";
+    stay.addEventListener("click",()=>{
+      overlay.remove();leaveDialogOpen=false;
+      try{history.pushState({leaveGuard:true},"",window.location.href);}catch(e){}
+    });
+    leave.addEventListener("click",()=>{
+      allowLeave=true;
+      overlay.remove();leaveDialogOpen=false;
+      // popstate 已回到进入本页面时的历史记录，再退一次才真正离开。
+      setTimeout(()=>history.back(),0);
+    });
+    actions.append(stay,leave);
+    panel.append(title,message,actions);
+    overlay.append(panel);
+    document.body.append(overlay);
+    stay.focus();
+  }
+
+  try{
+    history.pushState({leaveGuard:true},"",window.location.href);
+    window.addEventListener("popstate",()=>{
+      if(allowLeave) return;
+      // 先补回保护记录，避免用户连续按返回直接离开。
+      try{history.pushState({leaveGuard:true},"",window.location.href);}catch(e){}
+      showLeaveDialog();
+    });
+  }catch(e){}
+
+  // 刷新/关闭标签页使用浏览器原生确认提示（浏览器不允许网页自定义此提示文字）。
+  window.addEventListener("beforeunload",event=>{
+    if(allowLeave) return;
+    event.preventDefault();
+    event.returnValue="";
+  });
+})();
 // 先把目标页面写入全局 page；云端同步完成后会调用 showPage(page)，避免被重置回首页。
 if(["scoring","deductions"].includes(INITIAL_PAGE)) page=INITIAL_PAGE;
 if(INITIAL_PAGE==="scoring"){
