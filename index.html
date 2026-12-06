@@ -1603,6 +1603,7 @@ function renderAIDesign(){
    <details class="ai-panel" style="margin-top:8px">
     <summary>名单</summary>
     <div class="poster-controls" style="margin-top:10px"><div class="field"><label>名单区块上下位置</label><input id="aiLayoutListY" class="ai-input" type="range" min="20" max="60" value="36" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>名单区块左右位置</label><input id="aiLayoutListX" class="ai-input" type="range" min="-20" max="20" value="0" step="0.5" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>名单区块宽度</label><input id="aiLayoutListWidth" class="ai-input" type="range" min="65" max="95" value="85" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>名单行间距</label><input id="aiLayoutRowGap" class="ai-input" type="range" min="70" max="120" value="100" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>名单文字统一大小（编号／队伍／选手名字）</label><input id="aiLayoutTextSize" class="ai-input" type="range" min="16" max="42" value="30" oninput="renderAIOrderPreview()"></div></div>
@@ -1682,7 +1683,7 @@ function lockAIOrder(){const cat=document.getElementById("aiOrderCategory")?.val
 function unlockAIOrder(){const cat=document.getElementById("aiOrderCategory")?.value||"";if(state.posterLockedOrders)delete state.posterLockedOrders[cat];save();renderAIOrderPreview();}
 function aiOrderRoundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
 function installAIOrderDefaultMarkers(){
- const defaults={aiLayoutTitleY:15,aiTitleX:0,aiLayoutTitleSize:6.8,aiLayoutSubtitleY:20,aiProjectX:0,aiProjectSize:3,aiSequenceY:24.5,aiSequenceX:0,aiSequenceSize:2.2,aiDateY:27,aiDateX:0,aiDateSize:2.2,aiVenueY:30,aiVenueX:0,aiVenueSize:2.2,aiExtraY:33,aiExtraX:0,aiExtraSize:2,aiLayoutListY:36,aiLayoutListWidth:85,aiLayoutRowGap:100,aiLayoutTextSize:30};
+ const defaults={aiLayoutTitleY:15,aiTitleX:0,aiLayoutTitleSize:6.8,aiLayoutSubtitleY:20,aiProjectX:0,aiProjectSize:3,aiSequenceY:24.5,aiSequenceX:0,aiSequenceSize:2.2,aiDateY:27,aiDateX:0,aiDateSize:2.2,aiVenueY:30,aiVenueX:0,aiVenueSize:2.2,aiExtraY:33,aiExtraX:0,aiExtraSize:2,aiLayoutListY:36,aiLayoutListX:0,aiLayoutListWidth:85,aiLayoutRowGap:100,aiLayoutTextSize:30};
  Object.entries(defaults).forEach(([id,def])=>{
   const el=document.getElementById(id);if(!el||el.type!=="range")return;
   const field=el.closest(".field");if(!field)return;
@@ -1711,7 +1712,7 @@ function renderAIOrderPreview(){
  const lv=(id,def)=>{const el=document.getElementById(id);return el?Number(el.value):def;};
  const titleY=lv("aiLayoutTitleY",15)/100,subtitleY=lv("aiLayoutSubtitleY",20)/100,listY=lv("aiLayoutListY",28)/100;
  const titleOffset={x:lv("aiTitleX",0)/100*W,y:0},subtitleOffset={x:lv("aiProjectX",0)/100*W,y:0},sequenceOffset={x:lv("aiSequenceX",0)/100*W,y:0},dateOffset={x:lv("aiDateX",0)/100*W,y:0},venueOffset={x:lv("aiVenueX",0)/100*W,y:0},extraOffset={x:lv("aiExtraX",0)/100*W,y:0};
- const listOffset={x:0,y:0};
+ const listOffset={x:lv("aiLayoutListX",0)/100*W,y:0};
  const listWidth=lv("aiLayoutListWidth",85)/100,rowGap=lv("aiLayoutRowGap",100)/100,titleSize=lv("aiLayoutTitleSize",6.8)/100;
  const unifiedTextSize=lv("aiLayoutTextSize",30)/100;
  const numberSize=unifiedTextSize,teamSize=unifiedTextSize,nameSize=unifiedTextSize;
@@ -1764,7 +1765,7 @@ function renderAIOrderPreview(){
  const info=document.getElementById("aiOrderPages");if(info)info.textContent=`${W} × ${H} · 共 ${pages} 页；当前预览第 1 页`;
 }
 function resetAIOrderLayout(){
- const d={aiLayoutTitleY:15,aiLayoutSubtitleY:20,aiLayoutListY:36,aiLayoutListWidth:85,aiLayoutRowGap:100,aiLayoutTitleSize:6.8,aiLayoutTextSize:30,aiTitleX:0,aiProjectX:0,aiProjectSize:3,aiSequenceX:0,aiSequenceY:24.5,aiSequenceSize:2.2,aiDateX:0,aiDateY:27,aiDateSize:2.2,aiVenueX:0,aiVenueY:30,aiVenueSize:2.2,aiExtraX:0,aiExtraY:33,aiExtraSize:2};
+ const d={aiLayoutTitleY:15,aiLayoutSubtitleY:20,aiLayoutListY:36,aiLayoutListX:0,aiLayoutListWidth:85,aiLayoutRowGap:100,aiLayoutTitleSize:6.8,aiLayoutTextSize:30,aiTitleX:0,aiProjectX:0,aiProjectSize:3,aiSequenceX:0,aiSequenceY:24.5,aiSequenceSize:2.2,aiDateX:0,aiDateY:27,aiDateSize:2.2,aiVenueX:0,aiVenueY:30,aiVenueSize:2.2,aiExtraX:0,aiExtraY:33,aiExtraSize:2};
  Object.entries(d).forEach(([id,v])=>{const e=document.getElementById(id);if(e)e.value=String(v);});
  ["aiLayoutNumberAlign","aiLayoutTeamAlign"].forEach(id=>{const e=document.getElementById(id);if(e)e.value="center";});
  const n=document.getElementById("aiLayoutNameAlign");if(n)n.value="15";
