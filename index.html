@@ -1147,9 +1147,14 @@ async function finishAuth(){
 async function setupAuthUI(){
  const {data:{session},error}=await supabaseClient.auth.getSession();
  if(error)throw error;
- if(session?.user?.email?.toLowerCase()===ADMIN_EMAIL && session.user.user_metadata?.password_setup_completed!==true){
-   showAuthGate("setup",session.user.email);
-   document.getElementById("authIntro").textContent="管理员邀请已验证。请设置一个新的登录密码。";
+ const user=session?.user;
+ if(user?.email?.toLowerCase()===ADMIN_EMAIL){
+   if(user.user_metadata?.password_setup_completed===true){
+     hideAuthGate();
+     return;
+   }
+   showAuthGate("setup",user.email);
+   document.getElementById("authIntro").textContent="管理员邀请已验证。请先设置登录密码。";
    return;
  }
  if(session)await supabaseClient.auth.signOut();
