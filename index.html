@@ -876,6 +876,11 @@ html,body,button,input,select,textarea,table{
  text-align:left!important;border-bottom:1px solid rgba(130,100,60,.14)!important;
 }
 .home-active-project-item:last-child{border-bottom:0!important}
+.home-empty-note{
+ display:block!important;width:100%!important;box-sizing:border-box!important;
+ padding:5px 8px!important;font-size:13px!important;font-weight:400!important;
+ line-height:1.5!important;color:var(--muted)!important;
+}
 
 
 
@@ -1368,7 +1373,7 @@ function renderHome(){
  });
  document.getElementById("content").innerHTML=`
  <div class="grid4">
-  <div class="stat"><div class="label">当前进行中的比赛项目</div><div class="num">${activeProjects.length}</div><div class="home-active-project-list" style="margin-top:10px">${activeProjects.length?activeProjects.map(cat=>`<div class="home-active-project-item">${esc(cat)}</div>`).join(""):"目前没有评审填写分数"}</div></div>
+  <div class="stat"><div class="label">当前进行中的比赛项目</div><div class="num">${activeProjects.length}</div><div class="home-active-project-list" style="margin-top:10px">${activeProjects.length?activeProjects.map(cat=>`<div class="home-active-project-item">${esc(cat)}</div>`).join(""):'<div class="home-empty-note">目前没有评审填写分数</div>'}</div></div>
   <div class="stat"><div class="label">项目已经结束</div><div class="num">${endedCount}</div><div class="muted" style="margin-top:8px;font-size:13px">${endedCount?endedProjects.map(x=>esc(x.category)).join("、"):"目前还没有完成提交的项目"}</div></div>
   <div class="stat"><div class="label">待完成评审</div><div class="num">${pendingReviews.length}</div><div class="muted" style="margin-top:8px;font-size:13px">${pendingReviews.length?pendingReviews.map(x=>`${esc(x.category)}：${esc(x.judgeName)}`).join("<br>"):"目前没有待提交的评审"}</div></div>
   <div class="stat"><div class="label">已提交评分</div><div class="num">${submittedCount}</div><button class="btn btn-primary" style="margin-top:10px" type="button" onclick="showSubmittedScores()">查看</button></div>
@@ -1384,11 +1389,12 @@ function renderHome(){
     <div class="competition-project-title">${esc(g.name)}</div>
     <div class="competition-project-list">
      ${g.items.map(cat=>{
-       const count=state.participants.filter(p=>participantInCategory(p,cat)).length;
+       const count=getCompetitionEntries(cat).length;
+       const countUnit=(cat.includes("双人")||cat.includes("团体"))?"组":"人";
        const active=activeProjects.includes(cat);
        const ended=assignedByProject.some(x=>x.category===cat&&x.finished);
        return `<button class="competition-project-item ${active?"project-in-progress":ended?"project-finished":""}" onclick="openProjectParticipants('${String(cat).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}')">
-        <span>${esc(cat)}${active?'<small class="project-live-label">进行中</small>':ended?'<small class="project-finished-label">已结束</small>':""}</span><b>${count} 人</b>
+        <span>${esc(cat)}${active?'<small class="project-live-label">进行中</small>':ended?'<small class="project-finished-label">已结束</small>':""}</span><b>${count} ${countUnit}</b>
        </button>`;
      }).join("")}
     </div>
