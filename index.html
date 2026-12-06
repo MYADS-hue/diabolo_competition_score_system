@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>比赛评分系统 v120.21</title>
+<title>比赛评分系统 v120.37</title>
 <style>
 :root{--navy:#101827;--navy2:#172235;--blue:#c96f12;--bg:#f5f7fb;--card:#fffdf9;--text:#3f2a18;--muted:#7b6a5a;--line:#eadbc9;--green:#198754;--red:#b42318;--amber:#c96f12;--cream:#fff5e9;--cream2:#fff0dc;--brown:#8a4b08;--brown2:#6f3b08}
 *{box-sizing:border-box} body{margin:0;font-family:Arial,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
@@ -1277,7 +1277,7 @@ function getCompetitionEntries(category){
  });
  entries=[...groups.values()].map(entry=>{
   entry.members.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"zh-CN"));
-  entry.name=entry.members.map(p=>p.name||"").join("　　");
+  entry.name=entry.members.map(p=>p.name||"").join(" ");
   entry.team=[...new Set(entry.members.map(p=>p.team||"").filter(Boolean))].join(" / ");
   entry.isPair=!!entry.pairId;
   entry.displayName=entry.name+(entry.isPair?"":"（未配对）");
@@ -1737,7 +1737,7 @@ function renderAIOrderPreview(){
   const y=top+i*rowH;aiOrderRoundRect(ctx,left,y,innerW,rowH*.84,rowH*.12);if(showRowFill){ctx.fillStyle=rowFillColor;ctx.fill();}if(showRowBorder){ctx.strokeStyle=rowBorderColor;ctx.lineWidth=2;ctx.stroke();}
   const cy=y+rowH*.49;
   const numLeft=left,numRight=left+numberW;
-  ctx.fillStyle=document.getElementById("aiNumberColor")?.value||t[2];ctx.font=`bold ${rowH*numberSize}px Arial`;drawAligned(String(i+1).padStart(2,"0"),numLeft,numRight,cy,showTeam?alignOf("aiLayoutNumberAlign"):0.75);
+  ctx.fillStyle=document.getElementById("aiNumberColor")?.value||t[2];ctx.font=`bold ${rowH*numberSize}px Arial`;drawAligned(String(i+1).padStart(2,"0"),numLeft,numRight,cy+rowH*.08,alignOf("aiLayoutNumberAlign"));
   let nameLeft=left+numberW+pad;
   // 未显示队伍时，将选手名字限制在名单框左侧的较窄区域，
   // 让名字靠近编号，不再默认置于整行中央；保留原有名字对齐滑杆。
@@ -1752,9 +1752,10 @@ function renderAIOrderPreview(){
    ctx.fillStyle=document.getElementById("aiTeamColor")?.value||t[3];ctx.font=`${rowH*teamSize}px KaiTi,serif`;drawAligned(teamValue||"—",teamLeft,teamRight,cy,alignOf("aiLayoutTeamAlign"));
    nameLeft=teamRight+pad;
   }
-  let name=e.isPair&&Array.isArray(e.members)
-   ? e.members.map(m=>formatParticipantNameSpacing(m.name||"")).join("　　")
-   : formatParticipantNameSpacing(e.displayName||e.name||(e.members||[]).map(m=>m.name).join("　　")||"未命名选手");
+  let name=e.displayName||e.name||(e.members||[]).map(m=>m.name).join(" ")||"未命名选手";
+  // 两个汉字的单人姓名加入全角间距，令视觉宽度更均匀；双人组合分别处理。
+  name=name.replace(/\s*&\s*/g," ");
+  name=name.split(/(\s+)/).map(part=>/^[\u4e00-\u9fff]{2}$/.test(part)?part[0]+"　"+part[1]:part).join("");
   ctx.fillStyle=document.getElementById("aiNameColor")?.value||t[3];ctx.font=`bold ${rowH*nameSize}px KaiTi,serif`;
   const nameRight=showTeam?right-pad:Math.min(right-pad,nameLeft+innerW*.58),maxNameW=Math.max(10,nameRight-nameLeft);let shownName=name;
   while(shownName.length>1&&ctx.measureText(shownName).width>maxNameW)shownName=shownName.slice(0,-1);
