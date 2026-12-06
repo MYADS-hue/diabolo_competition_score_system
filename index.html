@@ -4146,8 +4146,12 @@ const REQUESTED_PAGE=new URLSearchParams(window.location.search).get("page")||""
 const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake"?"deductions":(["playmusic","stageControl"].includes(REQUESTED_PAGE)?"stageControl":(REQUESTED_PAGE==="musicmanagement"?"music":REQUESTED_PAGE)));
 // 评审输入、失误扣分输入、现场播放控制台：离开页面前确认
 (function installLeavePageGuard(){
-  const protectedPage=["judge","mistake","playmusic","stageControl"].includes(REQUESTED_PAGE);
-  if(!protectedPage) return;
+  // 保护三个独立入口：评审输入、失误扣分表、现场播报控制台。
+  // 同时检查原始 URL 与映射后的首页页面，避免入口别名或路由映射造成漏保护。
+  const protectedPage =
+    ["judge", "mistake", "playmusic", "stageControl"].includes(REQUESTED_PAGE) ||
+    ["scoring", "deductions", "stageControl"].includes(INITIAL_PAGE);
+  if (!protectedPage) return;
 
   let allowLeave=false;
   let leaveDialogOpen=false;
@@ -4166,9 +4170,11 @@ const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake
     title.textContent="⚠️ 确定要离开当前页面？";
     title.style.cssText="font-size:20px;font-weight:800;margin-bottom:12px;";
     const message=document.createElement("div");
-    message.textContent=["playmusic","stageControl"].includes(REQUESTED_PAGE)
-      ?"离开后可能影响现场音乐播放及比赛调度，请确认是否继续。"
-      :"离开后将退出当前输入页面，请确认已完成并提交资料。";
+    message.textContent=(INITIAL_PAGE === "stageControl" || ["playmusic","stageControl"].includes(REQUESTED_PAGE))
+      ? "离开后可能影响现场音乐播放及比赛调度，请确认是否继续。"
+      : INITIAL_PAGE === "deductions"
+        ? "离开后将退出失误扣分输入页面，请确认资料已完成并保存。"
+        : "离开后将退出评审输入页面，请确认评分已完成并提交。";
     message.style.cssText="font-size:15px;line-height:1.7;color:#7b6a5a;margin-bottom:22px;";
     const actions=document.createElement("div");
     actions.style.cssText="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;";
@@ -4222,9 +4228,11 @@ const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake
       if(!document.getElementById("leave-page-return-note")){
         const note=document.createElement("div");
         note.id="leave-page-return-note";
-        note.textContent=REQUESTED_PAGE==="playmusic"
-          ?"提醒：现场控制台刚刚离开前台，请确认音乐及比赛调度状态。"
-          :"提醒：输入页面刚刚离开前台，请确认资料是否已提交。";
+        note.textContent=INITIAL_PAGE === "stageControl"
+          ? "提醒：现场播报控制台刚刚离开前台，请确认音乐及比赛调度状态。"
+          : INITIAL_PAGE === "deductions"
+            ? "提醒：失误扣分表刚刚离开前台，请确认资料是否已保存。"
+            : "提醒：评审输入页面刚刚离开前台，请确认评分是否已提交。";
         note.style.cssText="position:fixed;left:12px;right:12px;top:12px;z-index:2147483647;background:#fff5e9;color:#8a4b08;border:1px solid #e7b978;border-radius:12px;padding:14px 16px;text-align:center;font-size:14px;font-weight:700;box-shadow:0 8px 28px rgba(0,0,0,.2)";
         document.body.appendChild(note);
         setTimeout(()=>note.remove(),5000);
