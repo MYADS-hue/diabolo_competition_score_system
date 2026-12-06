@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>比赛评分系统</title>
+<title>比赛评分系统 v120.19</title>
 <style>
 :root{--navy:#101827;--navy2:#172235;--blue:#c96f12;--bg:#f5f7fb;--card:#fffdf9;--text:#3f2a18;--muted:#7b6a5a;--line:#eadbc9;--green:#198754;--red:#b42318;--amber:#c96f12;--cream:#fff5e9;--cream2:#fff0dc;--brown:#8a4b08;--brown2:#6f3b08}
 *{box-sizing:border-box} body{margin:0;font-family:Arial,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
@@ -1087,7 +1087,6 @@ html,body,button,input,select,textarea,table{
     <button data-page="home" class="active">🏠 首页</button>
     <button data-page="competition">🏆 赛事管理系统</button>
     <button data-page="participants">👥 选手完整名单</button>
-    <button data-page="posterCenter">🖼️ 宣传图生成中心</button>
     <button data-page="music">🎵 音乐管理</button>
     <button data-page="stageControl">🎤 现场播报控制台</button>
     <button data-page="judges">⚖️ 评审名单</button>
@@ -1530,9 +1529,57 @@ function renderAIDesign(){
    <p class="ai-note">管理员可查看图库内所有作品。作品储存在 Supabase 私有储存空间。</p>
    <div id="aiGallery" style="margin-top:14px">正在读取图库…</div>
   </section>
- </div>`;
+ </div>
+ <section class="ai-panel" style="margin-top:18px">
+  <h3>📋 制作顺序图</h3>
+  <p class="ai-note">读取赛事名单及锁定顺序。AI负责背景创意，选手姓名、队伍和编号由系统叠加，避免文字错漏。</p>
+  <div class="row" style="align-items:end">
+   <div class="field"><label>比赛项目</label><select id="aiOrderCategory" class="ai-input" onchange="renderAIOrderPreview()">${competitionGroups.filter(g=>isCompetitionCategoryEnabled(g.name)).flatMap(g=>g.items).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></div>
+   <div class="field"><label>设计风格</label><select id="aiOrderStyle" class="ai-input" onchange="renderAIOrderPreview()"><option value="chinese">中式红金</option><option value="modern">现代竞技</option><option value="phoenix">凤凰主题</option><option value="minimal">简约清晰</option></select></div>
+   <div class="field"><label>图片尺寸</label><select id="aiOrderSize" class="ai-input" onchange="renderAIOrderPreview()"><option value="social">社交媒体 1080×1350</option><option value="story">Story 1080×1920</option><option value="a4">A4直式 2480×3508</option><option value="square">正方形 1080×1080</option></select></div>
+  </div>
+  <div class="row" style="align-items:end;margin-top:10px">
+   <div class="field"><label>比赛名称</label><input id="aiOrderEvent" class="ai-input" value="战铃巅峰"></div>
+   <div class="field"><label>比赛日期</label><input id="aiOrderDate" class="ai-input" placeholder="例如：2027年8月22日"></div>
+   <div class="field"><label>比赛地点</label><input id="aiOrderVenue" class="ai-input" placeholder="例如：华南学校"></div>
+  </div>
+  <div id="aiOrderStatus" class="notice" style="margin-top:12px"></div>
+  <div class="actions"><button class="btn btn-amber" onclick="lockAIOrder()">🔒 锁定制作顺序</button><button class="btn" onclick="unlockAIOrder()">重新读取名单顺序</button><button class="btn btn-primary" onclick="renderAIOrderPreview()">更新预览</button><button class="btn btn-success" onclick="downloadAIOrder()">⬇️ 下载顺序图 PNG</button></div>
+  <p class="ai-note">双人赛以组合显示。建议先在「选手完整名单」调整顺序，再锁定。AI背景可先在上方生成并上传；系统负责叠加正式名单。</p>
+  <div style="margin-top:14px;overflow:auto;background:#f3eee7;border-radius:12px;padding:12px;text-align:center"><canvas id="aiOrderCanvas" width="540" height="675" style="width:min(100%,540px);height:auto;box-shadow:0 4px 18px #0002"></canvas></div>
+  <div id="aiOrderPages" class="ai-note" style="text-align:center"></div>
+ </section>`;
  loadAIDesignGallery();
+ renderAIOrderPreview();
 }
+
+function aiOrderEntries(){
+ const cat=document.getElementById("aiOrderCategory")?.value||"",entries=getCompetitionEntries(cat),locked=state.posterLockedOrders?.[cat];
+ if(Array.isArray(locked)&&locked.length){const map=new Map(entries.map(e=>[String(e.entryId),e]));return locked.map(id=>map.get(String(id))).filter(Boolean).concat(entries.filter(e=>!locked.includes(String(e.entryId))));}
+ return entries;
+}
+function lockAIOrder(){const cat=document.getElementById("aiOrderCategory")?.value||"",entries=getCompetitionEntries(cat);if(!entries.length){alert("这个项目目前没有选手名单。");return;}state.posterLockedOrders=state.posterLockedOrders||{};state.posterLockedOrders[cat]=entries.map(e=>String(e.entryId));save();renderAIOrderPreview();alert("已锁定「"+cat+"」制作顺序。");}
+function unlockAIOrder(){const cat=document.getElementById("aiOrderCategory")?.value||"";if(state.posterLockedOrders)delete state.posterLockedOrders[cat];save();renderAIOrderPreview();}
+function aiOrderRoundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function renderAIOrderPreview(){
+ const canvas=document.getElementById("aiOrderCanvas");if(!canvas)return;
+ const cat=document.getElementById("aiOrderCategory")?.value||"",entries=aiOrderEntries(),locked=!!state.posterLockedOrders?.[cat]?.length;
+ const size=document.getElementById("aiOrderSize")?.value||"social",style=document.getElementById("aiOrderStyle")?.value||"chinese";
+ const [W,H]=({social:[1080,1350],story:[1080,1920],a4:[2480,3508],square:[1080,1080]})[size]||[1080,1350];canvas.width=W;canvas.height=H;
+ const ctx=canvas.getContext("2d"),themes={chinese:["#27191b","#422b2b","#e8bd70","#fff7e8"],modern:["#101d32","#1b304d","#ff9b42","#fff"],phoenix:["#230f19","#4b1d28","#f5a34b","#fff4e5"],minimal:["#f5f1e9","#fff","#8c4e27","#34291f"]},t=themes[style]||themes.chinese;
+ ctx.fillStyle=t[0];ctx.fillRect(0,0,W,H);
+ if(style==="phoenix"){const g=ctx.createRadialGradient(W/2,H*.2,10,W/2,H*.2,W*.8);g.addColorStop(0,"#783b2e");g.addColorStop(1,t[0]);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
+ ctx.strokeStyle=t[2];ctx.lineWidth=W*.004;ctx.strokeRect(W*.035,H*.025,W*.93,H*.95);
+ const event=document.getElementById("aiOrderEvent")?.value||"比赛活动",date=document.getElementById("aiOrderDate")?.value||"",venue=document.getElementById("aiOrderVenue")?.value||"";
+ ctx.textAlign="center";ctx.fillStyle=t[2];ctx.font=`bold ${W*.052}px KaiTi,serif`;ctx.fillText(event,W/2,H*.085);
+ ctx.fillStyle=t[3];ctx.font=`bold ${W*.068}px KaiTi,serif`;ctx.fillText("比赛制作顺序图",W/2,H*.15);
+ ctx.font=`${W*.03}px KaiTi,serif`;ctx.fillText(cat,W/2,H*.20);ctx.font=`${W*.022}px KaiTi,serif`;ctx.fillText([date,venue].filter(Boolean).join("　｜　"),W/2,H*.235);
+ const perPage=size==="a4"?28:size==="story"?16:size==="square"?8:10,pages=Math.max(1,Math.ceil(entries.length/perPage)),subset=entries.slice(0,perPage),top=H*.28,rowH=Math.min(H*.062,H*.62/Math.max(1,subset.length)),left=W*.075,right=W*.925;
+ subset.forEach((e,i)=>{const y=top+i*rowH;ctx.fillStyle=t[1];aiOrderRoundRect(ctx,left,y,right-left,rowH*.84,rowH*.12);ctx.fill();ctx.strokeStyle=t[2];ctx.lineWidth=2;ctx.stroke();ctx.textAlign="left";ctx.fillStyle=t[2];ctx.font=`bold ${rowH*.36}px Arial`;ctx.fillText(String(i+1).padStart(2,"0"),left+rowH*.2,y+rowH*.55);const name=e.displayName||e.name||(e.members||[]).map(m=>m.name).join(" & ")||"未命名选手";ctx.fillStyle=t[3];ctx.font=`bold ${rowH*.30}px KaiTi,serif`;ctx.fillText(name,left+rowH*.85,y+rowH*.42);ctx.font=`${rowH*.19}px KaiTi,serif`;ctx.fillText(e.team||"",left+rowH*.85,y+rowH*.68);});
+ const status=document.getElementById("aiOrderStatus");if(status)status.textContent=`${cat} · ${entries.length} 组／位 · ${locked?"🔒 顺序已锁定":"⚠️ 顺序尚未锁定"}`;
+ const info=document.getElementById("aiOrderPages");if(info)info.textContent=`${W} × ${H} · 共 ${pages} 页；当前预览第 1 页`;
+}
+function downloadAIOrder(){const cat=document.getElementById("aiOrderCategory")?.value||"";if(!state.posterLockedOrders?.[cat]?.length){alert("请先锁定制作顺序，确认名单后再下载。");return;}const canvas=document.getElementById("aiOrderCanvas");if(!canvas)return;const a=document.createElement("a");a.download=`${cat}_制作顺序图.png`;a.href=canvas.toDataURL("image/png");a.click();}
 function aiSafeName(name){return String(name||"design").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"design";}
 async function uploadAIDesign(){
  const status=document.getElementById("aiUploadStatus"),file=document.getElementById("aiFile")?.files?.[0];
@@ -2574,75 +2621,6 @@ function resetParticipantProjectOrder(category){
  delete state.participantShuffleOrders[category];
  save();
  renderParticipants();
-}
-
-function renderPosterCenter(){
- pageTitle("宣传图生成中心");
- const cats=competitionGroups.filter(g=>isCompetitionCategoryEnabled(g.name)).flatMap(g=>g.items);
- const selected=state.posterCategory&&cats.includes(state.posterCategory)?state.posterCategory:(cats[0]||"");
- state.posterCategory=selected;
- const entries=selected?getCompetitionEntries(selected):[];
- const locked=state.posterLockedOrders?.[selected];
- const isLocked=Array.isArray(locked)&&locked.length>0;
- document.getElementById("content").innerHTML=`
- <div class="card poster-center-card">
-  <h2>🖼️ 比赛出场顺序宣传图</h2>
-  <p class="muted">每个比赛项目独立生成；读取当前名单顺序，支持三种风格及两种尺寸。</p>
-  <div class="poster-controls">
-   <div class="field"><label>比赛项目</label><select id="posterCategory" onchange="changePosterCategory(this.value)">${cats.map(c=>`<option value="${esc(c)}" ${c===selected?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
-   <div class="field"><label>宣传图风格</label><select id="posterStyle" onchange="previewPoster()"><option value="chinese">中式竞技（红金）</option><option value="modern">现代竞技（深色动感）</option><option value="minimal">简约名单（浅色）</option></select></div>
-   <div class="field"><label>图片尺寸</label><select id="posterSize" onchange="previewPoster()"><option value="social">社交媒体竖版 1080 × 1350</option><option value="a4">A4 直式 2480 × 3508</option></select></div>
-   <div class="field"><label>比赛名称</label><input id="posterEventName" value="${esc(state.posterEventName||'战铃巅峰')}" oninput="previewPoster()"></div>
-   <div class="field"><label>比赛日期（可留空）</label><input id="posterDate" value="${esc(state.posterDate||'')}" placeholder="例如 2027年8月22日" oninput="previewPoster()"></div>
-   <div class="field"><label>比赛地点（可留空）</label><input id="posterVenue" value="${esc(state.posterVenue||'')}" placeholder="例如 华南学校" oninput="previewPoster()"></div>
-  </div>
-  <div class="poster-order-status"><span>当前项目：<b>${esc(selected)}</b> · ${entries.length} 组／位选手</span><span>${isLocked?'🔒 已锁定公布顺序':'⚠️ 尚未锁定顺序'}</span></div>
-  <div class="actions">
-   <button class="btn btn-amber" onclick="lockPosterOrder()">🔒 锁定当前顺序</button>
-   <button class="btn" onclick="unlockPosterOrder()">重新开放排序</button>
-   <button class="btn btn-primary" onclick="previewPoster()">更新预览</button>
-   <button class="btn btn-success" onclick="downloadPoster()">⬇️ 下载 PNG 宣传图</button>
-  </div>
-  <div class="notice">建议先在「选手完整名单」完成随机排序，再锁定顺序。锁定后宣传图会固定使用该顺序；如需更改，请先重新开放排序。</div>
-  <div class="poster-preview-wrap"><canvas id="posterCanvas" width="1080" height="1350"></canvas></div>
-  <div id="posterPageInfo" class="small" style="text-align:center;margin-top:8px"></div>
- </div>`;
- previewPoster();
-}
-function changePosterCategory(v){state.posterCategory=v;save();renderPosterCenter();}
-function posterEntries(){
- const cat=state.posterCategory||"";const locked=state.posterLockedOrders?.[cat];
- const entries=getCompetitionEntries(cat);
- if(Array.isArray(locked)&&locked.length){const map=new Map(entries.map(e=>[String(e.entryId),e]));return locked.map(id=>map.get(String(id))).filter(Boolean).concat(entries.filter(e=>!locked.includes(String(e.entryId))));}
- return entries;
-}
-function lockPosterOrder(){const cat=state.posterCategory;const entries=getCompetitionEntries(cat);if(!entries.length){alert("这个项目目前没有选手名单。");return;}if(!state.posterLockedOrders)state.posterLockedOrders={};state.posterLockedOrders[cat]=entries.map(e=>String(e.entryId));save();renderPosterCenter();alert("已锁定「"+cat+"」当前出场顺序。宣传图将使用这份固定名单。");}
-function unlockPosterOrder(){const cat=state.posterCategory;if(state.posterLockedOrders)delete state.posterLockedOrders[cat];save();renderPosterCenter();}
-function posterCanvasPage(pageIndex=0){
- const canvas=document.getElementById("posterCanvas");if(!canvas)return;const ctx=canvas.getContext("2d");
- const size=document.getElementById("posterSize")?.value||"social";const style=document.getElementById("posterStyle")?.value||"chinese";
- const W=size==="a4"?2480:1080,H=size==="a4"?3508:1350;canvas.width=W;canvas.height=H;
- const cat=state.posterCategory||"";const entries=posterEntries();const perPage=size==="a4"?28:10;const pages=Math.max(1,Math.ceil(entries.length/perPage));pageIndex=Math.min(pageIndex,pages-1);const subset=entries.slice(pageIndex*perPage,(pageIndex+1)*perPage);
- const palettes={chinese:{bg:"#241719",panel:"#3a2424",accent:"#e8bd70",text:"#fff7e8",muted:"#e2c9a5",line:"#9b7046"},modern:{bg:"#101d32",panel:"#1b304d",accent:"#ff9b42",text:"#ffffff",muted:"#c7d7ea",line:"#47617e"},minimal:{bg:"#f5f1e9",panel:"#ffffff",accent:"#8c4e27",text:"#34291f",muted:"#78695c",line:"#ded2c2"}};const c=palettes[style];
- ctx.fillStyle=c.bg;ctx.fillRect(0,0,W,H);ctx.strokeStyle=c.accent;ctx.lineWidth=Math.max(3,W*.004);ctx.strokeRect(W*.035,H*.025,W*.93,H*.95);
- const event=document.getElementById("posterEventName")?.value||"比赛活动";const date=document.getElementById("posterDate")?.value||"";const venue=document.getElementById("posterVenue")?.value||"";
- ctx.textAlign="center";ctx.fillStyle=c.accent;ctx.font=`bold ${W*.052}px KaiTi, serif`;ctx.fillText(event,W/2,H*.085);
- ctx.fillStyle=c.text;ctx.font=`bold ${W*.072}px KaiTi, serif`;ctx.fillText("比赛出场顺序表",W/2,H*.15);
- ctx.fillStyle=c.muted;ctx.font=`${W*.032}px KaiTi, serif`;ctx.fillText(cat,W/2,H*.195);
- ctx.font=`${W*.022}px Arial, sans-serif`;ctx.fillText([date,venue].filter(Boolean).join("　｜　"),W/2,H*.23);
- const top=H*.275;const rowH=Math.min(H*.062,(H*.66)/Math.max(1,subset.length));const left=W*.075,right=W*.925;
- subset.forEach((e,i)=>{const y=top+i*rowH;ctx.fillStyle=c.panel;roundRect(ctx,left,y,right-left,rowH*.84,rowH*.12);ctx.fill();ctx.strokeStyle=c.line;ctx.lineWidth=2;ctx.stroke();const no=String(pageIndex*perPage+i+1).padStart(2,"0");ctx.textAlign="left";ctx.fillStyle=c.accent;ctx.font=`bold ${rowH*.38}px Arial`;ctx.fillText(no,left+rowH*.22,y+rowH*.53);const team=e.isPair?(e.pairId||e.team||""):(e.team||"");const names=e.isPair?(e.members||[]).map(m=>m.name||"").join("   "):e.name||e.displayName||"";const tx=left+rowH*1.05;ctx.fillStyle=c.muted;ctx.font=`${rowH*.20}px KaiTi, serif`;ctx.fillText(team,tx,y+rowH*.32);ctx.fillStyle=c.text;ctx.font=`bold ${rowH*.29}px KaiTi, serif`;let label=names;while(ctx.measureText(label).width>right-tx-rowH*.2&&label.length>4)label=label.slice(0,-1)+"…";ctx.fillText(label,tx,y+rowH*.66);});
- ctx.textAlign="center";ctx.fillStyle=c.muted;ctx.font=`${W*.022}px KaiTi, serif`;ctx.fillText("请选手留意出场顺序，并提前做好准备",W/2,H*.94);ctx.fillText(`第 ${pageIndex+1} / ${pages} 页`,W/2,H*.965);
- const info=document.getElementById("posterPageInfo");if(info)info.textContent=`共 ${entries.length} 组／位选手 · 自动分为 ${pages} 张图片 · 当前预览第 ${pageIndex+1} 张`;
- canvas.dataset.page=pageIndex;canvas.dataset.pages=pages;
-}
-function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
-function previewPoster(){posterCanvasPage(0);}
-function downloadPoster(){
- const cat=state.posterCategory;const locked=state.posterLockedOrders?.[cat];if(!Array.isArray(locked)||!locked.length){alert("请先点击「锁定当前顺序」，确认公布名单后再生成宣传图。");return;}
- const canvas=document.getElementById("posterCanvas");if(!canvas)return;const pages=Number(canvas.dataset.pages||1);const originalPage=Number(canvas.dataset.page||0);
- for(let i=0;i<pages;i++){posterCanvasPage(i);const a=document.createElement("a");a.download=`${cat}_出场顺序表_${i+1}.png`;a.href=canvas.toDataURL("image/png");a.click();}
- posterCanvasPage(originalPage);
 }
 
 function renderParticipants(){
@@ -4270,7 +4248,7 @@ function showPage(nextPage){
  if(!bypassUnsavedGuard && nextPage!==page && !confirmLeaveUnsaved())return;
  page=nextPage;
  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
- ({home:renderHome,competition:renderCompetition,participants:renderParticipants,music:renderMusicManagement,stageControl:renderStageControl,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults,aiDesign:renderAIDesign,posterCenter:renderPosterCenter}[page]||renderHome)();
+ ({home:renderHome,competition:renderCompetition,participants:renderParticipants,music:renderMusicManagement,stageControl:renderStageControl,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults,aiDesign:renderAIDesign}[page]||renderHome)();
 }
 function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
