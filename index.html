@@ -995,12 +995,40 @@ html,body,button,input,select,textarea,table{
 .stage-device-note{font-size:13px;color:#766456;line-height:1.6}
 @media(max-width:650px){.stage-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.stage-controls .wide{grid-column:span 2}.stage-current{padding:15px}}
 
+
+/* v120 authentication gate */
+.auth-gate{position:fixed;inset:0;z-index:99999;background:linear-gradient(135deg,#101b2d,#253d5b);display:flex;align-items:center;justify-content:center;padding:20px}
+.auth-card{width:min(440px,100%);background:#fff;border-radius:18px;padding:30px;box-shadow:0 24px 70px #0005;color:#172033}
+.auth-card h2{margin:0 0 8px;font-size:25px}.auth-card p{color:#687386;line-height:1.6;margin:0 0 20px}
+.auth-card label{display:block;font-weight:600;margin:13px 0 6px}.auth-card input{width:100%;box-sizing:border-box;padding:12px 13px;border:1px solid #ccd4df;border-radius:9px;font-size:16px}
+.auth-card button{width:100%;padding:12px;border:0;border-radius:9px;background:#1d4770;color:#fff;font-size:16px;font-weight:700;margin-top:16px;cursor:pointer}
+.auth-card button.secondary{background:#edf1f6;color:#26364b;margin-top:9px}.auth-message{min-height:22px;margin-top:12px;color:#b54736;font-size:13px;line-height:1.5}.auth-email{background:#f3f6fa;padding:10px 12px;border-radius:8px;font-weight:600;word-break:break-word}
+.auth-hidden{display:none!important}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
+<div id="authGate" class="auth-gate">
+ <div class="auth-card">
+  <div style="font-size:34px;margin-bottom:12px">🏆</div>
+  <h2>比赛评分系统</h2>
+  <p id="authIntro">请使用管理员账号登录。</p>
+  <div id="authAdminEmail" class="auth-email">bpdiaboloart@gmail.com</div>
+  <div id="authLoginFields">
+   <label for="authPassword">登录密码</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="请输入密码">
+   <button id="authLoginBtn" type="button">登录系统</button>
+   <button id="authForgotBtn" class="secondary" type="button">忘记密码 / 收取重设邮件</button>
+  </div>
+  <div id="authSetupFields" class="auth-hidden">
+   <label for="authNewPassword">设置管理员密码</label><input id="authNewPassword" type="password" autocomplete="new-password" placeholder="至少 8 个字符">
+   <label for="authConfirmPassword">再次输入密码</label><input id="authConfirmPassword" type="password" autocomplete="new-password" placeholder="确认密码">
+   <button id="authSetPasswordBtn" type="button">设置密码并进入系统</button>
+  </div>
+  <div id="authMessage" class="auth-message" role="status"></div>
+ </div>
+</div>
 <div class="app">
 <button type="button" class="mobile-sidebar-toggle" id="mobileSidebarToggle" aria-label="打开菜单" aria-expanded="false">☰</button>
 <div class="mobile-sidebar-backdrop" id="mobileSidebarBackdrop"></div>
@@ -1021,7 +1049,7 @@ html,body,button,input,select,textarea,table{
   </div>
 </aside>
 <main class="main">
-<div class="topbar"><h1 id="pageTitle">比赛评分系统</h1><div class="sync-bar"><span id="syncDot" class="sync-dot"></span><span id="syncStatusText">本机模式</span><button class="btn btn-small" onclick="showSyncHelp()">☁️ 手机同步</button></div></div>
+<div class="topbar"><h1 id="pageTitle">比赛评分系统</h1><div class="sync-bar"><span id="syncDot" class="sync-dot"></span><span id="syncStatusText">本机模式</span><button class="btn btn-small" onclick="showSyncHelp()">☁️ 手机同步</button><button class="btn btn-small" onclick="signOutSystem()">退出登录</button></div></div>
 <div id="content"></div>
 </main>
 </div>
@@ -1095,6 +1123,59 @@ let supabaseClient=null;
 let cloudChannel=null;
 let page="home";
 const SUPABASE_CONFIG={url:"https://fdeerkaghtdekjrfsupx.supabase.co",anonKey:"sb_publishable_DvS1DeHj9DtyydLJNmLKsQ_jfgSky5B",table:"competition_state",rowId:1};
+const ADMIN_EMAIL="bpdiaboloart@gmail.com";
+let authReady=false;
+function authMessage(message,isError=true){const el=document.getElementById("authMessage");if(el){el.textContent=message||"";el.style.color=isError?"#b54736":"#18794e";}}
+function showAuthGate(mode="login",email=ADMIN_EMAIL){
+ const gate=document.getElementById("authGate");if(!gate)return;
+ gate.classList.remove("auth-hidden");
+ document.getElementById("authAdminEmail").textContent=email||ADMIN_EMAIL;
+ document.getElementById("authLoginFields").classList.toggle("auth-hidden",mode!=="login");
+ document.getElementById("authSetupFields").classList.toggle("auth-hidden",mode!=="setup");
+ document.getElementById("authIntro").textContent=mode==="setup"?"管理员邀请已验证，请先设置登录密码。":"请使用管理员账号登录比赛评分系统。";
+ authMessage("");
+}
+function hideAuthGate(){document.getElementById("authGate")?.classList.add("auth-hidden");}
+async function signOutSystem(){if(!confirm("确定退出比赛评分系统？"))return;await supabaseClient.auth.signOut();location.reload();}
+async function finishAuth(){
+ const {data:{session},error}=await supabaseClient.auth.getSession();
+ if(error)throw error;
+ if(session?.user?.email?.toLowerCase()===ADMIN_EMAIL){hideAuthGate();return true;}
+ if(session){await supabaseClient.auth.signOut();}
+ showAuthGate("login");return false;
+}
+async function setupAuthUI(){
+ const {data:{session},error}=await supabaseClient.auth.getSession();
+ if(error)throw error;
+ if(session?.user?.email?.toLowerCase()===ADMIN_EMAIL && session.user.user_metadata?.password_setup_completed!==true){
+   showAuthGate("setup",session.user.email);
+   document.getElementById("authIntro").textContent="管理员邀请已验证。请设置一个新的登录密码。";
+   return;
+ }
+ if(session)await supabaseClient.auth.signOut();
+ showAuthGate("login");
+}
+document.getElementById("authLoginBtn").addEventListener("click",async()=>{
+ const password=document.getElementById("authPassword").value;
+ if(!password){authMessage("请输入登录密码。");return;}
+ const btn=document.getElementById("authLoginBtn");btn.disabled=true;btn.textContent="登录中…";
+ try{const {error}=await supabaseClient.auth.signInWithPassword({email:ADMIN_EMAIL,password});if(error)throw error;hideAuthGate();location.reload();}
+ catch(e){authMessage(e.message||"登录失败，请检查密码。");}
+ finally{btn.disabled=false;btn.textContent="登录系统";}
+});
+document.getElementById("authSetPasswordBtn").addEventListener("click",async()=>{
+ const p=document.getElementById("authNewPassword").value,c=document.getElementById("authConfirmPassword").value;
+ if(p.length<8){authMessage("密码至少需要 8 个字符。");return;}if(p!==c){authMessage("两次输入的密码不一致。");return;}
+ const btn=document.getElementById("authSetPasswordBtn");btn.disabled=true;btn.textContent="设置中…";
+ try{const {data:{session}}=await supabaseClient.auth.getSession();if(!session)throw new Error("管理员验证会话已失效，请重新发送邀请邮件。");const {error}=await supabaseClient.auth.updateUser({password:p,data:{password_setup_completed:true}});if(error)throw error;hideAuthGate();alert("管理员密码设置成功！");location.reload();}
+ catch(e){authMessage(e.message||"密码设置失败。");}
+ finally{btn.disabled=false;btn.textContent="设置密码并进入系统";}
+});
+document.getElementById("authForgotBtn").addEventListener("click",async()=>{
+ try{const {error}=await supabaseClient.auth.resetPasswordForEmail(ADMIN_EMAIL,{redirectTo:location.origin+location.pathname});if(error)throw error;authMessage("密码重设邮件已发送，请检查收件箱。",false);}
+ catch(e){authMessage(e.message||"无法发送重设邮件。");}
+});
+
 function setSyncStatus(text,kind=""){const el=document.getElementById("syncStatusText");const dot=document.getElementById("syncDot");if(el)el.textContent=text;if(dot)dot.className="sync-dot "+kind;}
 function save(){
  localStorage.setItem(KEY,JSON.stringify(state));
@@ -1229,7 +1310,7 @@ async function initCloudSync(){
  }
  try{
   if(!window.supabase?.createClient)throw new Error("Supabase SDK 未加载");
-  supabaseClient=window.supabase.createClient(SUPABASE_CONFIG.url,SUPABASE_CONFIG.anonKey);
+  if(!supabaseClient)supabaseClient=window.supabase.createClient(SUPABASE_CONFIG.url,SUPABASE_CONFIG.anonKey);
   setSyncStatus("连接中...","syncing");
   const {data,error}=await supabaseClient.from(SUPABASE_CONFIG.table).select("data").eq("id",SUPABASE_CONFIG.rowId).maybeSingle();
   if(error)throw error;
@@ -3803,7 +3884,15 @@ if(INITIAL_PAGE==="scoring"){
 }else{
  renderHome();
 }
-initCloudSync();
+(async()=>{
+ try{
+  if(!window.supabase?.createClient)throw new Error("Supabase SDK 未加载");
+  if(!supabaseClient)supabaseClient=window.supabase.createClient(SUPABASE_CONFIG.url,SUPABASE_CONFIG.anonKey);
+  await setupAuthUI();
+  // Auth gate is client-side at this stage. Database RLS must also be tightened before production use.
+  initCloudSync();
+ }catch(e){console.error("Authentication initialization failed",e);showAuthGate("login");authMessage("无法连接 Supabase 身份验证："+(e.message||"未知错误"));}
+})();
 </script>
 </body>
 </html>
