@@ -1716,7 +1716,7 @@ function renderAIOrderPreview(){
  const listWidth=lv("aiLayoutListWidth",85)/100,rowGap=lv("aiLayoutRowGap",100)/100,titleSize=lv("aiLayoutTitleSize",6.8)/100;
  const unifiedTextSize=lv("aiLayoutTextSize",30)/100;
  const numberSize=unifiedTextSize,teamSize=unifiedTextSize,nameSize=unifiedTextSize;
- const alignOf=id=>Math.max(0,Math.min(100,Number(document.getElementById(id)?.value??50)))/100;
+ const alignOf=(id,fallback=50)=>Math.max(0,Math.min(100,Number(document.getElementById(id)?.value??fallback)))/100;
  const drawAligned=(text,x1,x2,y,position)=>{const x=x1+(x2-x1)*position;ctx.textAlign="center";ctx.fillText(text,x,y);};
  ctx.textAlign="center";ctx.fillStyle=document.getElementById("aiTitleColor")?.value||t[3];ctx.font=`bold ${W*titleSize}px KaiTi,serif`;ctx.fillText(event,W/2+titleOffset.x,H*titleY);
  ctx.fillStyle=document.getElementById("aiProjectColor")?.value||t[3];ctx.font=`${W*lv("aiProjectSize",3)/100}px KaiTi,serif`;ctx.fillText(cat,W/2+subtitleOffset.x,H*subtitleY);
@@ -1744,23 +1744,31 @@ function renderAIOrderPreview(){
   if(!showTeam){
    nameLeft=left+numberW+baseRowH*.05;
   }
+  let hasTeamValue=false;
   if(showTeam){
    let teamValue="";
-   if(isDoubleCompetition(cat)) teamValue=String(e.pairId||e.doublePairId||e.teamNumber||e.teamNo||"");
-   else teamValue=String(e.teamNumber||e.teamNo||e.team||"");
-   const teamLeft=left+numberW,teamRight=teamLeft+teamW;
-   ctx.fillStyle=document.getElementById("aiTeamColor")?.value||t[3];ctx.font=`${rowH*teamSize}px KaiTi,serif`;drawAligned(teamValue||"—",teamLeft,teamRight,cy,alignOf("aiLayoutTeamAlign"));
-   nameLeft=teamRight+pad;
+   if(isDoubleCompetition(cat)) teamValue=String(e.pairId||e.doublePairId||e.teamNumber||e.teamNo||"").trim();
+   else teamValue=String(e.teamNumber||e.teamNo||e.team||"").trim();
+   // 只有确实有队伍／组合编号时才预留队伍栏；空白栏不再把选手名字推远。
+   if(teamValue){
+    hasTeamValue=true;
+    const teamLeft=left+numberW,teamRight=teamLeft+teamW;
+    ctx.fillStyle=document.getElementById("aiTeamColor")?.value||t[3];ctx.font=`${rowH*teamSize}px KaiTi,serif`;drawAligned(teamValue,teamLeft,teamRight,cy,alignOf("aiLayoutTeamAlign"));
+    nameLeft=teamRight+pad;
+   }else{
+    nameLeft=left+numberW+baseRowH*.05;
+   }
   }
   let name=e.displayName||e.name||(e.members||[]).map(m=>m.name).join(" ")||"未命名选手";
   // 两个汉字的单人姓名加入全角间距，令视觉宽度更均匀；双人组合分别处理。
   name=name.replace(/\s*&\s*/g," ");
   name=name.split(/(\s+)/).map(part=>/^[\u4e00-\u9fff]{2}$/.test(part)?part[0]+"　"+part[1]:part).join("");
   ctx.fillStyle=document.getElementById("aiNameColor")?.value||t[3];ctx.font=`bold ${rowH*nameSize}px KaiTi,serif`;
-  const nameRight=showTeam?right-pad:Math.min(right-pad,nameLeft+innerW*.58),maxNameW=Math.max(10,nameRight-nameLeft);let shownName=name;
+  const nameRight=hasTeamValue?right-pad:Math.min(right-pad,nameLeft+innerW*.42),maxNameW=Math.max(10,nameRight-nameLeft);let shownName=name;
   while(shownName.length>1&&ctx.measureText(shownName).width>maxNameW)shownName=shownName.slice(0,-1);
   if(shownName!==name)shownName=shownName.slice(0,-1)+"…";
-  drawAligned(shownName,nameLeft,nameRight,cy+rowH*.08,alignOf("aiLayoutNameAlign"));
+  // 未设置名字对齐滑杆时，默认靠左排在编号旁；避免名字落在名单框中央。
+  drawAligned(shownName,nameLeft,nameRight,cy+rowH*.08,alignOf("aiLayoutNameAlign",8));
  });
  const status=document.getElementById("aiOrderStatus");if(status)status.textContent=`${cat} · ${entries.length} 组／位 · ${locked?"🔒 顺序已锁定":"⚠️ 顺序尚未锁定"}`;
  const info=document.getElementById("aiOrderPages");if(info)info.textContent=`${W} × ${H} · 共 ${pages} 页；当前预览第 1 页`;
