@@ -558,6 +558,14 @@ html,body,button,input,select,textarea,table{
   }
 }
 
+/* 选手完整名单：编号栏 */
+.participant-detail-card .participant-list-no{
+ width:64px!important;
+ text-align:center!important;
+ color:#8a4b08;
+ font-weight:800;
+ font-variant-numeric:tabular-nums;
+}
 /* 选手完整名单：点击项目后的详情内容整体居中 */
 .participant-row-actions{white-space:nowrap}
 .participant-row-actions .btn{margin:2px}
@@ -2505,6 +2513,12 @@ function renderStageControl(){
  updateStageVoiceOptions();
  if("speechSynthesis" in window)window.speechSynthesis.onvoiceschanged=updateStageVoiceOptions;
 }
+function formatParticipantNameSpacing(name){
+ const value=String(name??"").trim();
+ const chars=Array.from(value);
+ return chars.length===2?chars.join("\u3000"):value;
+}
+
 function renderParticipants(){
  pageTitle("选手完整名单");
 
@@ -2546,18 +2560,19 @@ function renderParticipants(){
    <div class="project-full-list">
     <h3>📋 ${esc(active)} · 选手名单</h3>
     <table>
-     <thead><tr><th>组别</th><th>选手名字</th><th>操作</th></tr></thead>
+     <thead><tr><th class="participant-list-no">编号</th><th>组别</th><th>选手名字</th><th>操作</th></tr></thead>
      <tbody>
       ${list.length
-       ? list.map(p=>`<tr>
+       ? list.map((p,index)=>`<tr>
+          <td class="participant-list-no">${index+1}</td>
           <td>${esc(p.isPair?p.pairId:(p.team||""))}</td>
-          <td>${p.isPair?(p.members||[]).map(m=>esc(m.name||"")).join("&nbsp;&nbsp;&nbsp;"):esc(p.displayName||p.name||"")}</td>
+          <td>${p.isPair?(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("&nbsp;&nbsp;&nbsp;"):esc(formatParticipantNameSpacing(p.displayName||p.name||""))}</td>
           <td class="participant-row-actions">
            <button class="btn btn-small" onclick="${p.isPair?`editPairEntry('${esc(active)}','${esc(p.pairId)}')`:`editParticipant('${esc((p.members||[p])[0].id)}')`}">修改</button>
            <button class="btn btn-small btn-danger" onclick="${p.isPair?`deletePairEntry('${esc(active)}','${esc(p.pairId)}')`:`deleteParticipant('${esc((p.members||[p])[0].id)}')`}">删除</button>
           </td>
          </tr>`).join("")
-       : `<tr><td colspan="2" class="empty">这个项目目前没有参赛选手</td></tr>`
+       : `<tr><td colspan="4" class="empty">这个项目目前没有参赛选手</td></tr>`
       }
      </tbody>
     </table>
