@@ -2000,39 +2000,61 @@ function showStageTouchLock(){
  if(!layer){
   layer=document.createElement("div");
   layer.id="stageTouchLockLayer";
-  layer.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(12,24,38,.88);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;touch-action:pan-y";
-  layer.innerHTML=`<div style="max-width:420px">
+  layer.style.cssText="position:fixed;inset:0;z-index:2147483000;background:rgba(12,24,38,.92);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;touch-action:pan-y;overscroll-behavior:contain";
+  layer.innerHTML=`<div style="max-width:420px;width:100%">
    <div style="font-size:48px;margin-bottom:14px">🔒</div>
    <div style="font-size:24px;font-weight:800;margin-bottom:10px">现场防误触已启动</div>
-   <div style="font-size:16px;line-height:1.7;margin-bottom:22px">音乐正在播放，屏幕操作已暂时锁定。<br>长按下方按钮 2 秒解除锁定。</div>
-   <button id="stageUnlockButton" type="button" style="font-size:18px;font-weight:800;padding:18px 28px;border:2px solid #fff;border-radius:14px;background:#fff;color:#173b5a;min-width:230px;touch-action:none">长按 2 秒解除锁定</button>
-   <div id="stageUnlockHint" style="font-size:13px;opacity:.8;margin-top:14px">避免误触暂停或停止音乐</div>
+   <div style="font-size:16px;line-height:1.7;margin-bottom:22px">音乐正在播放，屏幕操作已暂时锁定。<br>请持续按住下方按钮满 2 秒解除锁定。</div>
+   <button id="stageUnlockButton" type="button" style="font-size:18px;font-weight:800;padding:20px 28px;border:2px solid #fff;border-radius:14px;background:#fff;color:#173b5a;min-width:250px;min-height:64px;touch-action:none;-webkit-user-select:none;user-select:none">按住这里 2 秒</button>
+   <div id="stageUnlockProgress" style="height:8px;background:rgba(255,255,255,.25);border-radius:99px;margin:16px auto 8px;max-width:250px;overflow:hidden"><div id="stageUnlockProgressBar" style="height:100%;width:0%;background:#fbbf24;border-radius:99px"></div></div>
+   <div id="stageUnlockHint" style="font-size:13px;opacity:.85;margin-top:10px">手指不要移开，完成后自动解除</div>
   </div>`;
   document.body.appendChild(layer);
   const btn=layer.querySelector("#stageUnlockButton");
-  const start=()=>{
-   if(stageUnlockTimer)clearInterval(stageUnlockTimer);
-   stageUnlockStart=Date.now();
-   btn.textContent="继续按住…";
-   stageUnlockTimer=setInterval(()=>{
-    const remain=Math.max(0,2000-(Date.now()-stageUnlockStart));
-    btn.textContent=remain?`继续按住 ${Math.ceil(remain/1000)} 秒`:"正在解除…";
-    if(remain<=0)unlockStageTouchLock();
-   },50);
-  };
+  const bar=layer.querySelector("#stageUnlockProgressBar");
+  const hint=layer.querySelector("#stageUnlockHint");
+  let activePointer=null, completed=false;
   const cancel=()=>{
    if(stageUnlockTimer){clearInterval(stageUnlockTimer);stageUnlockTimer=null;}
-   if(stageTouchLock)btn.textContent="长按 2 秒解除锁定";
+   stageUnlockStart=0;activePointer=null;
+   if(stageTouchLock){btn.textContent="按住这里 2 秒";bar.style.width="0%";hint.textContent="手指不要移开，完成后自动解除";}
   };
-  btn.addEventListener("pointerdown",e=>{e.preventDefault();start();});
-  ["pointerup","pointerleave","pointercancel","contextmenu"].forEach(ev=>btn.addEventListener(ev,e=>{e.preventDefault();cancel();}));
+  const start=(e)=>{
+   if(!stageTouchLock||activePointer!==null)return;
+   if(e.cancelable)e.preventDefault();
+   activePointer=(e.pointerId!==undefined)?e.pointerId:"touch";
+   try{if(e.pointerId!==undefined)btn.setPointerCapture(e.pointerId);}catch(err){}
+   stageUnlockStart=Date.now();completed=false;
+   btn.textContent="请继续按住…";hint.textContent="正在确认持续按压";
+   if(stageUnlockTimer)clearInterval(stageUnlockTimer);
+   stageUnlockTimer=setInterval(()=>{
+    const elapsed=Date.now()-stageUnlockStart;
+    const pct=Math.min(100,elapsed/2000*100);
+    bar.style.width=pct+"%";
+    btn.textContent=elapsed>=2000?"解除中…":`请继续按住 ${((2000-elapsed)/1000).toFixed(1)} 秒`;
+    if(elapsed>=2000&&!completed){
+     completed=true;clearInterval(stageUnlockTimer);stageUnlockTimer=null;
+     unlockStageTouchLock();
+    }
+   },30);
+  };
+  const end=(e)=>{
+   if(activePointer===null)return;
+   if(e&&e.pointerId!==undefined&&activePointer!==e.pointerId)return;
+   if(e&&e.cancelable)e.preventDefault();
+   if(!completed)cancel();
+  };
+  // Pointer events：适用于 Android Chrome / 大多数现代手机浏览器
+  btn.addEventListener("pointerdown",start);
+  btn.addEventListener("pointerup",end);
+  btn.addEventListener("pointercancel",end);
+  // Touch fallback：兼容部分触控浏览器；避免 pointer/touch 重复启动
+  btn.addEventListener("touchstart",e=>{if(activePointer===null)start(e);},{passive:false});
+  btn.addEventListener("touchend",end,{passive:false});
+  btn.addEventListener("touchcancel",end,{passive:false});
+  btn.addEventListener("contextmenu",e=>e.preventDefault());
+  btn.addEventListener("click",e=>e.preventDefault());
  }
-}
-function unlockStageTouchLock(){
- if(stageUnlockTimer){clearInterval(stageUnlockTimer);stageUnlockTimer=null;}
- stageTouchLock=false;
- const layer=document.getElementById("stageTouchLockLayer");
- if(layer)layer.remove();
 }
 function enableStageTouchLock(){
  showStageTouchLock();
@@ -4131,6 +4153,8 @@ const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake
 
   let allowLeave=false;
   let leaveDialogOpen=false;
+  let hasUserInteracted=false;
+  ["pointerdown","touchstart","keydown","click"].forEach(type=>window.addEventListener(type,()=>{hasUserInteracted=true;},{capture:true,passive:true,once:true}));
 
   function showLeaveDialog(){
     if(leaveDialogOpen) return;
@@ -4185,9 +4209,29 @@ const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake
 
   // 刷新/关闭标签页使用浏览器原生确认提示（浏览器不允许网页自定义此提示文字）。
   window.addEventListener("beforeunload",event=>{
-    if(allowLeave) return;
+    if(allowLeave || !hasUserInteracted) return;
     event.preventDefault();
     event.returnValue="";
+  });
+
+  // 手机切换到其他应用/标签后无法在离开瞬间强制弹窗；
+  // 用户返回本页面时显示提醒，告知页面曾进入后台。
+  let wasHidden=false;
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="hidden"){wasHidden=true;return;}
+    if(document.visibilityState==="visible"&&wasHidden&&!allowLeave){
+      wasHidden=false;
+      if(!document.getElementById("leave-page-return-note")){
+        const note=document.createElement("div");
+        note.id="leave-page-return-note";
+        note.textContent=REQUESTED_PAGE==="playmusic"
+          ?"提醒：现场控制台刚刚离开前台，请确认音乐及比赛调度状态。"
+          :"提醒：输入页面刚刚离开前台，请确认资料是否已提交。";
+        note.style.cssText="position:fixed;left:12px;right:12px;top:12px;z-index:2147483647;background:#fff5e9;color:#8a4b08;border:1px solid #e7b978;border-radius:12px;padding:14px 16px;text-align:center;font-size:14px;font-weight:700;box-shadow:0 8px 28px rgba(0,0,0,.2)";
+        document.body.appendChild(note);
+        setTimeout(()=>note.remove(),5000);
+      }
+    }
   });
 })();
 // 先把目标页面写入全局 page；云端同步完成后会调用 showPage(page)，避免被重置回首页。
