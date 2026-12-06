@@ -1569,12 +1569,10 @@ function renderAIDesign(){
     <div class="field"><label>名单区块宽度</label><input id="aiLayoutListWidth" class="ai-input" type="range" min="65" max="95" value="85" oninput="renderAIOrderPreview()"></div>
     <div class="field"><label>名单行间距</label><input id="aiLayoutRowGap" class="ai-input" type="range" min="70" max="120" value="100" oninput="renderAIOrderPreview()"></div>
     <div class="field"><label>标题大小</label><input id="aiLayoutTitleSize" class="ai-input" type="range" min="4" max="9" value="6.8" step="0.2" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>编号文字大小</label><input id="aiLayoutNumberSize" class="ai-input" type="range" min="16" max="42" value="30" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>队伍文字大小</label><input id="aiLayoutTeamSize" class="ai-input" type="range" min="14" max="38" value="25" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>选手名字大小</label><input id="aiLayoutNameSize" class="ai-input" type="range" min="18" max="46" value="30" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>编号位置</label><select id="aiLayoutNumberAlign" class="ai-input" onchange="renderAIOrderPreview()"><option value="left">偏左</option><option value="center" selected>居中</option><option value="right">偏右</option></select></div>
-    <div class="field"><label>队伍位置</label><select id="aiLayoutTeamAlign" class="ai-input" onchange="renderAIOrderPreview()"><option value="left">偏左</option><option value="center" selected>居中</option><option value="right">偏右</option></select></div>
-    <div class="field"><label>选手名字位置</label><select id="aiLayoutNameAlign" class="ai-input" onchange="renderAIOrderPreview()"><option value="left" selected>偏左</option><option value="center">居中</option><option value="right">偏右</option></select></div>
+    <div class="field"><label>名单文字统一大小（编号／队伍／选手名字）</label><input id="aiLayoutTextSize" class="ai-input" type="range" min="16" max="42" value="30" oninput="renderAIOrderPreview()"><small class="muted">同一滑杆同时调整编号、队伍及选手名字，保持整体视觉比例一致。</small></div>
+    <div class="field"><label>编号位置</label><input id="aiLayoutNumberAlign" class="ai-input" type="range" min="0" max="100" step="1" value="50" oninput="renderAIOrderPreview()"><small class="muted">向左／向右拖动调整</small></div>
+    <div class="field"><label>队伍位置</label><input id="aiLayoutTeamAlign" class="ai-input" type="range" min="0" max="100" step="1" value="50" oninput="renderAIOrderPreview()"><small class="muted">向左／向右拖动调整</small></div>
+    <div class="field"><label>选手名字位置</label><input id="aiLayoutNameAlign" class="ai-input" type="range" min="0" max="100" step="1" value="15" oninput="renderAIOrderPreview()"><small class="muted">向左／向右拖动调整</small></div>
    </div>
    <button class="btn btn-small" type="button" onclick="resetAIOrderLayout()">恢复默认排版</button>
   </details>
@@ -1641,9 +1639,10 @@ function renderAIOrderPreview(){
  const lv=(id,def)=>{const el=document.getElementById(id);return el?Number(el.value):def;};
  const titleY=lv("aiLayoutTitleY",15)/100,subtitleY=lv("aiLayoutSubtitleY",20)/100,metaY=lv("aiLayoutMetaY",23.5)/100,listY=lv("aiLayoutListY",28)/100;
  const listWidth=lv("aiLayoutListWidth",85)/100,rowGap=lv("aiLayoutRowGap",100)/100,titleSize=lv("aiLayoutTitleSize",6.8)/100;
- const numberSize=lv("aiLayoutNumberSize",30)/100,teamSize=lv("aiLayoutTeamSize",25)/100,nameSize=lv("aiLayoutNameSize",30)/100;
- const alignOf=id=>document.getElementById(id)?.value||"center";
- const drawAligned=(text,x1,x2,y,align)=>{const x=align==="left"?x1+pad:align==="right"?x2-pad:(x1+x2)/2;ctx.textAlign=align;ctx.fillText(text,x,y);};
+ const unifiedTextSize=lv("aiLayoutTextSize",30)/100;
+ const numberSize=unifiedTextSize,teamSize=unifiedTextSize,nameSize=unifiedTextSize;
+ const alignOf=id=>Math.max(0,Math.min(100,Number(document.getElementById(id)?.value??50)))/100;
+ const drawAligned=(text,x1,x2,y,position)=>{const x=x1+(x2-x1)*position;ctx.textAlign="center";ctx.fillText(text,x,y);};
  ctx.textAlign="center";ctx.fillStyle=t[3];ctx.font=`bold ${W*titleSize}px KaiTi,serif`;ctx.fillText(event,W/2,H*titleY);
  ctx.font=`${W*.03}px KaiTi,serif`;ctx.fillText(cat,W/2,H*subtitleY);ctx.font=`bold ${W*.022}px KaiTi,serif`;ctx.fillText("出场顺序",W/2,H*(subtitleY+0.045));ctx.font=`${W*.022}px KaiTi,serif`;ctx.fillText([date,venue].filter(Boolean).join("　｜　"),W/2,H*metaY);
  const showTeam=!!document.getElementById("aiOrderShowTeam")?.checked;
@@ -1678,7 +1677,7 @@ function renderAIOrderPreview(){
  const status=document.getElementById("aiOrderStatus");if(status)status.textContent=`${cat} · ${entries.length} 组／位 · ${locked?"🔒 顺序已锁定":"⚠️ 顺序尚未锁定"}`;
  const info=document.getElementById("aiOrderPages");if(info)info.textContent=`${W} × ${H} · 共 ${pages} 页；当前预览第 1 页`;
 }
-function resetAIOrderLayout(){const d={aiLayoutTitleY:15,aiLayoutSubtitleY:20,aiLayoutMetaY:23.5,aiLayoutListY:28,aiLayoutListWidth:85,aiLayoutRowGap:100,aiLayoutTitleSize:6.8,aiLayoutNumberSize:30,aiLayoutTeamSize:25,aiLayoutNameSize:30};Object.entries(d).forEach(([id,v])=>{const e=document.getElementById(id);if(e)e.value=String(v);});["aiLayoutNumberAlign","aiLayoutTeamAlign"].forEach(id=>{const e=document.getElementById(id);if(e)e.value="center";});const n=document.getElementById("aiLayoutNameAlign");if(n)n.value="left";renderAIOrderPreview();}
+function resetAIOrderLayout(){const d={aiLayoutTitleY:15,aiLayoutSubtitleY:20,aiLayoutMetaY:23.5,aiLayoutListY:28,aiLayoutListWidth:85,aiLayoutRowGap:100,aiLayoutTitleSize:6.8,aiLayoutTextSize:30};Object.entries(d).forEach(([id,v])=>{const e=document.getElementById(id);if(e)e.value=String(v);});["aiLayoutNumberAlign","aiLayoutTeamAlign"].forEach(id=>{const e=document.getElementById(id);if(e)e.value="center";});const n=document.getElementById("aiLayoutNameAlign");if(n)n.value="15";renderAIOrderPreview();}
 function downloadAIOrder(){const cat=document.getElementById("aiOrderCategory")?.value||"";if(!state.posterLockedOrders?.[cat]?.length){alert("请先锁定制作顺序，确认名单后再下载。");return;}const canvas=document.getElementById("aiOrderCanvas");if(!canvas)return;const a=document.createElement("a");a.download=`${cat}_制作顺序图.png`;a.href=canvas.toDataURL("image/png");a.click();}
 function aiSafeName(name){return String(name||"design").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"design";}
 async function uploadAIDesign(){
