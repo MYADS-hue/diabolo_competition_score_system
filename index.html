@@ -1738,6 +1738,11 @@ function renderAIOrderPreview(){
   const numLeft=left,numRight=left+numberW;
   ctx.fillStyle=document.getElementById("aiNumberColor")?.value||t[2];ctx.font=`bold ${rowH*numberSize}px Arial`;drawAligned(String(i+1).padStart(2,"0"),numLeft,numRight,cy,alignOf("aiLayoutNumberAlign"));
   let nameLeft=left+numberW+pad;
+  // 未显示队伍时，将选手名字限制在名单框左侧的较窄区域，
+  // 让名字靠近编号，不再默认置于整行中央；保留原有名字对齐滑杆。
+  if(!showTeam){
+   nameLeft=left+numberW+baseRowH*.05;
+  }
   if(showTeam){
    let teamValue="";
    if(isDoubleCompetition(cat)) teamValue=String(e.pairId||e.doublePairId||e.teamNumber||e.teamNo||"");
@@ -1750,7 +1755,7 @@ function renderAIOrderPreview(){
   // 两个汉字的单人姓名加入全角间距，令视觉宽度更均匀；双人组合分别处理。
   name=name.split(/(\s*&\s*)/).map(part=>/^[\u4e00-\u9fff]{2}$/.test(part)?part[0]+"　"+part[1]:part).join("");
   ctx.fillStyle=document.getElementById("aiNameColor")?.value||t[3];ctx.font=`bold ${rowH*nameSize}px KaiTi,serif`;
-  const nameRight=right-pad,maxNameW=Math.max(10,nameRight-nameLeft);let shownName=name;
+  const nameRight=showTeam?right-pad:Math.min(right-pad,nameLeft+innerW*.58),maxNameW=Math.max(10,nameRight-nameLeft);let shownName=name;
   while(shownName.length>1&&ctx.measureText(shownName).width>maxNameW)shownName=shownName.slice(0,-1);
   if(shownName!==name)shownName=shownName.slice(0,-1)+"…";
   drawAligned(shownName,nameLeft,nameRight,cy+rowH*.08,alignOf("aiLayoutNameAlign"));
