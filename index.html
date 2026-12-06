@@ -1540,6 +1540,21 @@ function renderAIDesign(){
   </section>
  </div>
  <section class="ai-panel" style="margin-top:18px">
+  <h3>📋 比赛项目名单复制</h3>
+  <p class="ai-note">选择比赛项目后，系统会自动整理该项目的编号及选手名字。双人项目会将两位选手名字放在同一行，不显示「&」。可直接复制到 ChatGPT 或其他设计工具使用。</p>
+  <div class="row" style="align-items:end;gap:10px;flex-wrap:wrap">
+   <div class="field" style="flex:1;min-width:220px">
+    <label for="aiCopyProjectFilter">比赛项目</label>
+    <select id="aiCopyProjectFilter" class="ai-input" onchange="renderAIDesignCopyList()">
+     ${competitionGroups.filter(g=>isCompetitionCategoryEnabled(g.name)).flatMap(g=>g.items).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}
+    </select>
+   </div>
+   <button class="btn btn-primary" type="button" onclick="copyAIDesignProjectList()">📋 复制项目、编号及选手名字</button>
+  </div>
+  <textarea id="aiCopyProjectText" class="ai-input" rows="10" readonly style="margin-top:10px;white-space:pre;overflow:auto;font-family:inherit"></textarea>
+  <p class="ai-note" id="aiCopyProjectStatus" aria-live="polite">可复制以上名单内容。</p>
+ </section>
+ <section class="ai-panel" style="margin-top:18px">
   <h3>📋 制作顺序图</h3>
   <p class="ai-note">读取赛事名单及锁定顺序。选手姓名、队伍和出场编号继续由系统自动带入；你可以自定义主标题、日期地点及名单区块的排版位置与大小。</p>
   <div class="poster-workspace">
@@ -1646,6 +1661,7 @@ function renderAIDesign(){
  loadAIDesignGallery();
  loadAIOrderBackgrounds();
  renderAIOrderPreview();
+ renderAIDesignCopyList();
 }
 
 let aiOrderBackgroundImage=null;
@@ -1807,6 +1823,56 @@ async function downloadAIOrder(){
   const message=e?.name==="SecurityError"?"背景图片可能限制了跨域导出。请先切换为「系统默认背景」再下载，或重新上传背景图片。":(e.message||"未知错误");
   if(status)status.textContent="PNG 下载失败："+message;
   alert("PNG 下载失败："+message);
+ }
+}
+
+
+function aiDesignProjectListText(){
+ const category=document.getElementById("aiCopyProjectFilter")?.value||"";
+ if(!category)return {category:"",entries:[],text:"请先选择比赛项目。"};
+ const entries=getCompetitionEntries(category);
+ const lines=[`比赛项目：${category}`,"编号\t选手名字"];
+ entries.forEach((entry,index)=>{
+  const name=entry.isPair
+   ? (entry.members||[]).map(m=>String(m.name||"").trim()).filter(Boolean).join(" ")
+   : String(entry.displayName||entry.name||"").trim();
+  lines.push(`${String(index+1).padStart(2,"0")}\t${name||"未命名选手"}`);
+ });
+ if(!entries.length)lines.push("这个项目目前没有参赛名单。");
+ return {category,entries,text:lines.join("\n")};
+}
+function renderAIDesignCopyList(){
+ const output=document.getElementById("aiCopyProjectText");
+ if(!output)return;
+ const result=aiDesignProjectListText();
+ output.value=result.text;
+ const status=document.getElementById("aiCopyProjectStatus");
+ if(status)status.textContent=result.entries.length
+  ? `「${result.category}」共 ${result.entries.length} 组／位，编号依照目前系统名单顺序。`
+  : `「${result.category||"未选择项目"}」目前没有参赛名单。`;
+}
+async function copyAIDesignProjectList(){
+ const output=document.getElementById("aiCopyProjectText");
+ if(!output)return;
+ const result=aiDesignProjectListText();
+ if(!result.category){alert("请先选择比赛项目。");return;}
+ if(!result.entries.length){alert("这个比赛项目目前没有参赛名单，无法复制。");return;}
+ try{
+  if(navigator.clipboard&&window.isSecureContext){
+   await navigator.clipboard.writeText(result.text);
+  }else{
+   output.focus();output.select();output.setSelectionRange(0,output.value.length);
+   const ok=document.execCommand("copy");
+   if(!ok)throw new Error("浏览器未能执行复制，请手动选取文字复制。");
+  }
+  const status=document.getElementById("aiCopyProjectStatus");
+  if(status)status.textContent=`✓ 已复制「${result.category}」的项目名称、${result.entries.length} 个编号及选手名字。`;
+ }catch(e){
+  output.focus();output.select();
+  const message=e?.message||"复制失败，请手动选取文字复制。";
+  const status=document.getElementById("aiCopyProjectStatus");
+  if(status)status.textContent=message;
+  alert(message);
  }
 }
 
