@@ -1046,12 +1046,17 @@ html,body,button,input,select,textarea,table{
 .participant-shuffle-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:8px}
 .participant-shuffle-actions .btn{cursor:pointer}
 
-.poster-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
+.poster-workspace{display:grid !important;grid-template-columns:minmax(360px,0.9fr) minmax(420px,1.1fr) !important;gap:20px;align-items:start;margin-top:14px;width:100%}.poster-editor-column{min-width:0;width:100%;grid-column:1;grid-row:1}.poster-preview-column{min-width:0;width:100%;grid-column:2;grid-row:1;position:sticky;top:12px;background:#f3eee7;border-radius:12px;padding:14px;text-align:center;overflow:hidden}.poster-editor-column .row{display:grid;grid-template-columns:1fr;gap:10px}.poster-editor-column .row .field{min-width:0;width:100%}.poster-controls{display:grid;grid-template-columns:1fr;gap:10px;margin:14px 0}.poster-controls .field{margin:0}
+.poster-editor-column{min-width:0}
+.poster-preview-column{min-width:0;position:sticky;top:12px;background:#f3eee7;border-radius:12px;padding:14px;text-align:center;overflow:hidden}
+.poster-controls{display:grid;grid-template-columns:1fr;gap:10px;margin:14px 0}
+.poster-controls .field{margin:0}
 .poster-order-status{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;background:#fff5e9;border:1px solid #f0d6b5;border-radius:10px;color:#8a4b08}
-.poster-preview-wrap{margin:20px auto 0;max-width:540px;background:#eee;padding:12px;border-radius:14px;overflow:hidden}
-.poster-preview-wrap canvas{display:block;width:100%;height:auto;border-radius:6px;box-shadow:0 4px 18px #0002}
-@media(max-width:760px){.poster-controls{grid-template-columns:1fr}.poster-order-status{flex-direction:column}}
+.poster-preview-column canvas{display:block;width:100%;max-width:760px;height:auto;margin:0 auto;border-radius:6px;box-shadow:0 4px 18px #0002}
+@media(max-width:900px){.poster-workspace{grid-template-columns:minmax(0,1fr) !important}.poster-preview-column{position:static;grid-column:1;grid-row:1}.poster-editor-column{grid-column:1;grid-row:2}}
+@media(max-width:760px){.poster-order-status{flex-direction:column}}
 
+/* v120.22：制作顺序图改为左侧编辑、右侧预览；窄屏改为上下排列 */
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -1533,6 +1538,8 @@ function renderAIDesign(){
  <section class="ai-panel" style="margin-top:18px">
   <h3>📋 制作顺序图</h3>
   <p class="ai-note">读取赛事名单及锁定顺序。选手姓名、队伍和出场编号继续由系统自动带入；你可以调整标题、赛事资料及名单区块的排版位置与大小。</p>
+  <div class="poster-workspace">
+   <div class="poster-editor-column">
   <div class="row" style="align-items:end">
    <div class="field"><label>比赛项目</label><select id="aiOrderCategory" class="ai-input" onchange="renderAIOrderPreview()">${competitionGroups.filter(g=>isCompetitionCategoryEnabled(g.name)).flatMap(g=>g.items).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></div>
    <div class="field"><label>背景模板</label><select id="aiOrderBackground" class="ai-input" onchange="selectAIOrderBackground()"><option value="">系统默认背景</option></select></div>
@@ -1568,8 +1575,13 @@ function renderAIDesign(){
   <div id="aiOrderStatus" class="notice" style="margin-top:12px"></div>
   <div class="actions"><button class="btn btn-amber" onclick="lockAIOrder()">🔒 锁定制作顺序</button><button class="btn" onclick="unlockAIOrder()">重新读取名单顺序</button><button class="btn btn-primary" onclick="renderAIOrderPreview()">更新预览</button><button class="btn btn-success" onclick="downloadAIOrder()">⬇️ 下载顺序图 PNG</button></div>
   <p class="ai-note">双人赛以组合显示。建议先在「选手完整名单」调整顺序，再锁定。AI背景可先在上方生成并上传；系统负责叠加正式名单。</p>
-  <div style="margin-top:14px;overflow:auto;background:#f3eee7;border-radius:12px;padding:12px;text-align:center"><canvas id="aiOrderCanvas" width="540" height="675" style="width:min(100%,540px);height:auto;box-shadow:0 4px 18px #0002"></canvas></div>
-  <div id="aiOrderPages" class="ai-note" style="text-align:center"></div>
+   </div>
+   <div class="poster-preview-column">
+    <h4 style="margin:2px 0 12px">顺序图即时预览</h4>
+    <canvas id="aiOrderCanvas" width="540" height="675"></canvas>
+    <div id="aiOrderPages" class="ai-note" style="text-align:center;margin-top:10px"></div>
+   </div>
+  </div>
  </section>`;
  loadAIDesignGallery();
  loadAIOrderBackgrounds();
