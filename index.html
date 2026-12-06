@@ -2281,6 +2281,25 @@ function acceptRemoteStageCommand(nextState,previousId=""){
  }
  runStageCommand(cmd.command);
 }
+function resetStageProjectProgress(){
+ const list=stageParticipants();
+ if(!state.liveShow.category||!state.liveShow.subProject){
+  alert("请先选择比赛类别及具体项目。");return;
+ }
+ if(!list.length){alert("当前项目没有参赛者。");return;}
+ if(!confirm(`确定要将「${state.liveShow.category} / ${state.liveShow.subProject}」的现场进度恢复为比赛开始前状态吗？\\n\\n所有「已完成」标记将清除，当前选手将回到第一位。此操作不会删除评分或比赛成绩。`))return;
+ clearStageAutoTimers();
+ try{
+  if(stageAudio){stageAudio.pause();stageAudio.currentTime=0;}
+ }catch(e){}
+ state.liveShow.completed=[];
+ state.liveShow.currentPid=stageParticipantId(list[0]);
+ state.liveShow.status="waiting";
+ state.liveShow.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"reset",pid:state.liveShow.currentPid,at:new Date().toISOString()};
+ save();
+ renderStageControl();
+ alert("当前项目现场进度已恢复，可以重新开始比赛。");
+}
 function changeStageCategory(category){
  clearStageAutoTimers();
  state.liveShow.category=category;
@@ -2331,6 +2350,7 @@ function renderStageControl(){
     <option value="">筛选具体比赛项目</option>
     ${subProjectOptions.map(c=>`<option value="${esc(c)}" ${live.subProject===c?"selected":""}>${esc(c)}</option>`).join("")}
    </select>
+   <button class="btn btn-danger" type="button" onclick="resetStageProjectProgress()" ${!live.category||!live.subProject||!list.length?"disabled":""}>↺ 恢复本项目比赛开始状态</button>
   </div>
   <div class="stage-current">
    <div class="stage-status">当前上场选手</div>
