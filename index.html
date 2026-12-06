@@ -1672,7 +1672,7 @@ async function uploadAIOrderBackground(){
  try{status.textContent="正在上传背景…";const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error("请先登录。");const ext=file.type==="image/jpeg"?"jpg":file.type.split("/")[1];const path=`${user.id}/orderbg_${Date.now()}_${aiSafeName(name)}.${ext}`;const {error}=await supabaseClient.storage.from(AI_BUCKET).upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;document.getElementById("aiOrderBackgroundFile").value="";document.getElementById("aiOrderBackgroundName").value="";status.textContent="背景上传成功！";await loadAIOrderBackgrounds();const idx=aiOrderBackgrounds.findIndex(x=>x.path===path);if(idx>=0){document.getElementById("aiOrderBackground").value=String(idx);selectAIOrderBackground();}}
  catch(e){status.textContent="上传失败："+(e.message||"未知错误");}
 }
-function selectAIOrderBackground(){const sel=document.getElementById("aiOrderBackground"),item=sel&&sel.value!==""?aiOrderBackgrounds[Number(sel.value)]:null;aiOrderBackgroundImage=null;if(item){const img=new Image();img.onload=()=>{aiOrderBackgroundImage=img;renderAIOrderPreview();};img.onerror=()=>{aiOrderBackgroundImage=null;renderAIOrderPreview();};img.src=item.url;}else renderAIOrderPreview();}
+function selectAIOrderBackground(){const sel=document.getElementById("aiOrderBackground"),item=sel&&sel.value!==""?aiOrderBackgrounds[Number(sel.value)]:null;aiOrderBackgroundImage=null;if(item){const img=new Image();img.crossOrigin="anonymous";img.onload=()=>{aiOrderBackgroundImage=img;renderAIOrderPreview();};img.onerror=()=>{aiOrderBackgroundImage=null;renderAIOrderPreview();const st=document.getElementById("aiOrderBackgroundStatus");if(st)st.textContent="背景图片读取失败；仍可使用系统默认背景制作顺序图。";};img.src=item.url;}else renderAIOrderPreview();}
 async function deleteAIOrderBackground(index){const item=aiOrderBackgrounds[index];if(!item||!confirm(`确定删除背景「${item.name}」？`))return;try{const {error}=await supabaseClient.storage.from(AI_BUCKET).remove([item.path]);if(error)throw error;aiOrderBackgroundImage=null;await loadAIOrderBackgrounds();renderAIOrderPreview();}catch(e){alert("删除失败："+(e.message||"未知错误"));}}
 function aiOrderEntries(){
  const cat=document.getElementById("aiOrderCategory")?.value||"",entries=getCompetitionEntries(cat),locked=state.posterLockedOrders?.[cat];
@@ -1775,7 +1775,32 @@ function resetAIOrderLayout(){
  ["aiShowRowBorder","aiShowRowFill","aiShowOuterFrame"].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=true;});
  renderAIOrderPreview();
 }
-function downloadAIOrder(){const cat=document.getElementById("aiOrderCategory")?.value||"";if(!state.posterLockedOrders?.[cat]?.length){alert("请先锁定制作顺序，确认名单后再下载。");return;}const canvas=document.getElementById("aiOrderCanvas");if(!canvas)return;const a=document.createElement("a");a.download=`${cat}_制作顺序图.png`;a.href=canvas.toDataURL("image/png");a.click();}
+async function downloadAIOrder(){
+ const cat=document.getElementById("aiOrderCategory")?.value||"";
+ const status=document.getElementById("aiOrderStatus");
+ if(!state.posterLockedOrders?.[cat]?.length){alert("请先点击「锁定制作顺序」，确认名单后再下载。");return;}
+ const canvas=document.getElementById("aiOrderCanvas");
+ if(!canvas){alert("找不到顺序图预览画布，请先点击「更新预览」后再试。");return;}
+ try{
+  if(status)status.textContent="正在制作 PNG 图片…";
+  // 等待画布完成绘制，并以 Blob 方式导出，避免部分浏览器直接下载无反应。
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const blob=await new Promise((resolve,reject)=>{
+   if(!canvas.toBlob){reject(new Error("当前浏览器不支持 PNG 导出，请使用最新版 Chrome。"));return;}
+   canvas.toBlob(value=>value?resolve(value):reject(new Error("PNG 图片生成失败，请重新更新预览后再试。")),"image/png");
+  });
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=`${cat}_制作顺序图.png`;a.style.display="none";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  if(status)status.textContent="✓ PNG 已生成，若浏览器询问保存位置，请选择保存。";
+ }catch(e){
+  console.error("PNG export failed",e);
+  const message=e?.name==="SecurityError"?"背景图片可能限制了跨域导出。请先切换为「系统默认背景」再下载，或重新上传背景图片。":(e.message||"未知错误");
+  if(status)status.textContent="PNG 下载失败："+message;
+  alert("PNG 下载失败："+message);
+ }
+}
 function aiSafeName(name){return String(name||"design").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"design";}
 async function uploadAIDesign(){
  const status=document.getElementById("aiUploadStatus"),file=document.getElementById("aiFile")?.files?.[0];
