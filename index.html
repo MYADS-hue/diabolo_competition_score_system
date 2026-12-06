@@ -1027,7 +1027,7 @@ html,body,button,input,select,textarea,table{
 .auth-card button.secondary{background:#edf1f6;color:#26364b;margin-top:9px}.auth-message{min-height:22px;margin-top:12px;color:#b54736;font-size:13px;line-height:1.5}.auth-email{background:#f3f6fa;padding:10px 12px;border-radius:8px;font-weight:600;word-break:break-word}
 .auth-hidden{display:none!important}
 
-/* v120.16：完整名单总览编号栏 */
+/* v120.17：完整名单总览编号栏与项目随机排序 */
 .participant-project-card th.participant-list-no,
 .participant-project-card td.participant-list-no{width:12%!important;text-align:center!important;font-variant-numeric:tabular-nums;color:#8a4b08}
 .participant-project-card th:nth-child(2),.participant-project-card td:nth-child(2){width:24%!important}
@@ -1040,6 +1040,11 @@ html,body,button,input,select,textarea,table{
  .participant-project-card th:nth-child(4),.participant-project-card td:nth-child(4){width:24%!important}
 }
 
+
+
+/* v120.17：完整名单随机排序按钮 */
+.participant-shuffle-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+.participant-shuffle-actions .btn{cursor:pointer}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -1244,7 +1249,9 @@ function isDoubleCompetition(category){
 function doublePairKey(category,pairId){return `PAIR::${encodeURIComponent(category)}::${encodeURIComponent(String(pairId||""))}`;}
 function getCompetitionEntries(category){
  const members=(state.participants||[]).filter(p=>participantInCategory(p,category));
- if(!isDoubleCompetition(category))return members.map(p=>({...p,entryId:p.id,members:[p]}));
+ let entries;
+ if(!isDoubleCompetition(category))entries=members.map(p=>({...p,entryId:p.id,members:[p]}));
+ else {
  const groups=new Map();
  members.forEach(p=>{
   const pairId=String(p.doublePairId||"").trim();
@@ -1252,7 +1259,7 @@ function getCompetitionEntries(category){
   if(!groups.has(key))groups.set(key,{id:key,entryId:key,pairId,category,team:p.team||"",members:[],name:""});
   groups.get(key).members.push(p);
  });
- return [...groups.values()].map(entry=>{
+ entries=[...groups.values()].map(entry=>{
   entry.members.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"zh-CN"));
   entry.name=entry.members.map(p=>p.name||"").join(" & ");
   entry.team=[...new Set(entry.members.map(p=>p.team||"").filter(Boolean))].join(" / ");
@@ -1260,6 +1267,13 @@ function getCompetitionEntries(category){
   entry.displayName=entry.name+(entry.isPair?"":"（未配对）");
   return entry;
  });
+ }
+ const savedOrder=state.participantShuffleOrders?.[category];
+ if(Array.isArray(savedOrder)&&savedOrder.length){
+  const positions=new Map(savedOrder.map((id,index)=>[String(id),index]));
+  entries.sort((a,b)=>(positions.get(String(a.entryId))??Number.MAX_SAFE_INTEGER)-(positions.get(String(b.entryId))??Number.MAX_SAFE_INTEGER));
+ }
+ return entries;
 }
 function entryMemberIds(entry){return (entry?.members||[]).map(p=>p.id);}
 function participantPrimaryCategory(p){return participantProjects(p)[0]||p.category||""}
@@ -2533,6 +2547,27 @@ function formatParticipantNameSpacing(name){
  return chars.length===2?chars.join("\u3000"):value;
 }
 
+// 每个比赛项目独立保存随机顺序；不会改变选手资料或组合关系。
+function shuffleParticipantProject(category){
+ const entries=getCompetitionEntries(category);
+ if(entries.length<2){alert("这个项目至少需要两组／位选手才能打乱顺序。");return;}
+ if(!state.participantShuffleOrders)state.participantShuffleOrders={};
+ const ids=entries.map(entry=>String(entry.entryId));
+ for(let i=ids.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [ids[i],ids[j]]=[ids[j],ids[i]];
+ }
+ state.participantShuffleOrders[category]=ids;
+ save();
+ renderParticipants();
+}
+function resetParticipantProjectOrder(category){
+ if(!state.participantShuffleOrders)return;
+ delete state.participantShuffleOrders[category];
+ save();
+ renderParticipants();
+}
+
 function renderParticipants(){
  pageTitle("选手完整名单");
 
@@ -2554,6 +2589,8 @@ function renderParticipants(){
      </div>
      <div class="participant-toolbar-right">
       <div class="participant-toolbar-main">
+       <button class="btn btn-amber" onclick="shuffleParticipantProject('${esc(active)}')">🔀 随机打乱顺序</button>
+       <button class="btn" onclick="resetParticipantProjectOrder('${esc(active)}')">↩️ 恢复原本顺序</button>
        <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
        <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
        <button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
@@ -2638,6 +2675,10 @@ function renderParticipants(){
          <div>
           <h3>📋 ${esc(item.category)}</h3>
           <span>${item.participants.length} 组 / 位选手</span>
+          <div class="participant-shuffle-actions">
+           <button class="btn btn-amber btn-small" onclick="event.stopPropagation();shuffleParticipantProject('${esc(item.category)}')">🔀 随机打乱</button>
+           <button class="btn btn-small" onclick="event.stopPropagation();resetParticipantProjectOrder('${esc(item.category)}')">恢复顺序</button>
+          </div>
          </div>
         </div>
         <div class="table-wrap">
