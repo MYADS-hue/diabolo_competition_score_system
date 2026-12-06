@@ -1729,7 +1729,7 @@ function renderAIOrderPreview(){
  const perPage=size==="a4"?28:size==="story"?16:size==="square"?8:10,pages=Math.max(1,Math.ceil(entries.length/perPage)),subset=entries.slice(0,perPage);
  const top=H*listY+listOffset.y,baseRowH=Math.min(H*.062,H*.62/Math.max(1,subset.length)),rowH=baseRowH*rowGap,left=W*((1-listWidth)/2)+listOffset.x,right=W*((1+listWidth)/2)+listOffset.x,innerW=right-left;
  const rowFillColor=document.getElementById("aiRowFillColor")?.value||t[1],rowBorderColor=document.getElementById("aiRowBorderColor")?.value||t[2],showRowFill=document.getElementById("aiShowRowFill")?.checked!==false,showRowBorder=document.getElementById("aiShowRowBorder")?.checked!==false;
- const pad=baseRowH*.16,numberW=innerW*.14,teamW=showTeam?innerW*.25:0,nameX=left+numberW+teamW+pad;
+ const pad=baseRowH*.16,numberW=innerW*(showTeam?.14:.075),teamW=showTeam?innerW*.25:0,nameX=left+numberW+teamW+pad;
  // 不显示「编号／队伍／选手名字」栏目标题，只呈现每位选手的资料
  const headH=0;
  subset.forEach((e,i)=>{
