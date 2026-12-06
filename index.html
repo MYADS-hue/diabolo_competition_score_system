@@ -1549,7 +1549,10 @@ function renderAIDesign(){
      ${competitionGroups.filter(g=>isCompetitionCategoryEnabled(g.name)).flatMap(g=>g.items).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}
     </select>
    </div>
-   <button class="btn btn-primary" type="button" onclick="copyAIDesignProjectList()">📋 复制项目、编号及选手名字</button>
+   <button class="btn btn-primary" type="button" onclick="copyAIDesignProjectList()">📋 复制当前项目名单</button>
+  </div>
+  <div style="margin-top:8px">
+   <button class="btn btn-success" type="button" onclick="copyAllAIDesignProjectLists()">📋 所有项目一键复制</button>
   </div>
   <textarea id="aiCopyProjectText" class="ai-input" rows="10" readonly style="margin-top:10px;white-space:pre;overflow:auto;font-family:inherit"></textarea>
   <p class="ai-note" id="aiCopyProjectStatus" aria-live="polite">可复制以上名单内容。</p>
@@ -1831,15 +1834,15 @@ function aiDesignProjectListText(){
  const category=document.getElementById("aiCopyProjectFilter")?.value||"";
  if(!category)return {category:"",entries:[],text:"请先选择比赛项目。"};
  const entries=getCompetitionEntries(category);
- const lines=[`比赛项目：${category}`,"编号\t选手名字"];
+ const lines=[`比赛项目：${category}`];
  entries.forEach((entry,index)=>{
   const name=entry.isPair
    ? (entry.members||[]).map(m=>String(m.name||"").trim()).filter(Boolean).join(" ")
    : String(entry.displayName||entry.name||"").trim();
-  lines.push(`${String(index+1).padStart(2,"0")}\t${name||"未命名选手"}`);
+  lines.push(`${String(index+1).padStart(2,"0")} ${name||"未命名选手"}`);
  });
  if(!entries.length)lines.push("这个项目目前没有参赛名单。");
- return {category,entries,text:lines.join("\n")};
+ return {category,entries,text:lines.join("\\n")};
 }
 function renderAIDesignCopyList(){
  const output=document.getElementById("aiCopyProjectText");
@@ -1851,6 +1854,15 @@ function renderAIDesignCopyList(){
   ? `「${result.category}」共 ${result.entries.length} 组／位，编号依照目前系统名单顺序。`
   : `「${result.category||"未选择项目"}」目前没有参赛名单。`;
 }
+async function aiCopyTextToClipboard(textValue,textarea){
+ if(navigator.clipboard&&window.isSecureContext){
+  await navigator.clipboard.writeText(textValue);
+ }else{
+  textarea.focus();textarea.value=textValue;textarea.select();textarea.setSelectionRange(0,textarea.value.length);
+  const ok=document.execCommand("copy");
+  if(!ok)throw new Error("浏览器未能执行复制，请手动选取文字复制。");
+ }
+}
 async function copyAIDesignProjectList(){
  const output=document.getElementById("aiCopyProjectText");
  if(!output)return;
@@ -1858,24 +1870,48 @@ async function copyAIDesignProjectList(){
  if(!result.category){alert("请先选择比赛项目。");return;}
  if(!result.entries.length){alert("这个比赛项目目前没有参赛名单，无法复制。");return;}
  try{
-  if(navigator.clipboard&&window.isSecureContext){
-   await navigator.clipboard.writeText(result.text);
-  }else{
-   output.focus();output.select();output.setSelectionRange(0,output.value.length);
-   const ok=document.execCommand("copy");
-   if(!ok)throw new Error("浏览器未能执行复制，请手动选取文字复制。");
-  }
+  await aiCopyTextToClipboard(result.text,output);
   const status=document.getElementById("aiCopyProjectStatus");
-  if(status)status.textContent=`✓ 已复制「${result.category}」的项目名称、${result.entries.length} 个编号及选手名字。`;
+  if(status)status.textContent=`✓ 已复制「${result.category}」及 ${result.entries.length} 个编号和选手名字。`;
  }catch(e){
-  output.focus();output.select();
+  output.value=result.text;output.focus();output.select();
   const message=e?.message||"复制失败，请手动选取文字复制。";
   const status=document.getElementById("aiCopyProjectStatus");
   if(status)status.textContent=message;
   alert(message);
  }
 }
-
+async function copyAllAIDesignProjectLists(){
+ const select=document.getElementById("aiCopyProjectFilter"),output=document.getElementById("aiCopyProjectText");
+ if(!select||!output)return;
+ const categories=[...select.options].map(o=>o.value).filter(Boolean);
+ const blocks=[];
+ categories.forEach(category=>{
+  const entries=getCompetitionEntries(category);
+  if(!entries.length)return;
+  const lines=[`比赛项目：${category}`];
+  entries.forEach((entry,index)=>{
+   const name=entry.isPair
+    ? (entry.members||[]).map(m=>String(m.name||"").trim()).filter(Boolean).join(" ")
+    : String(entry.displayName||entry.name||"").trim();
+   lines.push(`${String(index+1).padStart(2,"0")} ${name||"未命名选手"}`);
+  });
+  blocks.push(lines.join("\\n"));
+ });
+ if(!blocks.length){alert("目前所有比赛项目都没有参赛名单，无法复制。");return;}
+ const allText=blocks.join("\\n-----------------\\n");
+ try{
+  await aiCopyTextToClipboard(allText,output);
+  const status=document.getElementById("aiCopyProjectStatus");
+  if(status)status.textContent=`✓ 已复制全部 ${blocks.length} 个有名单的比赛项目。`;
+ }catch(e){
+  output.value=allText;output.focus();output.select();
+  const message=e?.message||"复制失败，请手动选取文字复制。";
+  const status=document.getElementById("aiCopyProjectStatus");
+  if(status)status.textContent=message;
+  alert(message);
+ }
+}
 function aiZipCrc32(bytes){
  let crc=0xffffffff;
  for(let i=0;i<bytes.length;i++){
