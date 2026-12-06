@@ -1535,7 +1535,7 @@ function renderAIDesign(){
   <p class="ai-note">读取赛事名单及锁定顺序。AI负责背景创意，选手姓名、队伍和编号由系统叠加，避免文字错漏。</p>
   <div class="row" style="align-items:end">
    <div class="field"><label>比赛项目</label><select id="aiOrderCategory" class="ai-input" onchange="renderAIOrderPreview()">${competitionGroups.filter(g=>isCompetitionCategoryEnabled(g.name)).flatMap(g=>g.items).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></div>
-   <div class="field"><label>设计风格</label><select id="aiOrderStyle" class="ai-input" onchange="renderAIOrderPreview()"><option value="chinese">中式红金</option><option value="modern">现代竞技</option><option value="phoenix">凤凰主题</option><option value="minimal">简约清晰</option></select></div>
+   <div class="field"><label>背景模板</label><select id="aiOrderBackground" class="ai-input" onchange="selectAIOrderBackground()"><option value="">系统默认背景</option></select></div>
    <div class="field"><label>图片尺寸</label><select id="aiOrderSize" class="ai-input" onchange="renderAIOrderPreview()"><option value="social">社交媒体 1080×1350</option><option value="story">Story 1080×1920</option><option value="a4">A4直式 2480×3508</option><option value="square">正方形 1080×1080</option></select></div>
   </div>
   <div class="row" style="align-items:end;margin-top:10px">
@@ -1543,6 +1543,13 @@ function renderAIDesign(){
    <div class="field"><label>比赛日期</label><input id="aiOrderDate" class="ai-input" placeholder="例如：2027年8月22日"></div>
    <div class="field"><label>比赛地点</label><input id="aiOrderVenue" class="ai-input" placeholder="例如：华南学校"></div>
   </div>
+  <div class="row" style="align-items:end;margin-top:12px">
+   <div class="field"><label>新增背景名称</label><input id="aiOrderBackgroundName" class="ai-input" maxlength="80" placeholder="例如：战铃巅峰 2027 凤凰主题"></div>
+   <div class="field"><label>上传背景图片（PNG / JPG / WEBP）</label><input id="aiOrderBackgroundFile" class="ai-input" type="file" accept="image/png,image/jpeg,image/webp"></div>
+   <div class="field"><button class="btn btn-primary" style="width:100%" onclick="uploadAIOrderBackground()">上传到背景图库</button></div>
+  </div>
+  <div class="ai-note" id="aiOrderBackgroundStatus">背景图库独立管理；建议上传没有选手姓名及文字的纯背景图。</div>
+  <div id="aiOrderBackgroundManage" class="ai-note" style="margin-top:8px"></div>
   <div id="aiOrderStatus" class="notice" style="margin-top:12px"></div>
   <div class="actions"><button class="btn btn-amber" onclick="lockAIOrder()">🔒 锁定制作顺序</button><button class="btn" onclick="unlockAIOrder()">重新读取名单顺序</button><button class="btn btn-primary" onclick="renderAIOrderPreview()">更新预览</button><button class="btn btn-success" onclick="downloadAIOrder()">⬇️ 下载顺序图 PNG</button></div>
   <p class="ai-note">双人赛以组合显示。建议先在「选手完整名单」调整顺序，再锁定。AI背景可先在上方生成并上传；系统负责叠加正式名单。</p>
@@ -1550,9 +1557,36 @@ function renderAIDesign(){
   <div id="aiOrderPages" class="ai-note" style="text-align:center"></div>
  </section>`;
  loadAIDesignGallery();
+ loadAIOrderBackgrounds();
  renderAIOrderPreview();
 }
 
+let aiOrderBackgroundImage=null;
+let aiOrderBackgrounds=[];
+async function loadAIOrderBackgrounds(){
+ const select=document.getElementById("aiOrderBackground");if(!select||!supabaseClient)return;
+ try{
+  const {data:{user},error:userErr}=await supabaseClient.auth.getUser();if(userErr)throw userErr;if(!user)return;
+  const {data:files,error}=await supabaseClient.storage.from(AI_BUCKET).list(user.id,{limit:200,sortBy:{column:"created_at",order:"desc"}});if(error)throw error;
+  aiOrderBackgrounds=[];
+  for(const f of files||[]){if(!f.name?.startsWith("orderbg_"))continue;const path=`${user.id}/${f.name}`;const {data:signed,error:se}=await supabaseClient.storage.from(AI_BUCKET).createSignedUrl(path,3600);if(!se&&signed?.signedUrl)aiOrderBackgrounds.push({path,name:f.name.replace(/^orderbg_\d+_/,'').replace(/\.[^.]+$/,''),url:signed.signedUrl});}
+  const current=select.value;select.innerHTML='<option value="">系统默认背景</option>'+aiOrderBackgrounds.map((b,i)=>`<option value="${i}">${esc(b.name)}</option>`).join("");
+  if(current&&aiOrderBackgrounds[Number(current)])select.value=current;
+  const manage=document.getElementById("aiOrderBackgroundManage");if(manage)manage.innerHTML=aiOrderBackgrounds.length?aiOrderBackgrounds.map((b,i)=>`<span style="display:inline-flex;gap:6px;align-items:center;margin:3px 10px 3px 0"><a href="${b.url}" target="_blank" rel="noopener">${esc(b.name)}</a><button class="btn btn-small" onclick="deleteAIOrderBackground(${i})">删除</button></span>`).join(""):'背景图库目前还没有模板。';
+  if(select.value)selectAIOrderBackground();
+ }catch(e){const st=document.getElementById("aiOrderBackgroundStatus");if(st)st.textContent="读取背景图库失败："+(e.message||"未知错误");}
+}
+async function uploadAIOrderBackground(){
+ const status=document.getElementById("aiOrderBackgroundStatus"),file=document.getElementById("aiOrderBackgroundFile")?.files?.[0],name=document.getElementById("aiOrderBackgroundName")?.value.trim()||file?.name||"背景模板";
+ if(!supabaseClient||!cloudSyncEnabled){status.textContent="云端尚未连接，请先确认云端同步正常。";return;}
+ if(!file){status.textContent="请先选择背景图片。";return;}
+ if(!/^image\/(png|jpeg|webp)$/.test(file.type)){status.textContent="只支持 PNG、JPG、WEBP 图片。";return;}
+ if(file.size>15*1024*1024){status.textContent="图片不能超过 15MB。";return;}
+ try{status.textContent="正在上传背景…";const {data:{user},error:ue}=await supabaseClient.auth.getUser();if(ue)throw ue;if(!user)throw new Error("请先登录。");const ext=file.type==="image/jpeg"?"jpg":file.type.split("/")[1];const path=`${user.id}/orderbg_${Date.now()}_${aiSafeName(name)}.${ext}`;const {error}=await supabaseClient.storage.from(AI_BUCKET).upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;document.getElementById("aiOrderBackgroundFile").value="";document.getElementById("aiOrderBackgroundName").value="";status.textContent="背景上传成功！";await loadAIOrderBackgrounds();const idx=aiOrderBackgrounds.findIndex(x=>x.path===path);if(idx>=0){document.getElementById("aiOrderBackground").value=String(idx);selectAIOrderBackground();}}
+ catch(e){status.textContent="上传失败："+(e.message||"未知错误");}
+}
+function selectAIOrderBackground(){const sel=document.getElementById("aiOrderBackground"),item=sel&&sel.value!==""?aiOrderBackgrounds[Number(sel.value)]:null;aiOrderBackgroundImage=null;if(item){const img=new Image();img.onload=()=>{aiOrderBackgroundImage=img;renderAIOrderPreview();};img.onerror=()=>{aiOrderBackgroundImage=null;renderAIOrderPreview();};img.src=item.url;}else renderAIOrderPreview();}
+async function deleteAIOrderBackground(index){const item=aiOrderBackgrounds[index];if(!item||!confirm(`确定删除背景「${item.name}」？`))return;try{const {error}=await supabaseClient.storage.from(AI_BUCKET).remove([item.path]);if(error)throw error;aiOrderBackgroundImage=null;await loadAIOrderBackgrounds();renderAIOrderPreview();}catch(e){alert("删除失败："+(e.message||"未知错误"));}}
 function aiOrderEntries(){
  const cat=document.getElementById("aiOrderCategory")?.value||"",entries=getCompetitionEntries(cat),locked=state.posterLockedOrders?.[cat];
  if(Array.isArray(locked)&&locked.length){const map=new Map(entries.map(e=>[String(e.entryId),e]));return locked.map(id=>map.get(String(id))).filter(Boolean).concat(entries.filter(e=>!locked.includes(String(e.entryId))));}
@@ -1564,11 +1598,11 @@ function aiOrderRoundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.a
 function renderAIOrderPreview(){
  const canvas=document.getElementById("aiOrderCanvas");if(!canvas)return;
  const cat=document.getElementById("aiOrderCategory")?.value||"",entries=aiOrderEntries(),locked=!!state.posterLockedOrders?.[cat]?.length;
- const size=document.getElementById("aiOrderSize")?.value||"social",style=document.getElementById("aiOrderStyle")?.value||"chinese";
+ const size=document.getElementById("aiOrderSize")?.value||"social";
  const [W,H]=({social:[1080,1350],story:[1080,1920],a4:[2480,3508],square:[1080,1080]})[size]||[1080,1350];canvas.width=W;canvas.height=H;
- const ctx=canvas.getContext("2d"),themes={chinese:["#27191b","#422b2b","#e8bd70","#fff7e8"],modern:["#101d32","#1b304d","#ff9b42","#fff"],phoenix:["#230f19","#4b1d28","#f5a34b","#fff4e5"],minimal:["#f5f1e9","#fff","#8c4e27","#34291f"]},t=themes[style]||themes.chinese;
+ const ctx=canvas.getContext("2d"),t=["#27191b","#422b2b","#e8bd70","#fff7e8"];
  ctx.fillStyle=t[0];ctx.fillRect(0,0,W,H);
- if(style==="phoenix"){const g=ctx.createRadialGradient(W/2,H*.2,10,W/2,H*.2,W*.8);g.addColorStop(0,"#783b2e");g.addColorStop(1,t[0]);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
+ if(aiOrderBackgroundImage){try{const iw=aiOrderBackgroundImage.naturalWidth,ih=aiOrderBackgroundImage.naturalHeight,scale=Math.max(W/iw,H/ih),dw=iw*scale,dh=ih*scale;ctx.drawImage(aiOrderBackgroundImage,(W-dw)/2,(H-dh)/2,dw,dh);}catch(e){}}
  ctx.strokeStyle=t[2];ctx.lineWidth=W*.004;ctx.strokeRect(W*.035,H*.025,W*.93,H*.95);
  const event=document.getElementById("aiOrderEvent")?.value||"比赛活动",date=document.getElementById("aiOrderDate")?.value||"",venue=document.getElementById("aiOrderVenue")?.value||"";
  ctx.textAlign="center";ctx.fillStyle=t[2];ctx.font=`bold ${W*.052}px KaiTi,serif`;ctx.fillText(event,W/2,H*.085);
