@@ -1633,7 +1633,7 @@ function renderAIDesign(){
 
 
   <div id="aiOrderStatus" class="notice" style="margin-top:12px"></div>
-  <div class="actions"><button class="btn btn-amber" onclick="lockAIOrder()">🔒 锁定制作顺序</button><button class="btn" onclick="unlockAIOrder()">重新读取名单顺序</button><button class="btn btn-primary" onclick="renderAIOrderPreview()">更新预览</button><button class="btn btn-success" onclick="downloadAIOrder()">⬇️ 下载顺序图 PNG</button></div>
+  <div class="actions"><button class="btn btn-amber" onclick="lockAIOrder()">🔒 锁定制作顺序</button><button class="btn" onclick="unlockAIOrder()">重新读取名单顺序</button><button class="btn btn-primary" onclick="renderAIOrderPreview()">更新预览</button><button class="btn btn-success" onclick="downloadAIOrder()">⬇️ 下载顺序图 PNG</button><button class="btn btn-primary" onclick="downloadAllAIOrder()">📦 所有项目顺序图一键下载</button></div>
   <p class="ai-note">双人赛以组合显示。建议先在「选手完整名单」调整顺序，再锁定。AI背景可先在上方生成并上传；系统负责叠加正式名单。</p>
    </div>
    <div class="poster-preview-column">
@@ -1809,6 +1809,78 @@ async function downloadAIOrder(){
   alert("PNG 下载失败："+message);
  }
 }
+
+function aiZipCrc32(bytes){
+ let crc=0xffffffff;
+ for(let i=0;i<bytes.length;i++){
+  crc^=bytes[i];
+  for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+ }
+ return (crc^0xffffffff)>>>0;
+}
+function aiZipU16(v){return [v&255,(v>>>8)&255];}
+function aiZipU32(v){return [v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];}
+async function aiBuildZip(files){
+ const enc=new TextEncoder(),local=[],central=[];let offset=0;
+ const now=new Date(),time=((now.getHours()<<11)|(now.getMinutes()<<5)|(Math.floor(now.getSeconds()/2)))&65535;
+ const date=(((Math.max(1980,now.getFullYear())-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate())&65535;
+ for(const file of files){
+  const name=enc.encode(file.name),data=new Uint8Array(await file.blob.arrayBuffer()),crc=aiZipCrc32(data);
+  const lh=new Uint8Array([0x50,0x4b,0x03,0x04,...aiZipU16(20),...aiZipU16(0x0800),...aiZipU16(0),...aiZipU16(time),...aiZipU16(date),...aiZipU32(crc),...aiZipU32(data.length),...aiZipU32(data.length),...aiZipU16(name.length),...aiZipU16(0)]);
+  local.push(lh,name,data);
+  const ch=new Uint8Array([0x50,0x4b,0x01,0x02,...aiZipU16(20),...aiZipU16(20),...aiZipU16(0x0800),...aiZipU16(0),...aiZipU16(time),...aiZipU16(date),...aiZipU32(crc),...aiZipU32(data.length),...aiZipU32(data.length),...aiZipU16(name.length),...aiZipU16(0),...aiZipU16(0),...aiZipU16(0),...aiZipU32(0),...aiZipU32(offset)]);
+  central.push(ch,name);offset+=lh.length+name.length+data.length;
+ }
+ const centralSize=central.reduce((n,x)=>n+x.length,0),end=new Uint8Array([0x50,0x4b,0x05,0x06,...aiZipU16(0),...aiZipU16(0),...aiZipU16(files.length),...aiZipU16(files.length),...aiZipU32(centralSize),...aiZipU32(offset),...aiZipU16(0)]);
+ return new Blob([...local,...central,end],{type:"application/zip"});
+}
+async function downloadAllAIOrder(){
+ const select=document.getElementById("aiOrderCategory"),canvas=document.getElementById("aiOrderCanvas"),status=document.getElementById("aiOrderStatus");
+ if(!select||!canvas){alert("找不到顺序图制作区域，请刷新页面后再试。");return;}
+ const original=select.value,projects=[...select.options].map(o=>o.value).filter(Boolean);
+ const available=projects.filter(cat=>getCompetitionEntries(cat).length>0);
+ if(!available.length){alert("目前所有项目都没有参赛名单，无法制作顺序图。");return;}
+ const files=[],failed=[];
+ try{
+  const btns=[...document.querySelectorAll('button[onclick="downloadAllAIOrder()"]')];btns.forEach(b=>{b.disabled=true;b.dataset.oldText=b.textContent;b.textContent="正在制作…";});
+  for(let i=0;i<available.length;i++){
+   const cat=available[i];
+   if(status)status.textContent=`正在制作第 ${i+1}/${available.length} 项：${cat}`;
+   select.value=cat;
+   const projectFilter=document.getElementById("aiOrderProjectFilter");if(projectFilter)projectFilter.value=cat;
+   renderAIOrderPreview();
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   try{
+    const blob=await new Promise((resolve,reject)=>{
+     if(!canvas.toBlob){reject(new Error("浏览器不支持 PNG 导出"));return;}
+     canvas.toBlob(b=>b?resolve(b):reject(new Error("PNG 生成失败")),"image/png");
+    });
+    files.push({name:`${String(i+1).padStart(2,"0")}_${aiSafeName(cat)}_制作顺序图.png`,blob});
+   }catch(e){failed.push(`${cat}：${e.message||"导出失败"}`);}
+  }
+  if(files.length){
+   if(status)status.textContent=`正在打包 ${files.length} 张顺序图…`;
+   const zip=await aiBuildZip(files),url=URL.createObjectURL(zip),a=document.createElement("a");
+   a.href=url;a.download=`所有项目_制作顺序图_${new Date().toISOString().slice(0,10)}.zip`;
+   a.style.display="none";document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),3000);
+   if(status)status.textContent=`✓ 已打包下载 ${files.length} 个项目的顺序图 PNG。${failed.length?`另有 ${failed.length} 个项目失败。`:""}`;
+   if(failed.length)alert("以下项目未能导出：\n"+failed.join("\n"));
+  }else{
+   throw new Error(failed.join("\n")||"没有成功生成任何 PNG。");
+  }
+ }catch(e){
+  console.error("Download all order charts failed",e);
+  if(status)status.textContent="批量下载失败："+(e.message||"未知错误");
+  alert("批量下载失败："+(e.message||"未知错误"));
+ }finally{
+  select.value=original;
+  const projectFilter=document.getElementById("aiOrderProjectFilter");if(projectFilter)projectFilter.value=original;
+  renderAIOrderPreview();
+  document.querySelectorAll('button[onclick="downloadAllAIOrder()"]').forEach(b=>{b.disabled=false;b.textContent=b.dataset.oldText||"📦 所有项目顺序图一键下载";delete b.dataset.oldText;});
+ }
+}
+
 function aiSafeName(name){return String(name||"design").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"design";}
 async function uploadAIDesign(){
  const status=document.getElementById("aiUploadStatus"),file=document.getElementById("aiFile")?.files?.[0];
