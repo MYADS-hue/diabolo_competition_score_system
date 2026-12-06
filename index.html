@@ -2000,7 +2000,7 @@ function showStageTouchLock(){
  if(!layer){
   layer=document.createElement("div");
   layer.id="stageTouchLockLayer";
-  layer.style.cssText="position:fixed;inset:0;z-index:2147483000;background:rgba(12,24,38,.92);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;touch-action:pan-y;overscroll-behavior:contain";
+  layer.style.cssText="position:fixed;inset:0;z-index:2147483000;background:rgba(12,24,38,.96);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;touch-action:none;overscroll-behavior:none;";
   layer.innerHTML=`<div style="max-width:420px;width:100%">
    <div style="font-size:48px;margin-bottom:14px">🔒</div>
    <div style="font-size:24px;font-weight:800;margin-bottom:10px">现场防误触已启动</div>
@@ -2055,6 +2055,14 @@ function showStageTouchLock(){
   btn.addEventListener("contextmenu",e=>e.preventDefault());
   btn.addEventListener("click",e=>e.preventDefault());
  }
+}
+function unlockStageTouchLock(){
+ // 统一解除入口：避免计时完成后调用未定义函数，导致按钮停留在「解除中」。
+ stageTouchLock=false;
+ if(stageUnlockTimer){clearInterval(stageUnlockTimer);stageUnlockTimer=null;}
+ stageUnlockStart=0;
+ const layer=document.getElementById("stageTouchLockLayer");
+ if(layer) layer.remove();
 }
 function enableStageTouchLock(){
  showStageTouchLock();
