@@ -996,6 +996,20 @@ html,body,button,input,select,textarea,table{
 @media(max-width:650px){.stage-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.stage-controls .wide{grid-column:span 2}.stage-current{padding:15px}}
 
 
+/* AI Design Studio */
+.ai-hero{background:linear-gradient(120deg,#182b46,#315b82);color:#fff;border-radius:16px;padding:22px;margin-bottom:18px}
+.ai-hero h2{margin:0 0 8px}.ai-hero p{margin:0;color:#dce8f4;line-height:1.6}
+.ai-layout{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:18px;align-items:start}
+.ai-panel{background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:18px}
+.ai-panel h3{margin:0 0 14px}.ai-field{display:block;margin:12px 0 6px;font-weight:600}
+.ai-input{width:100%;box-sizing:border-box;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--surface,#fff);color:inherit}
+.ai-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.ai-work{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card,#fff)}
+.ai-work img{width:100%;height:155px;object-fit:cover;background:#eef1f5;display:block}
+.ai-work-body{padding:10px}.ai-work-body strong{display:block;overflow-wrap:anywhere}.ai-work-actions{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+.ai-work-actions .btn{padding:6px 9px;font-size:12px}
+.ai-note{font-size:13px;color:var(--muted,#667085);line-height:1.6}
+@media(max-width:800px){.ai-layout{grid-template-columns:1fr}}
 /* v120 authentication gate */
 .auth-gate{position:fixed;inset:0;z-index:99999;background:linear-gradient(135deg,#101b2d,#253d5b);display:flex;align-items:center;justify-content:center;padding:20px}
 .auth-card{width:min(440px,100%);background:#fff;border-radius:18px;padding:30px;box-shadow:0 24px 70px #0005;color:#172033}
@@ -1046,6 +1060,7 @@ html,body,button,input,select,textarea,table{
     <button data-page="deductions">⚠️ 失误扣分</button>
     <button data-page="judgeOverview">📑 评审评分总览</button>
     <button data-page="results">🏆 最终成绩</button>
+    <button data-page="aiDesign">🎨 AI 图片设计中心</button>
   </div>
 </aside>
 <main class="main">
@@ -1435,6 +1450,92 @@ function handleScoreChange(input){
 }
 function showSyncHelp(){
  alert("☁️ 手机同步已启用\n\n电脑、手机打开同一个网站即可同步。\n\n如果看到「手机同步中」，代表已经连接 Supabase。\n如果显示「云端连接失败」，请检查 Supabase competition_state 表与 RLS 设置。");
+}
+
+
+const AI_BUCKET="ai-design-gallery";
+const AI_CATEGORIES=["海报设计","LED 舞台背景","服装设计","图片修改","Logo 设计","社交媒体宣传图"];
+function renderAIDesign(){
+ pageTitle("AI 图片设计中心");
+ document.getElementById("content").innerHTML=`
+ <section class="ai-hero">
+  <h2>AI Design Studio</h2>
+  <p>先使用现有 ChatGPT 账号完成设计，再把作品上传到比赛评分系统的云端图库。此阶段不调用 OpenAI API，不产生额外 API 费用。</p>
+ </section>
+ <div class="ai-layout">
+  <section class="ai-panel">
+   <h3>开始设计</h3>
+   <p class="ai-note">工作人员使用共用 ChatGPT 账号设计。完成后下载图片，再上传到右侧图库。</p>
+   <button class="btn btn-primary" style="width:100%;margin:8px 0 14px" onclick="window.open('https://chatgpt.com/','_blank','noopener')">打开 ChatGPT 设计 ↗</button>
+   <h3 style="margin-top:18px">上传设计作品</h3>
+   <label class="ai-field" for="aiTitle">作品名称</label>
+   <input id="aiTitle" class="ai-input" maxlength="80" placeholder="例如：2027 战铃巅峰主视觉">
+   <label class="ai-field" for="aiCategory">设计用途</label>
+   <select id="aiCategory" class="ai-input">${AI_CATEGORIES.map(x=>`<option>${x}</option>`).join("")}</select>
+   <label class="ai-field" for="aiFile">选择图片</label>
+   <input id="aiFile" class="ai-input" type="file" accept="image/png,image/jpeg,image/webp">
+   <button class="btn btn-primary" style="width:100%;margin-top:14px" onclick="uploadAIDesign()">上传到云端图库</button>
+   <p class="ai-note" id="aiUploadStatus" aria-live="polite"></p>
+   <p class="ai-note">支持 PNG、JPG、WEBP。建议图片不超过 15MB。</p>
+  </section>
+  <section class="ai-panel">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <h3 style="margin:0">云端作品图库</h3>
+    <button class="btn btn-small" onclick="loadAIDesignGallery()">↻ 刷新图库</button>
+   </div>
+   <p class="ai-note">管理员可查看图库内所有作品。作品储存在 Supabase 私有储存空间。</p>
+   <div id="aiGallery" style="margin-top:14px">正在读取图库…</div>
+  </section>
+ </div>`;
+ loadAIDesignGallery();
+}
+function aiSafeName(name){return String(name||"design").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"design";}
+async function uploadAIDesign(){
+ const status=document.getElementById("aiUploadStatus"),file=document.getElementById("aiFile")?.files?.[0];
+ const title=document.getElementById("aiTitle")?.value.trim(),category=document.getElementById("aiCategory")?.value;
+ if(!supabaseClient||!cloudSyncEnabled){status.textContent="云端尚未连接，请先确认顶部显示云端同步正常。";return;}
+ if(!file){status.textContent="请先选择图片。";return;}
+ if(!/^image\/(png|jpeg|webp)$/.test(file.type)){status.textContent="只支持 PNG、JPG、WEBP 图片。";return;}
+ if(file.size>15*1024*1024){status.textContent="图片不能超过 15MB。";return;}
+ try{
+  status.textContent="正在上传…";
+  const {data:{user},error:userErr}=await supabaseClient.auth.getUser();if(userErr)throw userErr;if(!user)throw new Error("登录状态已失效，请重新登录。");
+  const ext=file.type==="image/jpeg"?"jpg":file.type.split("/")[1];
+  const stamp=new Date().toISOString().replace(/[:.]/g,"-");
+  const path=`${user.id}/${Date.now()}_${encodeURIComponent(title||file.name.replace(/\.[^.]+$/,""))}_${encodeURIComponent(category)}.${ext}`;
+  const {error}=await supabaseClient.storage.from(AI_BUCKET).upload(path,file,{contentType:file.type,upsert:false});
+  if(error)throw error;
+  document.getElementById("aiFile").value="";document.getElementById("aiTitle").value="";
+  status.textContent="上传成功！";
+  await loadAIDesignGallery();
+ }catch(e){console.error("AI design upload failed",e);status.textContent="上传失败："+(e.message||"未知错误");}
+}
+async function loadAIDesignGallery(){
+ const host=document.getElementById("aiGallery");if(!host)return;
+ if(!supabaseClient){host.textContent="Supabase 尚未初始化。";return;}
+ try{
+  host.textContent="正在读取图库…";
+  const {data:{user},error:userErr}=await supabaseClient.auth.getUser();if(userErr)throw userErr;if(!user)throw new Error("请先登录。");
+  const {data:folders,error:folderErr}=await supabaseClient.storage.from(AI_BUCKET).list("",{limit:100,sortBy:{column:"name",order:"desc"}});
+  if(folderErr)throw folderErr;
+  const all=[];
+  for(const folder of (folders||[]).filter(x=>!x.id)){
+   const {data:files,error}=await supabaseClient.storage.from(AI_BUCKET).list(folder.name,{limit:100,sortBy:{column:"created_at",order:"desc"}});
+   if(error)throw error;
+   for(const f of files||[]){if(!f.name||f.name.startsWith("."))continue;const path=`${folder.name}/${f.name}`;const {data:signed,error:signErr}=await supabaseClient.storage.from(AI_BUCKET).createSignedUrl(path,3600);if(!signErr&&signed?.signedUrl)all.push({path,name:f.name,url:signed.signedUrl,created:f.created_at||f.updated_at||"",owner:folder.name});}
+  }
+  all.sort((a,b)=>String(b.created).localeCompare(String(a.created)));
+  if(!all.length){host.innerHTML='<p class="ai-note">图库目前还没有作品。完成设计后，可以从左侧上传第一张图片。</p>';return;}
+  host.innerHTML=`<div class="ai-gallery">${all.map(item=>{
+   const bits=item.name.replace(/\.[^.]+$/,"").split("_");let title=item.name,category="设计作品";try{title=decodeURIComponent(bits.slice(1,-1).join("_"))||item.name;category=decodeURIComponent(bits[bits.length-1]||"设计作品");}catch(e){}
+   return `<article class="ai-work"><a href="${item.url}" target="_blank" rel="noopener"><img src="${item.url}" alt="${esc(title)}" loading="lazy"></a><div class="ai-work-body"><strong>${esc(title)}</strong><div class="ai-note">${esc(category)} · ${esc(item.created?new Date(item.created).toLocaleDateString():"日期未知")}</div><div class="ai-work-actions"><a class="btn btn-small" href="${item.url}" target="_blank" rel="noopener" download>查看 / 下载</a><button class="btn btn-small" onclick="deleteAIDesign('${encodeURIComponent(item.path)}')">删除</button></div></div></article>`;
+  }).join("")}</div>`;
+ }catch(e){console.error("AI gallery load failed",e);host.innerHTML=`<p class="ai-note">读取图库失败：${esc(e.message||"未知错误")}<br>请检查 Supabase Storage bucket 与权限设置。</p>`;}
+}
+async function deleteAIDesign(encodedPath){
+ const path=decodeURIComponent(encodedPath);if(!confirm("确定删除这张设计作品？此操作无法恢复。"))return;
+ try{const {error}=await supabaseClient.storage.from(AI_BUCKET).remove([path]);if(error)throw error;await loadAIDesignGallery();}
+ catch(e){alert("删除失败："+(e.message||"未知错误"));}
 }
 
 function renderHome(){
@@ -3848,7 +3949,7 @@ function showPage(nextPage){
  if(!bypassUnsavedGuard && nextPage!==page && !confirmLeaveUnsaved())return;
  page=nextPage;
  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
- ({home:renderHome,competition:renderCompetition,participants:renderParticipants,music:renderMusicManagement,stageControl:renderStageControl,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults}[page]||renderHome)();
+ ({home:renderHome,competition:renderCompetition,participants:renderParticipants,music:renderMusicManagement,stageControl:renderStageControl,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults,aiDesign:renderAIDesign}[page]||renderHome)();
 }
 function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
