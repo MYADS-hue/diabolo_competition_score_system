@@ -1842,7 +1842,7 @@ function aiDesignProjectListText(){
   lines.push(`${String(index+1).padStart(2,"0")} ${name||"未命名选手"}`);
  });
  if(!entries.length)lines.push("这个项目目前没有参赛名单。");
- return {category,entries,text:lines.join("\\n")};
+ return {category,entries,text:lines.join("\n")};
 }
 function renderAIDesignCopyList(){
  const output=document.getElementById("aiCopyProjectText");
@@ -1896,10 +1896,10 @@ async function copyAllAIDesignProjectLists(){
     : String(entry.displayName||entry.name||"").trim();
    lines.push(`${String(index+1).padStart(2,"0")} ${name||"未命名选手"}`);
   });
-  blocks.push(lines.join("\\n"));
+  blocks.push(lines.join("\n"));
  });
  if(!blocks.length){alert("目前所有比赛项目都没有参赛名单，无法复制。");return;}
- const allText=blocks.join("\\n-----------------\\n");
+ const allText=blocks.join("\n-----------------\n");
  try{
   await aiCopyTextToClipboard(allText,output);
   const status=document.getElementById("aiCopyProjectStatus");
