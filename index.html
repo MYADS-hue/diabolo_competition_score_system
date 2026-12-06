@@ -1061,7 +1061,11 @@ html,body,button,input,select,textarea,table{
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-</head>
+<style id="ai-order-default-marker-style">
+.ai-order-range-field{position:relative}
+.ai-order-default-marker{position:absolute;left:var(--default-position);top:43px;height:17px;width:2px;background:#9b6b2e;border-radius:2px;transform:translateX(-50%);z-index:3;pointer-events:none;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
+.ai-order-default-marker-label{position:absolute;left:var(--default-position);top:59px;transform:translateX(-50%);font-size:10px;color:#8a642e;white-space:nowrap;pointer-events:none}
+</style></head>
 <body>
 <div id="authGate" class="auth-gate">
  <div class="auth-card">
@@ -1572,27 +1576,27 @@ function renderAIDesign(){
    <details class="ai-panel" style="margin-top:8px">
     <summary>日期／时间</summary>
     <div class="field" style="margin-top:10px"><label>比赛日期／时间</label><input id="aiOrderDate" class="ai-input" placeholder="例如：2027年8月22日 下午2:00" oninput="renderAIOrderPreview()"></div>
-    <div class="poster-controls"><div class="field"><label>日期｜上下位置</label><input id="aiDateY" class="ai-input" type="range" min="10" max="55" value="28" oninput="renderAIOrderPreview()"></div>
+    <div class="poster-controls"><div class="field"><label>日期｜上下位置</label><input id="aiDateY" class="ai-input" type="range" min="10" max="55" value="27" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>日期｜左右位置</label><input id="aiDateX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>日期｜文字大小</label><input id="aiDateSize" class="ai-input" type="range" min="1" max="4" value="2.2" step="0.1" oninput="renderAIOrderPreview()"></div></div>
    </details>
    <details class="ai-panel" style="margin-top:8px">
     <summary>地点</summary>
     <div class="field" style="margin-top:10px"><label>比赛地点</label><input id="aiOrderVenue" class="ai-input" placeholder="例如：华南学校" oninput="renderAIOrderPreview()"></div>
-    <div class="poster-controls"><div class="field"><label>地点｜上下位置</label><input id="aiVenueY" class="ai-input" type="range" min="10" max="60" value="31" oninput="renderAIOrderPreview()"></div>
+    <div class="poster-controls"><div class="field"><label>地点｜上下位置</label><input id="aiVenueY" class="ai-input" type="range" min="10" max="60" value="30" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>地点｜左右位置</label><input id="aiVenueX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>地点｜文字大小</label><input id="aiVenueSize" class="ai-input" type="range" min="1" max="4" value="2.2" step="0.1" oninput="renderAIOrderPreview()"></div></div>
    </details>
    <details class="ai-panel" style="margin-top:8px">
     <summary>其他内容</summary>
     <div class="field" style="margin-top:10px"><label>增加其他内容</label><input id="aiOrderExtraText" class="ai-input" placeholder="例如：主办单位／活动主题／赞助单位" oninput="renderAIOrderPreview()"></div>
-    <div class="poster-controls"><div class="field"><label>其他内容｜上下位置</label><input id="aiExtraY" class="ai-input" type="range" min="10" max="65" value="34" oninput="renderAIOrderPreview()"></div>
+    <div class="poster-controls"><div class="field"><label>其他内容｜上下位置</label><input id="aiExtraY" class="ai-input" type="range" min="10" max="65" value="33" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>其他内容｜左右位置</label><input id="aiExtraX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>其他内容｜文字大小</label><input id="aiExtraSize" class="ai-input" type="range" min="1" max="4" value="2" step="0.1" oninput="renderAIOrderPreview()"></div></div>
    </details>
    <details class="ai-panel" style="margin-top:8px">
     <summary>名单</summary>
-    <div class="poster-controls" style="margin-top:10px"><div class="field"><label>名单区块上下位置</label><input id="aiLayoutListY" class="ai-input" type="range" min="20" max="55" value="28" oninput="renderAIOrderPreview()"></div>
+    <div class="poster-controls" style="margin-top:10px"><div class="field"><label>名单区块上下位置</label><input id="aiLayoutListY" class="ai-input" type="range" min="20" max="60" value="36" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>名单区块宽度</label><input id="aiLayoutListWidth" class="ai-input" type="range" min="65" max="95" value="85" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>名单行间距</label><input id="aiLayoutRowGap" class="ai-input" type="range" min="70" max="120" value="100" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>名单文字统一大小（编号／队伍／选手名字）</label><input id="aiLayoutTextSize" class="ai-input" type="range" min="16" max="42" value="30" oninput="renderAIOrderPreview()"></div></div>
@@ -1659,7 +1663,23 @@ function aiOrderEntries(){
 function lockAIOrder(){const cat=document.getElementById("aiOrderCategory")?.value||"",entries=getCompetitionEntries(cat);if(!entries.length){alert("这个项目目前没有选手名单。");return;}state.posterLockedOrders=state.posterLockedOrders||{};state.posterLockedOrders[cat]=entries.map(e=>String(e.entryId));save();renderAIOrderPreview();alert("已锁定「"+cat+"」制作顺序。");}
 function unlockAIOrder(){const cat=document.getElementById("aiOrderCategory")?.value||"";if(state.posterLockedOrders)delete state.posterLockedOrders[cat];save();renderAIOrderPreview();}
 function aiOrderRoundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function installAIOrderDefaultMarkers(){
+ const defaults={aiLayoutTitleY:15,aiTitleX:0,aiLayoutTitleSize:6.8,aiLayoutSubtitleY:20,aiProjectX:0,aiProjectSize:3,aiSequenceY:24.5,aiSequenceX:0,aiSequenceSize:2.2,aiDateY:27,aiDateX:0,aiDateSize:2.2,aiVenueY:30,aiVenueX:0,aiVenueSize:2.2,aiExtraY:33,aiExtraX:0,aiExtraSize:2,aiLayoutListY:36,aiLayoutListWidth:85,aiLayoutRowGap:100,aiLayoutTextSize:30};
+ Object.entries(defaults).forEach(([id,def])=>{
+  const el=document.getElementById(id);if(!el||el.type!=="range")return;
+  const field=el.closest(".field");if(!field)return;
+  field.classList.add("ai-order-range-field");
+  let marker=field.querySelector(".ai-order-default-marker");
+  if(!marker){marker=document.createElement("span");marker.className="ai-order-default-marker";field.appendChild(marker);}
+  let label=field.querySelector(".ai-order-default-marker-label");
+  if(!label){label=document.createElement("span");label.className="ai-order-default-marker-label";label.textContent="默认";field.appendChild(label);}
+  const min=Number(el.min||0),max=Number(el.max||100),pct=max===min?50:(def-min)/(max-min)*100;
+  field.style.setProperty("--default-position",Math.max(0,Math.min(100,pct))+"%");
+  marker.title="默认值："+def;label.title="默认值："+def;
+ });
+}
 function renderAIOrderPreview(){
+ installAIOrderDefaultMarkers();
  const canvas=document.getElementById("aiOrderCanvas");if(!canvas)return;
  const cat=document.getElementById("aiOrderCategory")?.value||"",entries=aiOrderEntries(),locked=!!state.posterLockedOrders?.[cat]?.length;
  const size=document.getElementById("aiOrderSize")?.value||"social";
@@ -1719,7 +1739,7 @@ function renderAIOrderPreview(){
  const info=document.getElementById("aiOrderPages");if(info)info.textContent=`${W} × ${H} · 共 ${pages} 页；当前预览第 1 页`;
 }
 function resetAIOrderLayout(){
- const d={aiLayoutTitleY:15,aiLayoutSubtitleY:20,aiLayoutListY:28,aiLayoutListWidth:85,aiLayoutRowGap:100,aiLayoutTitleSize:6.8,aiLayoutTextSize:30,aiTitleX:0,aiProjectX:0,aiProjectSize:3,aiSequenceX:0,aiSequenceY:24.5,aiSequenceSize:2.2,aiDateX:0,aiDateY:28,aiDateSize:2.2,aiVenueX:0,aiVenueY:31,aiVenueSize:2.2,aiExtraX:0,aiExtraY:34,aiExtraSize:2};
+ const d={aiLayoutTitleY:15,aiLayoutSubtitleY:20,aiLayoutListY:36,aiLayoutListWidth:85,aiLayoutRowGap:100,aiLayoutTitleSize:6.8,aiLayoutTextSize:30,aiTitleX:0,aiProjectX:0,aiProjectSize:3,aiSequenceX:0,aiSequenceY:24.5,aiSequenceSize:2.2,aiDateX:0,aiDateY:27,aiDateSize:2.2,aiVenueX:0,aiVenueY:30,aiVenueSize:2.2,aiExtraX:0,aiExtraY:33,aiExtraSize:2};
  Object.entries(d).forEach(([id,v])=>{const e=document.getElementById(id);if(e)e.value=String(v);});
  ["aiLayoutNumberAlign","aiLayoutTeamAlign"].forEach(id=>{const e=document.getElementById(id);if(e)e.value="center";});
  const n=document.getElementById("aiLayoutNameAlign");if(n)n.value="15";renderAIOrderPreview();
