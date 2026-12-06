@@ -3318,6 +3318,11 @@ function getScoreValue(judgeId,pid,criterionIndex){
  return [s.技术难度,s.舞台效果,s.流畅度,s.创意,s.服装][criterionIndex]??"";
 }
 
+function scoringTeamLabel(p,category){
+ // 双人赛评分表以组合编号作为队伍编号；团体赛使用报名资料中的队伍编号字段（team）。
+ if(isDoubleCompetition(category)) return String(p.pairId||p.doublePairId||p.team||"");
+ return String(p.teamNumber||p.teamNo||p.team||"");
+}
 function renderScoreRow(p,judgeId,category){
  const rowCriteria=criteriaForCategory(category);
  const pid=p.entryId||p.id;
@@ -3333,7 +3338,7 @@ function renderScoreRow(p,judgeId,category){
  });
  const total=values.reduce((a,v)=>a+(parseFloat(v)||0),0);
  return `<tr class="${withdrawn ? "withdrawn-score-row" : ""}">
-  <td class="score-team-name">${esc(p.team||"")}</td>
+  <td class="score-team-name">${esc(scoringTeamLabel(p,category))}</td>
   <td class="score-player-name">${esc(p.displayName||p.name||"")}</td>
   ${maxes.map((max,i)=>{
    const shown=values[i]===""||values[i]===null||values[i]===undefined?"":values[i];
