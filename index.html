@@ -1555,6 +1555,7 @@ function renderAIDesign(){
    <details class="ai-panel" style="margin-top:8px">
     <summary>主标题</summary>
     <div class="field" style="margin-top:10px"><label>主标题文字</label><input id="aiOrderEvent" class="ai-input" value="战铃巅峰" placeholder="请输入主标题" oninput="renderAIOrderPreview()"></div>
+    <div class="field"><label>主标题字体颜色</label><input id="aiTitleColor" type="color" value="#fff7e8" oninput="renderAIOrderPreview()"></div>
     <div class="poster-controls"><div class="field"><label>主标题｜上下位置</label><input id="aiLayoutTitleY" class="ai-input" type="range" min="5" max="30" value="15" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>主标题｜左右位置</label><input id="aiTitleX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>主标题｜文字大小</label><input id="aiLayoutTitleSize" class="ai-input" type="range" min="4" max="9" value="6.8" step="0.2" oninput="renderAIOrderPreview()"></div></div>
@@ -1562,6 +1563,7 @@ function renderAIDesign(){
    <details class="ai-panel" style="margin-top:8px">
     <summary>项目</summary>
     <div class="field" style="margin-top:10px"><label>选择赛事指定项目</label><select id="aiOrderProjectFilter" class="ai-input" onchange="document.getElementById('aiOrderCategory').value=this.value;renderAIOrderPreview()">${competitionGroups.filter(g=>isCompetitionCategoryEnabled(g.name)).flatMap(g=>g.items).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></div>
+    <div class="field"><label>项目字体颜色</label><input id="aiProjectColor" type="color" value="#fff7e8" oninput="renderAIOrderPreview()"></div>
     <div class="poster-controls"><div class="field"><label>项目｜上下位置</label><input id="aiLayoutSubtitleY" class="ai-input" type="range" min="10" max="38" value="20" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>项目｜左右位置</label><input id="aiProjectX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>项目｜文字大小</label><input id="aiProjectSize" class="ai-input" type="range" min="1.5" max="5" value="3" step="0.1" oninput="renderAIOrderPreview()"></div></div>
@@ -1569,6 +1571,7 @@ function renderAIDesign(){
    <details class="ai-panel" style="margin-top:8px">
     <summary>出场顺序</summary>
     <div class="ai-note" style="margin-top:8px">文字固定显示「出场顺序」，无需修改内容。</div>
+    <div class="field"><label>出场顺序字体颜色</label><input id="aiSequenceColor" type="color" value="#fff7e8" oninput="renderAIOrderPreview()"></div>
     <div class="poster-controls"><div class="field"><label>出场顺序｜上下位置</label><input id="aiSequenceY" class="ai-input" type="range" min="10" max="45" value="24.5" step="0.5" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>出场顺序｜左右位置</label><input id="aiSequenceX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>出场顺序｜文字大小</label><input id="aiSequenceSize" class="ai-input" type="range" min="1" max="4" value="2.2" step="0.1" oninput="renderAIOrderPreview()"></div></div>
@@ -1576,6 +1579,7 @@ function renderAIDesign(){
    <details class="ai-panel" style="margin-top:8px">
     <summary>日期／时间</summary>
     <div class="field" style="margin-top:10px"><label>比赛日期／时间</label><input id="aiOrderDate" class="ai-input" placeholder="例如：2027年8月22日 下午2:00" oninput="renderAIOrderPreview()"></div>
+    <div class="field"><label>日期／时间字体颜色</label><input id="aiDateColor" type="color" value="#fff7e8" oninput="renderAIOrderPreview()"></div>
     <div class="poster-controls"><div class="field"><label>日期｜上下位置</label><input id="aiDateY" class="ai-input" type="range" min="10" max="55" value="27" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>日期｜左右位置</label><input id="aiDateX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>日期｜文字大小</label><input id="aiDateSize" class="ai-input" type="range" min="1" max="4" value="2.2" step="0.1" oninput="renderAIOrderPreview()"></div></div>
@@ -1583,6 +1587,7 @@ function renderAIDesign(){
    <details class="ai-panel" style="margin-top:8px">
     <summary>地点</summary>
     <div class="field" style="margin-top:10px"><label>比赛地点</label><input id="aiOrderVenue" class="ai-input" placeholder="例如：华南学校" oninput="renderAIOrderPreview()"></div>
+    <div class="field"><label>地点字体颜色</label><input id="aiVenueColor" type="color" value="#fff7e8" oninput="renderAIOrderPreview()"></div>
     <div class="poster-controls"><div class="field"><label>地点｜上下位置</label><input id="aiVenueY" class="ai-input" type="range" min="10" max="60" value="30" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>地点｜左右位置</label><input id="aiVenueX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>地点｜文字大小</label><input id="aiVenueSize" class="ai-input" type="range" min="1" max="4" value="2.2" step="0.1" oninput="renderAIOrderPreview()"></div></div>
@@ -1590,6 +1595,7 @@ function renderAIDesign(){
    <details class="ai-panel" style="margin-top:8px">
     <summary>其他内容</summary>
     <div class="field" style="margin-top:10px"><label>增加其他内容</label><input id="aiOrderExtraText" class="ai-input" placeholder="例如：主办单位／活动主题／赞助单位" oninput="renderAIOrderPreview()"></div>
+    <div class="field"><label>其他内容字体颜色</label><input id="aiExtraColor" type="color" value="#fff7e8" oninput="renderAIOrderPreview()"></div>
     <div class="poster-controls"><div class="field"><label>其他内容｜上下位置</label><input id="aiExtraY" class="ai-input" type="range" min="10" max="65" value="33" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>其他内容｜左右位置</label><input id="aiExtraX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>其他内容｜文字大小</label><input id="aiExtraSize" class="ai-input" type="range" min="1" max="4" value="2" step="0.1" oninput="renderAIOrderPreview()"></div></div>
@@ -1600,9 +1606,21 @@ function renderAIDesign(){
 <div class="field"><label>名单区块宽度</label><input id="aiLayoutListWidth" class="ai-input" type="range" min="65" max="95" value="85" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>名单行间距</label><input id="aiLayoutRowGap" class="ai-input" type="range" min="70" max="120" value="100" oninput="renderAIOrderPreview()"></div>
 <div class="field"><label>名单文字统一大小（编号／队伍／选手名字）</label><input id="aiLayoutTextSize" class="ai-input" type="range" min="16" max="42" value="30" oninput="renderAIOrderPreview()"></div></div>
+    <div class="field"><label>编号字体颜色</label><input id="aiNumberColor" type="color" value="#e8bd70" oninput="renderAIOrderPreview()"></div>
+    <div class="field"><label>队伍字体颜色</label><input id="aiTeamColor" type="color" value="#fff7e8" oninput="renderAIOrderPreview()"></div>
+    <div class="field"><label>选手名字字体颜色</label><input id="aiNameColor" type="color" value="#fff7e8" oninput="renderAIOrderPreview()"></div>
+    <div class="field"><label>名单框内背景颜色</label><input id="aiRowFillColor" type="color" value="#422b2b" oninput="renderAIOrderPreview()"></div>
+    <div class="field"><label>名单框边框颜色</label><input id="aiRowBorderColor" type="color" value="#e8bd70" oninput="renderAIOrderPreview()"></div>
+    <div class="field"><label><input id="aiShowRowBorder" type="checkbox" checked onchange="renderAIOrderPreview()"> 显示名单框边框</label></div>
+    <div class="field"><label><input id="aiShowRowFill" type="checkbox" checked onchange="renderAIOrderPreview()"> 显示名单框内背景</label></div>
     <div class="field"><label style="display:flex;align-items:center;gap:8px"><input id="aiOrderShowTeam" type="checkbox" checked onchange="renderAIOrderPreview()" style="width:18px;height:18px"> 显示队伍／队伍编号</label></div>
    </details>
    <button class="btn btn-secondary" type="button" style="margin-top:10px" onclick="resetAIOrderLayout()">恢复默认排版</button>
+  </details>
+  <details class="ai-panel" style="margin-top:10px">
+   <summary style="cursor:pointer;font-weight:700">🖼️ 图框调整（点击展开／收起）</summary>
+   <div class="field" style="margin-top:10px"><label>外围大框颜色</label><input id="aiOuterFrameColor" type="color" value="#e8bd70" oninput="renderAIOrderPreview()"></div>
+   <div class="field"><label><input id="aiShowOuterFrame" type="checkbox" checked onchange="renderAIOrderPreview()"> 显示外围大框</label></div>
   </details>
   <div class="row" style="align-items:end;margin-top:12px">
    <div class="field"><label>新增背景名称</label><input id="aiOrderBackgroundName" class="ai-input" maxlength="80" placeholder="例如：战铃巅峰 2027 凤凰主题"></div>
@@ -1687,7 +1705,8 @@ function renderAIOrderPreview(){
  const ctx=canvas.getContext("2d"),t=["#27191b","#422b2b","#e8bd70","#fff7e8"];
  ctx.fillStyle=t[0];ctx.fillRect(0,0,W,H);
  if(aiOrderBackgroundImage){try{const iw=aiOrderBackgroundImage.naturalWidth,ih=aiOrderBackgroundImage.naturalHeight,scale=Math.max(W/iw,H/ih),dw=iw*scale,dh=ih*scale;ctx.drawImage(aiOrderBackgroundImage,(W-dw)/2,(H-dh)/2,dw,dh);}catch(e){}}
- ctx.strokeStyle=t[2];ctx.lineWidth=W*.004;ctx.strokeRect(W*.035,H*.025,W*.93,H*.95);
+ const outerFrameColor=document.getElementById("aiOuterFrameColor")?.value||t[2];
+ if(document.getElementById("aiShowOuterFrame")?.checked!==false){ctx.strokeStyle=outerFrameColor;ctx.lineWidth=W*.004;ctx.strokeRect(W*.035,H*.025,W*.93,H*.95);}
  const event=document.getElementById("aiOrderEvent")?.value||"比赛活动",date=document.getElementById("aiOrderDate")?.value||"",venue=document.getElementById("aiOrderVenue")?.value||"";
  const lv=(id,def)=>{const el=document.getElementById(id);return el?Number(el.value):def;};
  const titleY=lv("aiLayoutTitleY",15)/100,subtitleY=lv("aiLayoutSubtitleY",20)/100,listY=lv("aiLayoutListY",28)/100;
@@ -1698,38 +1717,39 @@ function renderAIOrderPreview(){
  const numberSize=unifiedTextSize,teamSize=unifiedTextSize,nameSize=unifiedTextSize;
  const alignOf=id=>Math.max(0,Math.min(100,Number(document.getElementById(id)?.value??50)))/100;
  const drawAligned=(text,x1,x2,y,position)=>{const x=x1+(x2-x1)*position;ctx.textAlign="center";ctx.fillText(text,x,y);};
- ctx.textAlign="center";ctx.fillStyle=t[3];ctx.font=`bold ${W*titleSize}px KaiTi,serif`;ctx.fillText(event,W/2+titleOffset.x,H*titleY);
- ctx.font=`${W*lv("aiProjectSize",3)/100}px KaiTi,serif`;ctx.fillText(cat,W/2+subtitleOffset.x,H*subtitleY);
+ ctx.textAlign="center";ctx.fillStyle=document.getElementById("aiTitleColor")?.value||t[3];ctx.font=`bold ${W*titleSize}px KaiTi,serif`;ctx.fillText(event,W/2+titleOffset.x,H*titleY);
+ ctx.fillStyle=document.getElementById("aiProjectColor")?.value||t[3];ctx.font=`${W*lv("aiProjectSize",3)/100}px KaiTi,serif`;ctx.fillText(cat,W/2+subtitleOffset.x,H*subtitleY);
  const sequenceLabel="出场顺序";
- ctx.font=`bold ${W*lv("aiSequenceSize",2.2)/100}px KaiTi,serif`;ctx.fillText(sequenceLabel,W/2+sequenceOffset.x,H*lv("aiSequenceY",24.5)/100);
- ctx.font=`${W*lv("aiDateSize",2.2)/100}px KaiTi,serif`;if(date)ctx.fillText(date,W/2+dateOffset.x,H*lv("aiDateY",28)/100);
- ctx.font=`${W*lv("aiVenueSize",2.2)/100}px KaiTi,serif`;if(venue)ctx.fillText(venue,W/2+venueOffset.x,H*lv("aiVenueY",31)/100);
+ ctx.fillStyle=document.getElementById("aiSequenceColor")?.value||t[3];ctx.font=`bold ${W*lv("aiSequenceSize",2.2)/100}px KaiTi,serif`;ctx.fillText(sequenceLabel,W/2+sequenceOffset.x,H*lv("aiSequenceY",24.5)/100);
+ ctx.fillStyle=document.getElementById("aiDateColor")?.value||t[3];ctx.font=`${W*lv("aiDateSize",2.2)/100}px KaiTi,serif`;if(date)ctx.fillText(date,W/2+dateOffset.x,H*lv("aiDateY",28)/100);
+ ctx.fillStyle=document.getElementById("aiVenueColor")?.value||t[3];ctx.font=`${W*lv("aiVenueSize",2.2)/100}px KaiTi,serif`;if(venue)ctx.fillText(venue,W/2+venueOffset.x,H*lv("aiVenueY",31)/100);
  const extraText=document.getElementById("aiOrderExtraText")?.value||"";
- if(extraText){ctx.font=`${W*lv("aiExtraSize",2)/100}px KaiTi,serif`;ctx.fillText(extraText,W/2+extraOffset.x,H*lv("aiExtraY",34)/100);}
+ if(extraText){ctx.fillStyle=document.getElementById("aiExtraColor")?.value||t[3];ctx.font=`${W*lv("aiExtraSize",2)/100}px KaiTi,serif`;ctx.fillText(extraText,W/2+extraOffset.x,H*lv("aiExtraY",34)/100);}
  const showTeam=!!document.getElementById("aiOrderShowTeam")?.checked;
  const perPage=size==="a4"?28:size==="story"?16:size==="square"?8:10,pages=Math.max(1,Math.ceil(entries.length/perPage)),subset=entries.slice(0,perPage);
  const top=H*listY+listOffset.y,baseRowH=Math.min(H*.062,H*.62/Math.max(1,subset.length)),rowH=baseRowH*rowGap,left=W*((1-listWidth)/2)+listOffset.x,right=W*((1+listWidth)/2)+listOffset.x,innerW=right-left;
+ const rowFillColor=document.getElementById("aiRowFillColor")?.value||t[1],rowBorderColor=document.getElementById("aiRowBorderColor")?.value||t[2],showRowFill=document.getElementById("aiShowRowFill")?.checked!==false,showRowBorder=document.getElementById("aiShowRowBorder")?.checked!==false;
  const pad=baseRowH*.16,numberW=innerW*.14,teamW=showTeam?innerW*.25:0,nameX=left+numberW+teamW+pad;
  // 不显示「编号／队伍／选手名字」栏目标题，只呈现每位选手的资料
  const headH=0;
  subset.forEach((e,i)=>{
-  const y=top+i*rowH;ctx.fillStyle=t[1];aiOrderRoundRect(ctx,left,y,innerW,rowH*.84,rowH*.12);ctx.fill();ctx.strokeStyle=t[2];ctx.lineWidth=2;ctx.stroke();
+  const y=top+i*rowH;aiOrderRoundRect(ctx,left,y,innerW,rowH*.84,rowH*.12);if(showRowFill){ctx.fillStyle=rowFillColor;ctx.fill();}if(showRowBorder){ctx.strokeStyle=rowBorderColor;ctx.lineWidth=2;ctx.stroke();}
   const cy=y+rowH*.49;
   const numLeft=left,numRight=left+numberW;
-  ctx.fillStyle=t[2];ctx.font=`bold ${rowH*numberSize}px Arial`;drawAligned(String(i+1).padStart(2,"0"),numLeft,numRight,cy,alignOf("aiLayoutNumberAlign"));
+  ctx.fillStyle=document.getElementById("aiNumberColor")?.value||t[2];ctx.font=`bold ${rowH*numberSize}px Arial`;drawAligned(String(i+1).padStart(2,"0"),numLeft,numRight,cy,alignOf("aiLayoutNumberAlign"));
   let nameLeft=left+numberW+pad;
   if(showTeam){
    let teamValue="";
    if(isDoubleCompetition(cat)) teamValue=String(e.pairId||e.doublePairId||e.teamNumber||e.teamNo||"");
    else teamValue=String(e.teamNumber||e.teamNo||e.team||"");
    const teamLeft=left+numberW,teamRight=teamLeft+teamW;
-   ctx.fillStyle=t[3];ctx.font=`${rowH*teamSize}px KaiTi,serif`;drawAligned(teamValue||"—",teamLeft,teamRight,cy,alignOf("aiLayoutTeamAlign"));
+   ctx.fillStyle=document.getElementById("aiTeamColor")?.value||t[3];ctx.font=`${rowH*teamSize}px KaiTi,serif`;drawAligned(teamValue||"—",teamLeft,teamRight,cy,alignOf("aiLayoutTeamAlign"));
    nameLeft=teamRight+pad;
   }
   let name=e.displayName||e.name||(e.members||[]).map(m=>m.name).join(" & ")||"未命名选手";
   // 两个汉字的单人姓名加入全角间距，令视觉宽度更均匀；双人组合分别处理。
   name=name.split(/(\s*&\s*)/).map(part=>/^[\u4e00-\u9fff]{2}$/.test(part)?part[0]+"　"+part[1]:part).join("");
-  ctx.fillStyle=t[3];ctx.font=`bold ${rowH*nameSize}px KaiTi,serif`;
+  ctx.fillStyle=document.getElementById("aiNameColor")?.value||t[3];ctx.font=`bold ${rowH*nameSize}px KaiTi,serif`;
   const nameRight=right-pad,maxNameW=Math.max(10,nameRight-nameLeft);let shownName=name;
   while(shownName.length>1&&ctx.measureText(shownName).width>maxNameW)shownName=shownName.slice(0,-1);
   if(shownName!==name)shownName=shownName.slice(0,-1)+"…";
@@ -1742,7 +1762,11 @@ function resetAIOrderLayout(){
  const d={aiLayoutTitleY:15,aiLayoutSubtitleY:20,aiLayoutListY:36,aiLayoutListWidth:85,aiLayoutRowGap:100,aiLayoutTitleSize:6.8,aiLayoutTextSize:30,aiTitleX:0,aiProjectX:0,aiProjectSize:3,aiSequenceX:0,aiSequenceY:24.5,aiSequenceSize:2.2,aiDateX:0,aiDateY:27,aiDateSize:2.2,aiVenueX:0,aiVenueY:30,aiVenueSize:2.2,aiExtraX:0,aiExtraY:33,aiExtraSize:2};
  Object.entries(d).forEach(([id,v])=>{const e=document.getElementById(id);if(e)e.value=String(v);});
  ["aiLayoutNumberAlign","aiLayoutTeamAlign"].forEach(id=>{const e=document.getElementById(id);if(e)e.value="center";});
- const n=document.getElementById("aiLayoutNameAlign");if(n)n.value="15";renderAIOrderPreview();
+ const n=document.getElementById("aiLayoutNameAlign");if(n)n.value="15";
+ const colorDefaults={aiTitleColor:"#fff7e8",aiProjectColor:"#fff7e8",aiSequenceColor:"#fff7e8",aiDateColor:"#fff7e8",aiVenueColor:"#fff7e8",aiExtraColor:"#fff7e8",aiNumberColor:"#e8bd70",aiTeamColor:"#fff7e8",aiNameColor:"#fff7e8",aiRowFillColor:"#422b2b",aiRowBorderColor:"#e8bd70",aiOuterFrameColor:"#e8bd70"};
+ Object.entries(colorDefaults).forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.value=v;});
+ ["aiShowRowBorder","aiShowRowFill","aiShowOuterFrame"].forEach(id=>{const el=document.getElementById(id);if(el)el.checked=true;});
+ renderAIOrderPreview();
 }
 function downloadAIOrder(){const cat=document.getElementById("aiOrderCategory")?.value||"";if(!state.posterLockedOrders?.[cat]?.length){alert("请先锁定制作顺序，确认名单后再下载。");return;}const canvas=document.getElementById("aiOrderCanvas");if(!canvas)return;const a=document.createElement("a");a.download=`${cat}_制作顺序图.png`;a.href=canvas.toDataURL("image/png");a.click();}
 function aiSafeName(name){return String(name||"design").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"design";}
