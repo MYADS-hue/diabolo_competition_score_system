@@ -1546,15 +1546,59 @@ function renderAIDesign(){
    <div class="field"><label>图片尺寸</label><select id="aiOrderSize" class="ai-input" onchange="renderAIOrderPreview()"><option value="social">社交媒体 1080×1350</option><option value="story">Story 1080×1920</option><option value="a4">A4直式 2480×3508</option><option value="square">正方形 1080×1080</option></select></div>
   </div>
   <details class="ai-panel" style="margin-top:10px">
-   <summary style="cursor:pointer;font-weight:700">📝 文字内容设置（点击展开／收起）</summary>
-   <div class="row" style="align-items:end;margin-top:12px">
-    <div class="field"><label>主标题</label><input id="aiOrderEvent" class="ai-input" value="战铃巅峰" placeholder="请输入主标题" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>项目（选择赛事指定项目）</label><select id="aiOrderProjectFilter" class="ai-input" onchange="document.getElementById('aiOrderCategory').value=this.value;renderAIOrderPreview()">${competitionGroups.filter(g=>isCompetitionCategoryEnabled(g.name)).flatMap(g=>g.items).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></div>
-    <div class="field"><label>出场顺序</label><div class="ai-input" style="display:flex;align-items:center;min-height:44px">出场顺序（系统固定显示）</div></div>
-    <div class="field"><label>比赛日期</label><input id="aiOrderDate" class="ai-input" placeholder="例如：2027年8月22日" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>比赛地点</label><input id="aiOrderVenue" class="ai-input" placeholder="例如：华南学校" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>增加其他内容</label><input id="aiOrderExtraText" class="ai-input" placeholder="例如：主办单位／活动主题／备注" oninput="renderAIOrderPreview()"></div>
-   </div>
+   <summary style="cursor:pointer;font-weight:700">📝 文字内容与排版设置（点击展开／收起）</summary>
+   <p class="ai-note">点开各项目后，才显示该项目的文字内容及上下、左右位置和文字大小调整。所有调整即时反映在右侧预览。</p>
+   <details class="ai-panel" style="margin-top:8px">
+    <summary>主标题</summary>
+    <div class="field" style="margin-top:10px"><label>主标题文字</label><input id="aiOrderEvent" class="ai-input" value="战铃巅峰" placeholder="请输入主标题" oninput="renderAIOrderPreview()"></div>
+    <div class="poster-controls"><div class="field"><label>主标题｜上下位置</label><input id="aiLayoutTitleY" class="ai-input" type="range" min="5" max="30" value="15" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>主标题｜左右位置</label><input id="aiTitleX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>主标题｜文字大小</label><input id="aiLayoutTitleSize" class="ai-input" type="range" min="4" max="9" value="6.8" step="0.2" oninput="renderAIOrderPreview()"></div></div>
+   </details>
+   <details class="ai-panel" style="margin-top:8px">
+    <summary>项目</summary>
+    <div class="field" style="margin-top:10px"><label>选择赛事指定项目</label><select id="aiOrderProjectFilter" class="ai-input" onchange="document.getElementById('aiOrderCategory').value=this.value;renderAIOrderPreview()">${competitionGroups.filter(g=>isCompetitionCategoryEnabled(g.name)).flatMap(g=>g.items).map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></div>
+    <div class="poster-controls"><div class="field"><label>项目｜上下位置</label><input id="aiLayoutSubtitleY" class="ai-input" type="range" min="10" max="38" value="20" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>项目｜左右位置</label><input id="aiProjectX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>项目｜文字大小</label><input id="aiProjectSize" class="ai-input" type="range" min="1.5" max="5" value="3" step="0.1" oninput="renderAIOrderPreview()"></div></div>
+   </details>
+   <details class="ai-panel" style="margin-top:8px">
+    <summary>出场顺序</summary>
+    <div class="ai-note" style="margin-top:8px">文字固定显示「出场顺序」，无需修改内容。</div>
+    <div class="poster-controls"><div class="field"><label>出场顺序｜上下位置</label><input id="aiSequenceY" class="ai-input" type="range" min="10" max="45" value="24.5" step="0.5" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>出场顺序｜左右位置</label><input id="aiSequenceX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>出场顺序｜文字大小</label><input id="aiSequenceSize" class="ai-input" type="range" min="1" max="4" value="2.2" step="0.1" oninput="renderAIOrderPreview()"></div></div>
+   </details>
+   <details class="ai-panel" style="margin-top:8px">
+    <summary>日期／时间</summary>
+    <div class="field" style="margin-top:10px"><label>比赛日期／时间</label><input id="aiOrderDate" class="ai-input" placeholder="例如：2027年8月22日 下午2:00" oninput="renderAIOrderPreview()"></div>
+    <div class="poster-controls"><div class="field"><label>日期｜上下位置</label><input id="aiDateY" class="ai-input" type="range" min="10" max="55" value="28" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>日期｜左右位置</label><input id="aiDateX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>日期｜文字大小</label><input id="aiDateSize" class="ai-input" type="range" min="1" max="4" value="2.2" step="0.1" oninput="renderAIOrderPreview()"></div></div>
+   </details>
+   <details class="ai-panel" style="margin-top:8px">
+    <summary>地点</summary>
+    <div class="field" style="margin-top:10px"><label>比赛地点</label><input id="aiOrderVenue" class="ai-input" placeholder="例如：华南学校" oninput="renderAIOrderPreview()"></div>
+    <div class="poster-controls"><div class="field"><label>地点｜上下位置</label><input id="aiVenueY" class="ai-input" type="range" min="10" max="60" value="31" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>地点｜左右位置</label><input id="aiVenueX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>地点｜文字大小</label><input id="aiVenueSize" class="ai-input" type="range" min="1" max="4" value="2.2" step="0.1" oninput="renderAIOrderPreview()"></div></div>
+   </details>
+   <details class="ai-panel" style="margin-top:8px">
+    <summary>其他内容</summary>
+    <div class="field" style="margin-top:10px"><label>增加其他内容</label><input id="aiOrderExtraText" class="ai-input" placeholder="例如：主办单位／活动主题／赞助单位" oninput="renderAIOrderPreview()"></div>
+    <div class="poster-controls"><div class="field"><label>其他内容｜上下位置</label><input id="aiExtraY" class="ai-input" type="range" min="10" max="65" value="34" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>其他内容｜左右位置</label><input id="aiExtraX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>其他内容｜文字大小</label><input id="aiExtraSize" class="ai-input" type="range" min="1" max="4" value="2" step="0.1" oninput="renderAIOrderPreview()"></div></div>
+   </details>
+   <details class="ai-panel" style="margin-top:8px">
+    <summary>名单</summary>
+    <div class="poster-controls" style="margin-top:10px"><div class="field"><label>名单区块上下位置</label><input id="aiLayoutListY" class="ai-input" type="range" min="20" max="55" value="28" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>名单区块宽度</label><input id="aiLayoutListWidth" class="ai-input" type="range" min="65" max="95" value="85" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>名单行间距</label><input id="aiLayoutRowGap" class="ai-input" type="range" min="70" max="120" value="100" oninput="renderAIOrderPreview()"></div>
+<div class="field"><label>名单文字统一大小（编号／队伍／选手名字）</label><input id="aiLayoutTextSize" class="ai-input" type="range" min="16" max="42" value="30" oninput="renderAIOrderPreview()"></div></div>
+    <div class="field"><label style="display:flex;align-items:center;gap:8px"><input id="aiOrderShowTeam" type="checkbox" checked onchange="renderAIOrderPreview()" style="width:18px;height:18px"> 显示队伍／队伍编号</label></div>
+   </details>
+   <button class="btn btn-secondary" type="button" style="margin-top:10px" onclick="resetAIOrderLayout()">恢复默认排版</button>
   </details>
   <div class="row" style="align-items:end;margin-top:12px">
    <div class="field"><label>新增背景名称</label><input id="aiOrderBackgroundName" class="ai-input" maxlength="80" placeholder="例如：战铃巅峰 2027 凤凰主题"></div>
@@ -1563,38 +1607,8 @@ function renderAIDesign(){
   </div>
   <div class="ai-note" id="aiOrderBackgroundStatus">背景图库独立管理；建议上传没有选手姓名及文字的纯背景图。</div>
   <div id="aiOrderBackgroundManage" class="ai-note" style="margin-top:8px"></div>
-  <div class="field" style="margin-top:12px"><label style="display:flex;align-items:center;gap:8px"><input id="aiOrderShowTeam" type="checkbox" checked onchange="renderAIOrderPreview()" style="width:18px;height:18px"> 显示队伍／队伍编号</label><p class="ai-note">勾选后顺序图显示「编号、队伍／队伍编号、选手名字」三栏；取消勾选则隐藏队伍栏。</p></div>
-  <details class="ai-panel" style="margin-top:14px" open>
-   <summary style="cursor:pointer;font-weight:700">⚙️ 排版位置与大小调整</summary>
-   <p class="ai-note">每项文字都可以独立调整左右位置、上下位置及大小；调整后即时显示在右侧预览。出场顺序文字固定，不需要修改内容。</p>
-   <div class="poster-controls">
-    <div class="field"><label>主标题｜上下位置</label><input id="aiLayoutTitleY" class="ai-input" type="range" min="5" max="30" value="15" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>主标题｜左右位置</label><input id="aiTitleX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>主标题｜文字大小</label><input id="aiLayoutTitleSize" class="ai-input" type="range" min="4" max="9" value="6.8" step="0.2" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>项目｜上下位置</label><input id="aiLayoutSubtitleY" class="ai-input" type="range" min="10" max="38" value="20" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>项目｜左右位置</label><input id="aiProjectX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>项目｜文字大小</label><input id="aiProjectSize" class="ai-input" type="range" min="1.5" max="5" value="3" step="0.1" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>出场顺序｜上下位置</label><input id="aiSequenceY" class="ai-input" type="range" min="10" max="45" value="24.5" step="0.5" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>出场顺序｜左右位置</label><input id="aiSequenceX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>出场顺序｜文字大小</label><input id="aiSequenceSize" class="ai-input" type="range" min="1" max="4" value="2.2" step="0.1" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>日期｜上下位置</label><input id="aiDateY" class="ai-input" type="range" min="10" max="55" value="28" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>日期｜左右位置</label><input id="aiDateX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>日期｜文字大小</label><input id="aiDateSize" class="ai-input" type="range" min="1" max="4" value="2.2" step="0.1" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>地点｜上下位置</label><input id="aiVenueY" class="ai-input" type="range" min="10" max="60" value="31" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>地点｜左右位置</label><input id="aiVenueX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>地点｜文字大小</label><input id="aiVenueSize" class="ai-input" type="range" min="1" max="4" value="2.2" step="0.1" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>其他内容｜上下位置</label><input id="aiExtraY" class="ai-input" type="range" min="10" max="65" value="34" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>其他内容｜左右位置</label><input id="aiExtraX" class="ai-input" type="range" min="-20" max="20" value="0" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>其他内容｜文字大小</label><input id="aiExtraSize" class="ai-input" type="range" min="1" max="4" value="2" step="0.1" oninput="renderAIOrderPreview()"></div>
-   </div>
-   <div class="poster-controls">
-    <div class="field"><label>名单区块上下位置</label><input id="aiLayoutListY" class="ai-input" type="range" min="20" max="55" value="28" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>名单区块宽度</label><input id="aiLayoutListWidth" class="ai-input" type="range" min="65" max="95" value="85" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>名单行间距</label><input id="aiLayoutRowGap" class="ai-input" type="range" min="70" max="120" value="100" oninput="renderAIOrderPreview()"></div>
-    <div class="field"><label>名单文字统一大小（编号／队伍／选手名字）</label><input id="aiLayoutTextSize" class="ai-input" type="range" min="16" max="42" value="30" oninput="renderAIOrderPreview()"></div>
-   </div>
-   <button class="btn btn-secondary" type="button" onclick="resetAIOrderLayout()">恢复默认排版</button>
-  </details>
+
+
   <div id="aiOrderStatus" class="notice" style="margin-top:12px"></div>
   <div class="actions"><button class="btn btn-amber" onclick="lockAIOrder()">🔒 锁定制作顺序</button><button class="btn" onclick="unlockAIOrder()">重新读取名单顺序</button><button class="btn btn-primary" onclick="renderAIOrderPreview()">更新预览</button><button class="btn btn-success" onclick="downloadAIOrder()">⬇️ 下载顺序图 PNG</button></div>
   <p class="ai-note">双人赛以组合显示。建议先在「选手完整名单」调整顺序，再锁定。AI背景可先在上方生成并上传；系统负责叠加正式名单。</p>
