@@ -1978,6 +1978,68 @@ let stageLocalLastCommand="";
 let stageAnnounceTimer=null;
 let stageAdvanceTimer=null;
 let stageAutoFlowToken=0;
+let stageWakeLock=null;
+let stageTouchLock=false;
+let stageUnlockTimer=null;
+let stageUnlockStart=0;
+async function requestStageWakeLock(){
+ if(!("wakeLock" in navigator))return false;
+ try{
+  if(stageWakeLock&&stageWakeLock.released===false)return true;
+  stageWakeLock=await navigator.wakeLock.request("screen");
+  stageWakeLock.addEventListener("release",()=>{stageWakeLock=null;});
+  return true;
+ }catch(err){console.warn("Screen Wake Lock unavailable:",err);return false;}
+}
+async function releaseStageWakeLock(){
+ if(stageWakeLock){try{await stageWakeLock.release();}catch(e){}stageWakeLock=null;}
+}
+function showStageTouchLock(){
+ stageTouchLock=true;
+ let layer=document.getElementById("stageTouchLockLayer");
+ if(!layer){
+  layer=document.createElement("div");
+  layer.id="stageTouchLockLayer";
+  layer.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(12,24,38,.88);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;touch-action:pan-y";
+  layer.innerHTML=`<div style="max-width:420px">
+   <div style="font-size:48px;margin-bottom:14px">🔒</div>
+   <div style="font-size:24px;font-weight:800;margin-bottom:10px">现场防误触已启动</div>
+   <div style="font-size:16px;line-height:1.7;margin-bottom:22px">音乐正在播放，屏幕操作已暂时锁定。<br>长按下方按钮 2 秒解除锁定。</div>
+   <button id="stageUnlockButton" type="button" style="font-size:18px;font-weight:800;padding:18px 28px;border:2px solid #fff;border-radius:14px;background:#fff;color:#173b5a;min-width:230px;touch-action:none">长按 2 秒解除锁定</button>
+   <div id="stageUnlockHint" style="font-size:13px;opacity:.8;margin-top:14px">避免误触暂停或停止音乐</div>
+  </div>`;
+  document.body.appendChild(layer);
+  const btn=layer.querySelector("#stageUnlockButton");
+  const start=()=>{
+   if(stageUnlockTimer)clearInterval(stageUnlockTimer);
+   stageUnlockStart=Date.now();
+   btn.textContent="继续按住…";
+   stageUnlockTimer=setInterval(()=>{
+    const remain=Math.max(0,2000-(Date.now()-stageUnlockStart));
+    btn.textContent=remain?`继续按住 ${Math.ceil(remain/1000)} 秒`:"正在解除…";
+    if(remain<=0)unlockStageTouchLock();
+   },50);
+  };
+  const cancel=()=>{
+   if(stageUnlockTimer){clearInterval(stageUnlockTimer);stageUnlockTimer=null;}
+   if(stageTouchLock)btn.textContent="长按 2 秒解除锁定";
+  };
+  btn.addEventListener("pointerdown",e=>{e.preventDefault();start();});
+  ["pointerup","pointerleave","pointercancel","contextmenu"].forEach(ev=>btn.addEventListener(ev,e=>{e.preventDefault();cancel();}));
+ }
+}
+function unlockStageTouchLock(){
+ if(stageUnlockTimer){clearInterval(stageUnlockTimer);stageUnlockTimer=null;}
+ stageTouchLock=false;
+ const layer=document.getElementById("stageTouchLockLayer");
+ if(layer)layer.remove();
+}
+function enableStageTouchLock(){
+ showStageTouchLock();
+}
+function disableStageTouchLock(){
+ unlockStageTouchLock();
+}
 function clearStageAutoTimers(){
  if(stageAnnounceTimer){clearTimeout(stageAnnounceTimer);stageAnnounceTimer=null;}
  if(stageAdvanceTimer){clearTimeout(stageAdvanceTimer);stageAdvanceTimer=null;}
@@ -2034,11 +2096,19 @@ function ensureStageAudio(){
   stageAudio=new Audio();
   stageAudio.preload="auto";
   stageAudio.addEventListener("ended",()=>{
+   disableStageTouchLock();releaseStageWakeLock();
    if(state.liveShow){state.liveShow.status="musicEnded";save();if(page==="stageControl")renderStageControl();}
   });
   stageAudio.addEventListener("timeupdate",updateStageProgress);
-  stageAudio.addEventListener("play",()=>{if(state.liveShow){state.liveShow.status="playing";if(page==="stageControl")updateStageStatus();}});
-  stageAudio.addEventListener("pause",()=>{if(state.liveShow&&state.liveShow.status==="playing"){state.liveShow.status="paused";if(page==="stageControl")updateStageStatus();}});
+  stageAudio.addEventListener("play",()=>{
+   requestStageWakeLock();
+   if(page==="stageControl")enableStageTouchLock();
+   if(state.liveShow){state.liveShow.status="playing";if(page==="stageControl")updateStageStatus();}
+  });
+  stageAudio.addEventListener("pause",()=>{
+   disableStageTouchLock();releaseStageWakeLock();
+   if(state.liveShow&&state.liveShow.status==="playing"){state.liveShow.status="paused";if(page==="stageControl")updateStageStatus();}
+  });
  }
  return stageAudio;
 }
@@ -2226,7 +2296,7 @@ function runStageCommand(command, payload={}){
  }else if(command==="resume"){
   audio.play().then(()=>{state.liveShow.status="playing";save();updateStageStatus();}).catch(()=>alert("继续播放失败，请检查音频设备。"));
  }else if(command==="stop"){
-  audio.pause();audio.currentTime=0;state.liveShow.status="stopped";save();updateStageStatus();updateStageProgress();
+  audio.pause();audio.currentTime=0;disableStageTouchLock();releaseStageWakeLock();state.liveShow.status="stopped";save();updateStageStatus();updateStageProgress();
  }
 }
 function dispatchStageCommand(command){
@@ -2290,7 +2360,7 @@ function resetStageProjectProgress(){
  if(!confirm(`确定要将「${state.liveShow.category} / ${state.liveShow.subProject}」的现场进度恢复为比赛开始前状态吗？\\n\\n所有「已完成」标记将清除，当前选手将回到第一位。此操作不会删除评分或比赛成绩。`))return;
  clearStageAutoTimers();
  try{
-  if(stageAudio){stageAudio.pause();stageAudio.currentTime=0;}
+  if(stageAudio){stageAudio.pause();stageAudio.currentTime=0;}disableStageTouchLock();releaseStageWakeLock();
  }catch(e){}
  state.liveShow.completed=[];
  state.liveShow.currentPid=stageParticipantId(list[0]);
@@ -2339,7 +2409,7 @@ function renderStageControl(){
    <h2 style="margin:0">🎤 现场播报控制台（Play Music）</h2>
    <button type="button" class="btn btn-primary" onclick="copyPlayMusicEntryLink()">🔗 复制 Play Music 入口链接</button>
   </div>
-  <p class="stage-device-note">建议在连接现场音响的电脑或手机打开本页面，并只使用这一台设备播放音乐及语音。首次使用请先启用音频设备。</p>
+  <p class="stage-device-note">建议在连接现场音响的电脑或手机打开本页面，并只使用这一台设备播放音乐及语音。首次使用请先启用音频设备。播放音乐时会自动开启防误触锁定，并在支持的浏览器中申请保持屏幕常亮；长按 2 秒可解除锁定。</p>
   <div class="stage-toolbar">
    <button class="btn btn-primary" onclick="enableStageAudio()">🔊 启用音频设备</button>
    <select onchange="changeStageCategory(this.value)">
