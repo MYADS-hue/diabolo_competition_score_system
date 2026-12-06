@@ -1975,6 +1975,60 @@ async function deleteMusic(id){
 let stageAudio=null;
 let stageProgressTimer=null;
 let stageLocalLastCommand="";
+let stageAnnounceTimer=null;
+let stageAdvanceTimer=null;
+let stageAutoFlowToken=0;
+function clearStageAutoTimers(){
+ if(stageAnnounceTimer){clearTimeout(stageAnnounceTimer);stageAnnounceTimer=null;}
+ if(stageAdvanceTimer){clearTimeout(stageAdvanceTimer);stageAdvanceTimer=null;}
+ stageAutoFlowToken++;
+}
+function stageParticipantId(p){return p?(p.entryId||p.id):"";}
+function stageIsLastParticipant(p){
+ const list=stageParticipants();
+ return !!p && list.length>0 && stageParticipantId(list[list.length-1])===stageParticipantId(p);
+}
+function stageAnnounceCurrent(){
+ const person=stageCurrentParticipant();
+ if(!person)return;
+ const name=person.displayName||person.name;
+ if(stageIsLastParticipant(person)){
+  stageSpeak(`请最后一位参赛者${name}上场准备`);
+  return;
+ }
+ stageSpeak(`请${name}选手上场准备`,()=>{
+  const token=stageAutoFlowToken;
+  stageAnnounceTimer=setTimeout(()=>{
+   stageAnnounceTimer=null;
+   if(token!==stageAutoFlowToken)return;
+   const next=stageNextParticipant();
+   if(next)stageSpeak(`下一位${next.displayName||next.name}选手做好准备`);
+  },2000);
+ });
+}
+function stageFinishAndAdvance(){
+ const person=stageCurrentParticipant();
+ if(!person)return;
+ const pid=stageParticipantId(person);
+ const live=state.liveShow;
+ if(!(live.completed||[]).includes(pid))live.completed.push(pid);
+ live.status="finished";
+ live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"finish",pid,at:new Date().toISOString()};
+ save();renderStageControl();
+ const token=++stageAutoFlowToken;
+ if(stageAdvanceTimer)clearTimeout(stageAdvanceTimer);
+ stageAdvanceTimer=setTimeout(()=>{
+  stageAdvanceTimer=null;
+  if(token!==stageAutoFlowToken)return;
+  const next=stageNextParticipant();
+  if(!next){renderStageControl();return;}
+  live.currentPid=stageParticipantId(next);
+  live.status="waiting";
+  live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"select",pid:live.currentPid,at:new Date().toISOString()};
+  save();renderStageControl();
+  stageAnnounceCurrent();
+ },5000);
+}
 function ensureStageAudio(){
  if(!stageAudio){
   stageAudio=new Audio();
@@ -2030,6 +2084,7 @@ function reorderStageParticipant(pid,targetPid){
  save();renderStageControl();
 }
 function selectStageParticipant(pid){
+ clearStageAutoTimers();
  if(state.liveShow.status==="playing"||state.liveShow.status==="paused"){
   alert("音乐播放或暂停期间不能切换选手，请先停止音乐。");return;
  }
@@ -2150,7 +2205,7 @@ function runStageCommand(command, payload={}){
  const person=stageCurrentParticipant();
  if(command==="announce"){
   if(!person){alert("请先选择当前选手。");return;}
-  stageSpeak(`请${person.displayName||person.name}选手上场准备`);return;
+  stageAnnounceCurrent();return;
  }
  if(command==="ready"){
   const next=stageNextParticipant();
@@ -2179,13 +2234,12 @@ function dispatchStageCommand(command){
  if(command==="play"&&!stageCurrentParticipant()){alert("请先选择当前选手。");return;}
  if(command==="finish"){
   const p=stageCurrentParticipant();if(!p){alert("目前没有当前选手。");return;}
+  clearStageAutoTimers();
   stageSpeak(`谢谢${p.displayName||p.name}选手`);
-  if(!(live.completed||[]).includes(p.entryId||p.id))live.completed.push(p.entryId||p.id);
-  live.status="finished";
-  live.lastCommand={id:`${Date.now()}_${Math.random().toString(36).slice(2)}`,command:"finish",pid:(p.entryId||p.id),at:new Date().toISOString()};
-  save();renderStageControl();return;
+  stageFinishAndAdvance();return;
  }
  if(command==="previous"){
+  clearStageAutoTimers();
   const previous=stagePreviousParticipant();
   if(!previous){alert("目前已经是这个项目的第一位选手。");return;}
   const audio=ensureStageAudio();audio.pause();audio.currentTime=0;
@@ -2195,6 +2249,7 @@ function dispatchStageCommand(command){
   save();renderStageControl();return;
  }
  if(command==="next"){
+  clearStageAutoTimers();
   if(live.currentPid&&!live.completed.includes(live.currentPid)){alert("请先点击「确定比赛结束」，才可以进入下一位。");return;}
   const next=stageNextParticipant();
   if(!next){alert("这个项目的选手已经全部完成。");return;}
@@ -2216,10 +2271,18 @@ function acceptRemoteStageCommand(nextState,previousId=""){
  if(cmd.id===previousId)return;
  stageLocalLastCommand=cmd.id;
  if(page!=="stageControl")return;
- if(cmd.command==="select"||cmd.command==="finish"){renderStageControl();return;}
+ if(cmd.command==="select"){clearStageAutoTimers();renderStageControl();return;}
+ if(cmd.command==="finish"){
+  clearStageAutoTimers();
+  const p=stageCurrentParticipant();
+  if(p){stageSpeak(`谢谢${p.displayName||p.name}选手`);stageFinishAndAdvance();}
+  else renderStageControl();
+  return;
+ }
  runStageCommand(cmd.command);
 }
 function changeStageCategory(category){
+ clearStageAutoTimers();
  state.liveShow.category=category;
  state.liveShow.subProject="";
  const options=stageSubProjectOptions();
@@ -2229,6 +2292,7 @@ function changeStageCategory(category){
  state.liveShow.status="waiting";save();renderStageControl();
 }
 function changeStageSubProject(project){
+ clearStageAutoTimers();
  state.liveShow.subProject=project;
  const first=stageParticipants().find(p=>!(state.liveShow.completed||[]).includes(p.id));
  state.liveShow.currentPid=first?.id||"";
@@ -2276,7 +2340,7 @@ function renderStageControl(){
    <div class="stage-toolbar" style="margin:10px 0">
     <select onchange="selectStageParticipant(this.value)" ${!list.length?"disabled":""} aria-label="快速选择选手">
      <option value="">快速选择本项目选手</option>
-     ${list.map((p,i)=>`<option value="${esc(p.id)}" ${p.id===live.currentPid?"selected":""}>${i+1}. ${esc(p.displayName||p.name)}${(live.completed||[]).includes(p.id)?"（已完成）":""}</option>`).join("")}
+     ${list.map((p,i)=>{const pid=stageParticipantId(p);return `<option value="${esc(pid)}" ${pid===live.currentPid?"selected":""}>${i+1}. ${esc(p.displayName||p.name)}${(live.completed||[]).includes(pid)?"（已完成）":""}</option>`;}).join("")}
     </select>
    </div>
    <div class="stage-progress"><div id="stageProgressFill"></div></div>
@@ -2286,7 +2350,7 @@ function renderStageControl(){
     <button class="btn btn-primary" onclick="dispatchStageCommand('announce')" ${!person?"disabled":""}>🗣️ 播报选手</button>
     <button class="btn" onclick="dispatchStageCommand('ready')">📢 提醒下一位选手</button>
     <button class="btn btn-primary wide" onclick="dispatchStageCommand('announceStart')" ${!person||!music?"disabled":""}>🎬 选手预备开始（播报后自动播放音乐）</button>
-    <button class="btn" onclick="dispatchStageCommand('play')" ${!person||!music?"disabled":""}>▶ 单独播放音乐</button>
+    <button class="btn" onclick="dispatchStageCommand('play')" ${!person||!music?"disabled":""}>▶ 播放音乐</button>
     <button class="btn" onclick="dispatchStageCommand('pause')">⏸ 暂停</button>
     <button class="btn" onclick="dispatchStageCommand('resume')">▶ 继续</button>
     <button class="btn btn-danger" onclick="dispatchStageCommand('stop')">⏹ 停止</button>
