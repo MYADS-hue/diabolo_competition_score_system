@@ -1557,6 +1557,7 @@ function renderAIDesign(){
   </div>
   <div class="ai-note" id="aiOrderBackgroundStatus">背景图库独立管理；建议上传没有选手姓名及文字的纯背景图。</div>
   <div id="aiOrderBackgroundManage" class="ai-note" style="margin-top:8px"></div>
+  <div class="field" style="margin-top:12px"><label style="display:flex;align-items:center;gap:8px"><input id="aiOrderShowTeam" type="checkbox" checked onchange="renderAIOrderPreview()" style="width:18px;height:18px"> 显示队伍／队伍编号</label><p class="ai-note">勾选后顺序图显示「编号、队伍／队伍编号、选手名字」三栏；取消勾选则隐藏队伍栏。</p></div>
   <details class="ai-panel" style="margin-top:14px" open>
    <summary style="cursor:pointer;font-weight:700">⚙️ 排版位置与大小调整</summary>
    <p class="ai-note">拖动滑杆调整各区块位置；每次调整会即时更新下方预览。不会修改赛事原始名单。</p>
@@ -1638,8 +1639,33 @@ function renderAIOrderPreview(){
  ctx.textAlign="center";ctx.fillStyle=t[2];ctx.font=`bold ${W*.052}px KaiTi,serif`;ctx.fillText(event,W/2,H*.085);
  ctx.fillStyle=t[3];ctx.font=`bold ${W*titleSize}px KaiTi,serif`;ctx.fillText("比赛制作顺序图",W/2,H*titleY);
  ctx.font=`${W*.03}px KaiTi,serif`;ctx.fillText(cat,W/2,H*subtitleY);ctx.font=`${W*.022}px KaiTi,serif`;ctx.fillText([date,venue].filter(Boolean).join("　｜　"),W/2,H*metaY);
- const perPage=size==="a4"?28:size==="story"?16:size==="square"?8:10,pages=Math.max(1,Math.ceil(entries.length/perPage)),subset=entries.slice(0,perPage),top=H*listY,baseRowH=Math.min(H*.062,H*.62/Math.max(1,subset.length)),rowH=baseRowH*rowGap,left=W*((1-listWidth)/2),right=W*((1+listWidth)/2);
- subset.forEach((e,i)=>{const y=top+i*rowH;ctx.fillStyle=t[1];aiOrderRoundRect(ctx,left,y,right-left,rowH*.84,rowH*.12);ctx.fill();ctx.strokeStyle=t[2];ctx.lineWidth=2;ctx.stroke();ctx.textAlign="left";ctx.fillStyle=t[2];ctx.font=`bold ${rowH*.36}px Arial`;ctx.fillText(String(i+1).padStart(2,"0"),left+rowH*.2,y+rowH*.55);const name=e.displayName||e.name||(e.members||[]).map(m=>m.name).join(" & ")||"未命名选手";ctx.fillStyle=t[3];ctx.font=`bold ${rowH*listSize}px KaiTi,serif`;ctx.fillText(name,left+rowH*.85,y+rowH*.42);ctx.font=`${rowH*listSize*.63}px KaiTi,serif`;ctx.fillText(e.team||"",left+rowH*.85,y+rowH*.68);});
+ const showTeam=!!document.getElementById("aiOrderShowTeam")?.checked;
+ const perPage=size==="a4"?28:size==="story"?16:size==="square"?8:10,pages=Math.max(1,Math.ceil(entries.length/perPage)),subset=entries.slice(0,perPage);
+ const top=H*listY,baseRowH=Math.min(H*.062,H*.62/Math.max(1,subset.length+1)),rowH=baseRowH*rowGap,left=W*((1-listWidth)/2),right=W*((1+listWidth)/2),innerW=right-left;
+ const pad=baseRowH*.16,numberW=innerW*.14,teamW=showTeam?innerW*.25:0,nameX=left+numberW+teamW+pad;
+ // Column header
+ const headY=top,headH=rowH*.62;
+ ctx.fillStyle="rgba(232,189,112,.22)";aiOrderRoundRect(ctx,left,headY,innerW,headH,headH*.16);ctx.fill();
+ ctx.fillStyle=t[2];ctx.font=`bold ${baseRowH*.28}px KaiTi,serif`;ctx.textAlign="center";
+ ctx.fillText("编号",left+numberW*.5,headY+headH*.62);
+ if(showTeam)ctx.fillText("队伍／队伍编号",left+numberW+teamW*.5,headY+headH*.62);
+ ctx.textAlign="left";ctx.fillText("选手名字",nameX,headY+headH*.62);
+ subset.forEach((e,i)=>{
+  const y=top+headH+pad+i*rowH;ctx.fillStyle=t[1];aiOrderRoundRect(ctx,left,y,innerW,rowH*.84,rowH*.12);ctx.fill();ctx.strokeStyle=t[2];ctx.lineWidth=2;ctx.stroke();
+  const cy=y+rowH*.49;ctx.textAlign="center";ctx.fillStyle=t[2];ctx.font=`bold ${rowH*.34}px Arial`;ctx.fillText(String(i+1).padStart(2,"0"),left+numberW*.5,cy);
+  if(showTeam){
+   let teamValue="";
+   if(isDoubleCompetition(cat)) teamValue=String(e.pairId||e.doublePairId||e.teamNumber||e.teamNo||"");
+   else teamValue=String(e.teamNumber||e.teamNo||e.team||"");
+   ctx.fillStyle=t[3];ctx.font=`${rowH*.25}px KaiTi,serif`;ctx.fillText(teamValue||"—",left+numberW+teamW*.5,cy);
+  }
+  const name=e.displayName||e.name||(e.members||[]).map(m=>m.name).join(" & ")||"未命名选手";
+  ctx.textAlign="left";ctx.fillStyle=t[3];ctx.font=`bold ${rowH*listSize}px KaiTi,serif`;
+  const maxNameW=right-nameX-pad;let shownName=name;
+  while(shownName.length>1&&ctx.measureText(shownName).width>maxNameW)shownName=shownName.slice(0,-1);
+  if(shownName!==name)shownName=shownName.slice(0,-1)+"…";
+  ctx.fillText(shownName,nameX,cy+rowH*.08);
+ });
  const status=document.getElementById("aiOrderStatus");if(status)status.textContent=`${cat} · ${entries.length} 组／位 · ${locked?"🔒 顺序已锁定":"⚠️ 顺序尚未锁定"}`;
  const info=document.getElementById("aiOrderPages");if(info)info.textContent=`${W} × ${H} · 共 ${pages} 页；当前预览第 1 页`;
 }
