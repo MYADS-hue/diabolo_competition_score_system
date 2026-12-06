@@ -1262,11 +1262,25 @@ function isDoubleCompetition(category){
  const g=(competitionGroups||[]).find(x=>x.name==="双人舞台赛");
  return !!g&&(g.items||[]).includes(category);
 }
+function isTeamCompetition(category){
+ const g=(competitionGroups||[]).find(x=>x.name==="团体舞台赛");
+ return !!g&&(g.items||[]).includes(category);
+}
 function doublePairKey(category,pairId){return `PAIR::${encodeURIComponent(category)}::${encodeURIComponent(String(pairId||""))}`;}
 function getCompetitionEntries(category){
  const members=(state.participants||[]).filter(p=>participantInCategory(p,category));
  let entries;
- if(!isDoubleCompetition(category))entries=members.map(p=>({...p,entryId:p.id,members:[p]}));
+ if(isTeamCompetition(category)){
+  const groups=new Map();
+  members.forEach(p=>{
+   const teamName=String(p.teamEntryName||"").trim();
+   if(!teamName)return;
+   const key=`TEAM::${encodeURIComponent(category)}::${encodeURIComponent(teamName)}`;
+   if(!groups.has(key))groups.set(key,{id:key,entryId:key,category,team:teamName,name:teamName,displayName:teamName,teamEntryName:teamName,members:[]});
+   groups.get(key).members.push(p);
+  });
+  entries=[...groups.values()];
+ }else if(!isDoubleCompetition(category))entries=members.map(p=>({...p,entryId:p.id,members:[p]}));
  else {
  const groups=new Map();
  members.forEach(p=>{
@@ -1302,6 +1316,7 @@ function migrateParticipants(){
     p.personalCategory=p.personalCategory||p.categories.find(c=>competitionGroups?.[0]?.items.includes(c))||"";
     p.doubleCategory=p.doubleCategory||p.categories.find(c=>competitionGroups?.[1]?.items.includes(c))||"";
     p.teamCategory=p.teamCategory||p.categories.find(c=>competitionGroups?.find(g=>g.name==="团体舞台赛")?.items.includes(c))||"";
+    p.teamEntryName=String(p.teamEntryName||"").trim();
     p.challengeCategory=p.challengeCategory||p.categories.find(c=>competitionGroups?.find(g=>g.name==="挑战赛")?.items.includes(c))||"";
     delete p.number;
     return p;
@@ -3323,9 +3338,9 @@ function deleteParticipant(id){
 
 
 function exportParticipantData(){
- const rows=[["选手编号","队伍","选手名字","联络号码","个人舞台赛","双人舞台赛","双人组合编号","团体舞台赛","其他项目"]];
+ const rows=[["选手编号","队伍","选手名字","联络号码","个人舞台赛","双人舞台赛","双人组合编号","团体舞台赛","团体赛队名","其他项目"]];
  const csvCell=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
- state.participants.forEach(p=>rows.push([p.id,p.team,p.name,p.phone,p.personalCategory,p.doubleCategory,p.doublePairId||"",p.teamCategory,(p.categories||[]).join(" / ")]));
+ state.participants.forEach(p=>rows.push([p.id,p.team,p.name,p.phone,p.personalCategory,p.doubleCategory,p.doublePairId||"",p.teamCategory,p.teamEntryName||"",(p.categories||[]).join(" / ")]));
  const csv="\uFEFF"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n");
  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
  const url=URL.createObjectURL(blob),a=document.createElement("a");
@@ -3388,6 +3403,7 @@ async function downloadParticipantTemplate(){
  workbook.creator="比赛评分系统";
  const sheet=workbook.addWorksheet("选手名单");
  const headers=["队伍","选手名字","联络号码",...enabledGroups.map(g=>g.name)];
+ if(enabledGroups.some(g=>g.name==="团体舞台赛"))headers.push("团体赛队名");
  if(enabledGroups.some(g=>g.name==="双人舞台赛"))headers.push("双人组合编号");
  sheet.addRow(headers);
  sheet.getRow(1).font={bold:true};
@@ -3431,8 +3447,10 @@ async function downloadParticipantTemplate(){
  [
   ["填写说明"],
   ["请在「选手名单」工作表填写队伍、选手名字及联络号码。"],
-  ["四大类别项目栏位已加入下拉选单，请点击单元格右侧箭头选择实际参与的项目。"],
-  ["不参加该类别请留空；选项只包含赛事管理系统中已纳入本届比赛的项目。"],
+  ["各类别项目栏位已加入下拉选单，请点击单元格右侧箭头选择实际参与的项目。"],
+  ["不参加该类别请留空；选项只包含赛事管理系统中已启用的比赛项目。"],
+  ["若有参加团体舞台赛，请先在「团体舞台赛」栏选择组别，再在「团体赛队名」栏填写参赛队伍名称。"],
+  ["同一团体赛组别内，填写相同「团体赛队名」的选手会自动归为同一支参赛队伍。"],
   ["请勿修改第一行栏位名称，以免影响系统导入。"]
  ].forEach(row=>guide.addRow(row));
  if(enabledGroups.some(g=>g.name==="双人舞台赛")){
@@ -3457,7 +3475,7 @@ function handleParticipantFile(file){
   const header=rows[0].map(x=>String(x??"").trim());
   const idx=(name)=>header.indexOf(name);
   const iTeam=idx("队伍"), iName=idx("选手名字"), iPhone=idx("联络号码");
-  const iPersonal=idx("个人舞台赛"), iDouble=idx("双人舞台赛"), iPairId=idx("双人组合编号"), iTeamProject=idx("团体舞台赛"), iChallenge=idx("挑战赛");
+  const iPersonal=idx("个人舞台赛"), iDouble=idx("双人舞台赛"), iPairId=idx("双人组合编号"), iTeamProject=idx("团体舞台赛"), iTeamName=idx("团体赛队名"), iChallenge=idx("挑战赛");
 
   if(iTeam<0 || iName<0){
    alert("找不到正确的名单格式。请使用「选手名单模版.xlsx」。");
@@ -3480,10 +3498,16 @@ function handleParticipantFile(file){
     doubleCategory:validDouble.has(dbl)&&isCompetitionCategoryEnabled("双人舞台赛")?dbl:"",
     doublePairId:(validDouble.has(dbl)&&pairId)?pairId:"",
     challengeCategory:validChallenge.has(challenge)&&isCompetitionCategoryEnabled("挑战赛")?challenge:"",
-    teamCategory:validTeam.has(teamProject)&&isCompetitionCategoryEnabled("团体舞台赛")?teamProject:""
+    teamCategory:validTeam.has(teamProject)&&isCompetitionCategoryEnabled("团体舞台赛")?teamProject:"",
+    teamEntryName:val(iTeamName)
    };
   }).filter(r=>r.team&&r.name&&(r.personalCategory||r.doubleCategory||r.challengeCategory||r.teamCategory));
 
+  const missingTeamName=valid.filter(r=>r.teamCategory&&!r.teamEntryName);
+  if(missingTeamName.length){
+   alert("以下选手已选择团体舞台赛组别，但没有填写「团体赛队名」：\\n"+missingTeamName.map(x=>x.name).join("、")+"\\n\\n请补上团体赛队名后重新导入。");
+   return;
+  }
   if(!valid.length){
    alert("没有找到有效资料。请确认比赛项目栏有选择，并使用系统提供的 Excel 模版。");
    return;
