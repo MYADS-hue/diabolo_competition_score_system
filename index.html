@@ -1537,7 +1537,7 @@ function renderAIDesign(){
  </div>
  <section class="ai-panel" style="margin-top:18px">
   <h3>📋 制作顺序图</h3>
-  <p class="ai-note">读取赛事名单及锁定顺序。选手姓名、队伍和出场编号继续由系统自动带入；你可以调整标题、赛事资料及名单区块的排版位置与大小。</p>
+  <p class="ai-note">读取赛事名单及锁定顺序。选手姓名、队伍和出场编号继续由系统自动带入；你可以自定义主标题、日期地点及名单区块的排版位置与大小。</p>
   <div class="poster-workspace">
    <div class="poster-editor-column">
   <div class="row" style="align-items:end">
@@ -1546,7 +1546,7 @@ function renderAIDesign(){
    <div class="field"><label>图片尺寸</label><select id="aiOrderSize" class="ai-input" onchange="renderAIOrderPreview()"><option value="social">社交媒体 1080×1350</option><option value="story">Story 1080×1920</option><option value="a4">A4直式 2480×3508</option><option value="square">正方形 1080×1080</option></select></div>
   </div>
   <div class="row" style="align-items:end;margin-top:10px">
-   <div class="field"><label>比赛名称</label><input id="aiOrderEvent" class="ai-input" value="战铃巅峰"></div>
+   <div class="field"><label>主标题</label><input id="aiOrderEvent" class="ai-input" value="战铃巅峰" placeholder="请输入顺序图主标题" oninput="renderAIOrderPreview()"></div>
    <div class="field"><label>比赛日期</label><input id="aiOrderDate" class="ai-input" placeholder="例如：2027年8月22日"></div>
    <div class="field"><label>比赛地点</label><input id="aiOrderVenue" class="ai-input" placeholder="例如：华南学校"></div>
   </div>
@@ -1636,8 +1636,7 @@ function renderAIOrderPreview(){
  const lv=(id,def)=>{const el=document.getElementById(id);return el?Number(el.value):def;};
  const titleY=lv("aiLayoutTitleY",15)/100,subtitleY=lv("aiLayoutSubtitleY",20)/100,metaY=lv("aiLayoutMetaY",23.5)/100,listY=lv("aiLayoutListY",28)/100;
  const listWidth=lv("aiLayoutListWidth",85)/100,rowGap=lv("aiLayoutRowGap",100)/100,titleSize=lv("aiLayoutTitleSize",6.8)/100,listSize=lv("aiLayoutListSize",30)/100;
- ctx.textAlign="center";ctx.fillStyle=t[2];ctx.font=`bold ${W*.052}px KaiTi,serif`;ctx.fillText(event,W/2,H*.085);
- ctx.fillStyle=t[3];ctx.font=`bold ${W*titleSize}px KaiTi,serif`;ctx.fillText("比赛制作顺序图",W/2,H*titleY);
+ ctx.textAlign="center";ctx.fillStyle=t[3];ctx.font=`bold ${W*titleSize}px KaiTi,serif`;ctx.fillText(event,W/2,H*titleY);
  ctx.font=`${W*.03}px KaiTi,serif`;ctx.fillText(cat,W/2,H*subtitleY);ctx.font=`${W*.022}px KaiTi,serif`;ctx.fillText([date,venue].filter(Boolean).join("　｜　"),W/2,H*metaY);
  const showTeam=!!document.getElementById("aiOrderShowTeam")?.checked;
  const perPage=size==="a4"?28:size==="story"?16:size==="square"?8:10,pages=Math.max(1,Math.ceil(entries.length/perPage)),subset=entries.slice(0,perPage);
