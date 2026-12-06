@@ -93,6 +93,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 
 
 .top-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.participant-overview-actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.participant-overview-actions-main,.participant-overview-actions-secondary{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.participant-overview-actions .btn{margin:0!important}
+@media(max-width:700px){.participant-overview-actions{width:100%;align-items:flex-end}.participant-overview-actions-main,.participant-overview-actions-secondary{width:100%;justify-content:flex-end}}
+
 .btn-small{padding:6px 9px;font-size:12px;margin-right:5px}
 .btn-success{background:#16a34a;color:#fff;border-color:#16a34a}
 .participant-filter{margin-top:18px;padding:14px;background:#fffaf3;border-radius:12px}
@@ -2183,8 +2188,8 @@ function renderParticipants(){
       ${list.length
        ? list.map(p=>`<tr>
           <td>${esc(p.isPair?p.pairId:(p.team||""))}</td>
-          <td>${esc(p.displayName||p.name||"")}</td>
-          <td><button class="btn btn-small" onclick="editParticipant('${esc((p.members||[p])[0].id)}')">修改</button></td>
+          <td>${p.isPair?(p.members||[]).map(m=>esc(m.name||"")).join("&nbsp;&nbsp;&nbsp;"):esc(p.displayName||p.name||"")}</td>
+          <td><button class="btn btn-small" onclick="${p.isPair?`editPairEntry('${esc(active)}','${esc(p.pairId)}')`:`editParticipant('${esc((p.members||[p])[0].id)}')`} ">修改</button></td>
          </tr>`).join("")
        : `<tr><td colspan="2" class="empty">这个项目目前没有参赛选手</td></tr>`
       }
@@ -2213,12 +2218,16 @@ function renderParticipants(){
     <h2>👥 选手完整名单</h2>
     <div class="section-desc">总览所有比赛项目及参与项目的选手</div>
    </div>
-   <div class="top-actions">
-    <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
-    <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
-    <button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
-    <button class="btn" onclick="exportParticipantData()">📤 导出资料</button>
-    <button class="btn btn-danger" onclick="secureDeleteAllParticipants()">🗑️ 删除所有选手资料</button>
+   <div class="participant-overview-actions">
+    <div class="participant-overview-actions-main">
+     <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
+     <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
+     <button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
+    </div>
+    <div class="participant-overview-actions-secondary">
+     <button class="btn" onclick="exportParticipantData()">📤 导出资料</button>
+     <button class="btn btn-danger" onclick="secureDeleteAllParticipants()">🗑️ 删除所有选手资料</button>
+    </div>
     <input id="participantFile" type="file" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
    </div>
   </div>
@@ -2241,7 +2250,7 @@ function renderParticipants(){
           <thead><tr><th>组别</th><th>选手名字</th><th>操作</th></tr></thead>
           <tbody>
            ${item.participants.length
-            ? item.participants.map(p=>`<tr><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${esc(p.displayName||p.name||"")}</td><td>${(p.members||[p]).map(m=>`<button class="btn btn-small" onclick="editParticipant('${esc(m.id)}')">编辑 ${esc(m.name||"")}</button> <button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(m.id)}')">删除 ${esc(m.name||"")}</button>`).join(" ")}</td></tr>`).join("")
+            ? item.participants.map(p=>`<tr><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${p.isPair?(p.members||[]).map(m=>esc(m.name||"")).join("&nbsp;&nbsp;&nbsp;"):esc(p.displayName||p.name||"")}</td><td>${p.isPair?`<button class="btn btn-small" onclick="editPairEntry('${esc(item.category)}','${esc(p.pairId)}')">修改</button>`:`<button class="btn btn-small" onclick="editParticipant('${esc((p.members||[p])[0].id)}')">修改</button>`}</td></tr>`).join("")
             : `<tr><td colspan="2" class="empty">目前没有参赛选手</td></tr>`
            }
           </tbody>
@@ -2353,6 +2362,40 @@ function saveParticipant(editId=""){
  save(); clearFormDirty(); renderParticipants();
 }
 
+function editPairEntry(category,pairId){
+ const entry=getCompetitionEntries(category).find(x=>x.isPair&&String(x.pairId)===String(pairId));
+ if(!entry||entry.members.length!==2){alert("找不到完整的双人组合资料，请检查组合编号及两位选手。");return;}
+ const [m1,m2]=entry.members;
+ const wrap=document.getElementById("participantFormWrap");
+ if(!wrap)return;
+ wrap.innerHTML=`
+  <div class="card participant-form">
+   <h2>✏️ 修改双人组合</h2>
+   <div class="row">
+    <div class="field"><label>组别编号</label><input id="pairEditGroup" value="${esc(entry.pairId)}" placeholder="输入组别编号"></div>
+    <div class="field"><label>第一位选手名字</label><input id="pairEditName1" value="${esc(m1.name||"")}" placeholder="选手名字"></div>
+    <div class="field"><label>第二位选手名字</label><input id="pairEditName2" value="${esc(m2.name||"")}" placeholder="选手名字"></div>
+   </div>
+   <div class="form-hint">两位选手资料仍独立保存；修改组合不会影响他们参加的个人赛及其他项目。</div>
+   <div class="actions">
+    <button class="btn btn-primary" onclick="savePairEntry('${esc(category)}','${esc(pairId)}','${esc(m1.id)}','${esc(m2.id)}')">保存</button>
+    <button class="btn" onclick="cancelParticipantForm()">取消</button>
+   </div>
+  </div>`;
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+function savePairEntry(category,oldPairId,id1,id2){
+ const group=document.getElementById("pairEditGroup").value.trim();
+ const name1=document.getElementById("pairEditName1").value.trim();
+ const name2=document.getElementById("pairEditName2").value.trim();
+ if(!group||!name1||!name2){alert("请填写组别编号及两位选手名字。");return;}
+ const p1=state.participants.find(p=>p.id===id1),p2=state.participants.find(p=>p.id===id2);
+ if(!p1||!p2){alert("选手资料不存在，无法保存。");return;}
+ const duplicate=state.participants.some(p=>p.id!==id1&&p.id!==id2&&p.doubleCategory===category&&String(p.doublePairId||"").trim()===group);
+ if(duplicate){alert("这个组别编号已在同一比赛项目使用，请输入其他编号。");return;}
+ p1.doublePairId=group;p2.doublePairId=group;p1.name=name1;p2.name=name2;
+ save();clearFormDirty();renderParticipants();
+}
 function editParticipant(id){openParticipantForm(id)}
 
 function deleteParticipant(id){
