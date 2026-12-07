@@ -52,6 +52,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
  .participant-project-card-head span{font-size:13px;color:var(--muted)}
  .participant-project-card table{margin:0;border:0}
  .participant-project-card th,.participant-project-card td{padding:10px 12px}
+ .participant-project-card .team-overview-table{width:auto;min-width:280px;max-width:100%;margin:0 auto;table-layout:auto}
+ .participant-project-card .team-overview-table th:first-child,
+ .participant-project-card .team-overview-table td:first-child{width:64px;min-width:64px;text-align:center}
+ .participant-project-card .team-overview-table th:nth-child(2),
+ .participant-project-card .team-overview-table td:nth-child(2){min-width:150px;text-align:left;padding-left:18px}
  .participant-project-card .empty{padding:18px}
  @media(max-width:900px){.participant-project-grid{grid-template-columns:1fr}}
 .participant-category-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
@@ -3103,11 +3108,11 @@ function renderParticipants(){
    ${group.items.map(item=>{const teamProject=isTeamCompetition(item.category);return `<div class="participant-project-card participant-project-clickable" onclick="selectParticipantProject('${esc(item.category)}')">
     <div class="participant-project-card-head"><div><h3>📋 ${esc(item.category)}</h3><span>${item.participants.length} ${teamProject?"支队伍":"组 / 位选手"}</span>
      <div class="participant-shuffle-actions">${!teamProject?`<button class="btn btn-amber btn-small" onclick="event.stopPropagation();shuffleParticipantProject('${esc(item.category)}')">🔀 随机打乱</button><button class="btn btn-small" onclick="event.stopPropagation();resetParticipantProjectOrder('${esc(item.category)}')">恢复顺序</button>`:""}</div>
-    </div></div><div class="table-wrap"><table>
-     <thead><tr><th class="participant-list-no">编号</th>${teamProject?"<th>团体赛队名</th>":"<th>组别</th><th>选手名字</th><th>操作</th>"}</tr></thead>
+    </div></div><div class="table-wrap"><table class="${teamProject?"team-overview-table":""}">
+     <thead><tr><th class="participant-list-no">编号</th>${teamProject?"<th>团体赛队名</th>":"<th>组别</th><th>选手名字</th>"}</tr></thead>
      <tbody>${item.participants.length?item.participants.map((p,index)=>teamProject
       ?`<tr><td class="participant-list-no">${index+1}</td><td><b>${esc(p.teamEntryName||p.name||"")}</b></td></tr>`
-      :`<tr><td class="participant-list-no">${index+1}</td><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${p.isPair?(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("&nbsp;&nbsp;&nbsp;"):esc(formatParticipantNameSpacing(p.displayName||p.name||""))}</td><td><button class="btn btn-small" onclick="event.stopPropagation();${p.isPair?`editPairEntry('${esc(item.category)}','${esc(p.pairId)}')`:`editParticipant('${esc((p.members||[p])[0].id)}')`}">修改</button></td></tr>`
+      :`<tr><td class="participant-list-no">${index+1}</td><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${p.isPair?(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("&nbsp;&nbsp;&nbsp;"):esc(formatParticipantNameSpacing(p.displayName||p.name||""))}</td></tr>`
      ).join(""):`<tr><td colspan="${teamProject?3:4}" class="empty">目前没有${teamProject?"报名队伍":"参赛选手"}</td></tr>`}</tbody>
     </table></div></div>`;}).join("")}
   </div></div>`).join("")}</div><div id="participantFormWrap"></div></div>`;
