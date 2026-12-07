@@ -3042,149 +3042,97 @@ function resetParticipantProjectOrder(category){
 }
 
 function renderParticipants(){
- pageTitle("选手完整名单");
-
  const active=state.activeParticipantCategory||"";
+ const isTeamPage=!!active&&isTeamCompetition(active);
+ const selectedTeam=state.activeParticipantTeamName||"";
+ pageTitle(isTeamPage?"组别名单":"选手完整名单");
 
- // 从赛事管理点击项目后，进入该项目的选手名单
- if(active){
-  const list=getCompetitionEntries(active);
+ if(isTeamPage&&selectedTeam){
+  const teamEntry=getCompetitionEntries(active).find(e=>String(e.teamEntryName||e.name)===selectedTeam);
+  const members=teamEntry?.members||[];
   document.getElementById("content").innerHTML=`
   <div class="card participant-detail-card">
-   <div class="list-section-head">
-    <div>
-     <h2>👥 选手完整名单</h2>
-     <div class="section-desc">选手完整名单　›　${esc(active)}</div>
-    </div>
-    <div class="participant-toolbar">
-     <div class="participant-toolbar-left">
-      <button class="btn" onclick="showParticipantOverview()">← 返回项目总览</button>
-     </div>
-     <div class="participant-toolbar-right">
-      <div class="participant-toolbar-main">
-       <button class="btn btn-amber" onclick="shuffleParticipantProject('${esc(active)}')">🔀 随机打乱顺序</button>
-       <button class="btn" onclick="resetParticipantProjectOrder('${esc(active)}')">↩️ 恢复原本顺序</button>
-       <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
-       <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
-       <button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
-      </div>
-      <div class="participant-toolbar-secondary">
-       <button class="btn" onclick="exportParticipantData()">📤 导出资料</button>
-       <button class="btn btn-danger" onclick="secureDeleteAllParticipants()">🗑️ 删除所有选手资料</button>
-      </div>
-     </div>
-     <input id="participantFile" type="file" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
-    </div>
+   <div class="list-section-head"><div><h2>👥 队员名单</h2><div class="section-desc">组别名单　›　${esc(active)}　›　${esc(selectedTeam)}</div></div>
+    <div class="participant-toolbar"><div class="participant-toolbar-left"><button class="btn" onclick="backToParticipantTeamList()">← 返回组别名单</button></div></div>
    </div>
-
-   <div class="selected-project-banner">
-    当前项目：<strong>${esc(active)}</strong>　·　共 ${list.length} 组 / 位选手
-   </div>
-
-   <div class="project-full-list">
-    <h3>📋 ${esc(active)} · 选手名单</h3>
-    <table>
-     <thead><tr><th class="participant-list-no">编号</th><th>组别</th><th>选手名字</th><th>操作</th></tr></thead>
-     <tbody>
-      ${list.length
-       ? list.map((p,index)=>`<tr>
-          <td class="participant-list-no">${index+1}</td>
-          <td>${esc(p.isPair?p.pairId:(p.team||""))}</td>
-          <td>${p.isPair?(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("&nbsp;&nbsp;&nbsp;"):esc(formatParticipantNameSpacing(p.displayName||p.name||""))}</td>
-          <td class="participant-row-actions">
-           <button class="btn btn-small" onclick="${p.isPair?`editPairEntry('${esc(active)}','${esc(p.pairId)}')`:`editParticipant('${esc((p.members||[p])[0].id)}')`}">修改</button>
-           <button class="btn btn-small btn-danger" onclick="${p.isPair?`deletePairEntry('${esc(active)}','${esc(p.pairId)}')`:`deleteParticipant('${esc((p.members||[p])[0].id)}')`}">删除</button>
-          </td>
-         </tr>`).join("")
-       : `<tr><td colspan="4" class="empty">这个项目目前没有参赛选手</td></tr>`
-      }
-     </tbody>
-    </table>
-   </div>
-
-   <div id="participantFormWrap"></div>
+   <div class="selected-project-banner">比赛项目：<strong>${esc(active)}</strong>　·　团体赛队名：<strong>${esc(selectedTeam)}</strong>　·　共 ${members.length} 位队员</div>
+   <div class="project-full-list"><h3>📋 ${esc(selectedTeam)} · 队员名单</h3>
+    <table><thead><tr><th class="participant-list-no">编号</th><th>选手名字</th><th>所属队伍</th><th>联络号码</th><th>操作</th></tr></thead><tbody>
+     ${members.length?members.map((p,index)=>`<tr><td class="participant-list-no">${index+1}</td><td>${esc(formatParticipantNameSpacing(p.name||""))}</td><td>${esc(p.team||"")}</td><td>${esc(p.phone||"")}</td><td class="participant-row-actions"><button class="btn btn-small" onclick="editParticipant('${esc(p.id)}')">修改</button><button class="btn btn-small btn-danger" onclick="deleteParticipant('${esc(p.id)}')">删除</button></td></tr>`).join(""):`<tr><td colspan="5" class="empty">这个团体赛队伍目前没有队员</td></tr>`}
+    </tbody></table>
+   </div><div id="participantFormWrap"></div>
   </div>`;
   return;
  }
 
- // 默认：总览所有比赛项目
- const projectSections=competitionGroups.filter(group=>isCompetitionCategoryEnabled(group.name)).map(group=>({
-  group:group.name,
-  items:group.items.map(category=>({
-   category,
-   participants:getCompetitionEntries(category)
-  }))
- }));
+ if(active){
+  const list=getCompetitionEntries(active);
+  document.getElementById("content").innerHTML=`
+  <div class="card participant-detail-card">
+   <div class="list-section-head"><div><h2>👥 ${isTeamPage?"组别名单":"选手完整名单"}</h2><div class="section-desc">${isTeamPage?"组别名单":"选手完整名单"}　›　${esc(active)}</div></div>
+    <div class="participant-toolbar"><div class="participant-toolbar-left"><button class="btn" onclick="showParticipantOverview()">← 返回项目总览</button></div>
+     <div class="participant-toolbar-right"><div class="participant-toolbar-main">
+      ${!isTeamPage?`<button class="btn btn-amber" onclick="shuffleParticipantProject('${esc(active)}')">🔀 随机打乱顺序</button><button class="btn" onclick="resetParticipantProjectOrder('${esc(active)}')">↩️ 恢复原本顺序</button>`:""}
+      <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button><button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button><button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
+     </div><div class="participant-toolbar-secondary"><button class="btn" onclick="exportParticipantData()">📤 导出资料</button><button class="btn btn-danger" onclick="secureDeleteAllParticipants()">🗑️ 删除所有选手资料</button></div></div>
+     <input id="participantFile" type="file" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
+    </div>
+   </div>
+   <div class="selected-project-banner">当前项目：<strong>${esc(active)}</strong>　·　共 ${list.length} ${isTeamPage?"支队伍":"组 / 位选手"}</div>
+   <div class="project-full-list"><h3>📋 ${esc(active)} · ${isTeamPage?"组别名单":"选手名单"}</h3>
+    <table>
+     <thead><tr><th class="participant-list-no">编号</th>${isTeamPage?"<th>团体赛队名</th><th>队员人数</th><th>操作</th>":"<th>组别</th><th>选手名字</th><th>操作</th>"}</tr></thead>
+     <tbody>${list.length?list.map((p,index)=>isTeamPage
+      ?`<tr><td class="participant-list-no">${index+1}</td><td><b>${esc(p.teamEntryName||p.name||"")}</b></td><td>${(p.members||[]).length} 位</td><td><button class="btn btn-small btn-primary" onclick="selectParticipantTeam('${esc(p.teamEntryName||p.name||"")}')">查看队员</button></td></tr>`
+      :`<tr><td class="participant-list-no">${index+1}</td><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${p.isPair?(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("&nbsp;&nbsp;&nbsp;"):esc(formatParticipantNameSpacing(p.displayName||p.name||""))}</td><td class="participant-row-actions"><button class="btn btn-small" onclick="${p.isPair?`editPairEntry('${esc(active)}','${esc(p.pairId)}')`:`editParticipant('${esc((p.members||[p])[0].id)}')`}">修改</button><button class="btn btn-small btn-danger" onclick="${p.isPair?`deletePairEntry('${esc(active)}','${esc(p.pairId)}')`:`deleteParticipant('${esc((p.members||[p])[0].id)}')`}">删除</button></td></tr>`
+     ).join(""):`<tr><td colspan="4" class="empty">${isTeamPage?"这个组别目前没有报名队伍":"这个项目目前没有参赛选手"}</td></tr>`}</tbody>
+    </table>
+   </div><div id="participantFormWrap"></div>
+  </div>`;
+  return;
+ }
 
+ const projectSections=competitionGroups.filter(group=>isCompetitionCategoryEnabled(group.name)).map(group=>({group:group.name,items:group.items.map(category=>({category,participants:getCompetitionEntries(category)}))}));
  document.getElementById("content").innerHTML=`
- <div class="card">
-  <div class="list-section-head">
-   <div>
-    <h2>👥 选手完整名单</h2>
-    <div class="section-desc">总览所有比赛项目及参与项目的选手</div>
-   </div>
-   <div class="participant-overview-actions">
-    <div class="participant-overview-actions-main">
-     <button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button>
-     <button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button>
-     <button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button>
-    </div>
-    <div class="participant-overview-actions-secondary">
-     <button class="btn" onclick="exportParticipantData()">📤 导出资料</button>
-     <button class="btn btn-danger" onclick="secureDeleteAllParticipants()">🗑️ 删除所有选手资料</button>
-    </div>
-    <input id="participantFile" type="file" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
-   </div>
-  </div>
-
-  <div class="participant-overview">
-   ${projectSections.map(group=>`
-    <div class="participant-group-overview">
-     <div class="participant-group-title">${esc(group.group)}</div>
-     <div class="participant-project-grid">
-      ${group.items.map(item=>`
-       <div class="participant-project-card participant-project-clickable" onclick="selectParticipantProject('${esc(item.category)}')">
-        <div class="participant-project-card-head">
-         <div>
-          <h3>📋 ${esc(item.category)}</h3>
-          <span>${item.participants.length} 组 / 位选手</span>
-          <div class="participant-shuffle-actions">
-           <button class="btn btn-amber btn-small" onclick="event.stopPropagation();shuffleParticipantProject('${esc(item.category)}')">🔀 随机打乱</button>
-           <button class="btn btn-small" onclick="event.stopPropagation();resetParticipantProjectOrder('${esc(item.category)}')">恢复顺序</button>
-          </div>
-         </div>
-        </div>
-        <div class="table-wrap">
-         <table>
-          <thead><tr><th class="participant-list-no">编号</th><th>组别</th><th>选手名字</th><th>操作</th></tr></thead>
-          <tbody>
-           ${item.participants.length
-            ? item.participants.map((p,index)=>`<tr><td class="participant-list-no">${index+1}</td><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${p.isPair?(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("&nbsp;&nbsp;&nbsp;"):esc(formatParticipantNameSpacing(p.displayName||p.name||""))}</td><td>${p.isPair?`<button class="btn btn-small" onclick="editPairEntry('${esc(item.category)}','${esc(p.pairId)}')">修改</button>`:`<button class="btn btn-small" onclick="editParticipant('${esc((p.members||[p])[0].id)}')">修改</button>`}</td></tr>`).join("")
-            : `<tr><td colspan="4" class="empty">目前没有参赛选手</td></tr>`
-           }
-          </tbody>
-         </table>
-        </div>
-       </div>
-      `).join("")}
-     </div>
-    </div>
-   `).join("")}
-  </div>
-
-  <div id="participantFormWrap"></div>
- </div>`;
+ <div class="card"><div class="list-section-head"><div><h2>👥 选手完整名单</h2><div class="section-desc">总览所有比赛项目及参与项目的选手</div></div>
+  <div class="participant-overview-actions"><div class="participant-overview-actions-main"><button class="btn btn-primary" onclick="importParticipants()">📥 导入名单</button><button class="btn" onclick="downloadParticipantTemplate()">📄 模版下载</button><button class="btn btn-success" onclick="openParticipantForm()">➕ 增加选手</button></div>
+   <div class="participant-overview-actions-secondary"><button class="btn" onclick="exportParticipantData()">📤 导出资料</button><button class="btn btn-danger" onclick="secureDeleteAllParticipants()">🗑️ 删除所有选手资料</button></div>
+   <input id="participantFile" type="file" accept=".xlsx,.xls,.csv,.txt" style="display:none" onchange="handleParticipantFile(this.files[0])">
+  </div></div>
+  <div class="participant-overview">${projectSections.map(group=>`<div class="participant-group-overview"><div class="participant-group-title">${esc(group.group)}</div><div class="participant-project-grid">
+   ${group.items.map(item=>{const teamProject=isTeamCompetition(item.category);return `<div class="participant-project-card participant-project-clickable" onclick="selectParticipantProject('${esc(item.category)}')">
+    <div class="participant-project-card-head"><div><h3>📋 ${esc(item.category)}</h3><span>${item.participants.length} ${teamProject?"支队伍":"组 / 位选手"}</span>
+     <div class="participant-shuffle-actions">${!teamProject?`<button class="btn btn-amber btn-small" onclick="event.stopPropagation();shuffleParticipantProject('${esc(item.category)}')">🔀 随机打乱</button><button class="btn btn-small" onclick="event.stopPropagation();resetParticipantProjectOrder('${esc(item.category)}')">恢复顺序</button>`:""}</div>
+    </div></div><div class="table-wrap"><table>
+     <thead><tr><th class="participant-list-no">编号</th>${teamProject?"<th>团体赛队名</th><th>队员人数</th>":"<th>组别</th><th>选手名字</th><th>操作</th>"}</tr></thead>
+     <tbody>${item.participants.length?item.participants.map((p,index)=>teamProject
+      ?`<tr><td class="participant-list-no">${index+1}</td><td><b>${esc(p.teamEntryName||p.name||"")}</b></td><td>${(p.members||[]).length} 位</td></tr>`
+      :`<tr><td class="participant-list-no">${index+1}</td><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${p.isPair?(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("&nbsp;&nbsp;&nbsp;"):esc(formatParticipantNameSpacing(p.displayName||p.name||""))}</td><td><button class="btn btn-small" onclick="event.stopPropagation();${p.isPair?`editPairEntry('${esc(item.category)}','${esc(p.pairId)}')`:`editParticipant('${esc((p.members||[p])[0].id)}')`}">修改</button></td></tr>`
+     ).join(""):`<tr><td colspan="${teamProject?3:4}" class="empty">目前没有${teamProject?"报名队伍":"参赛选手"}</td></tr>`}</tbody>
+    </table></div></div>`;}).join("")}
+  </div></div>`).join("")}</div><div id="participantFormWrap"></div></div>`;
 }
 
 function selectParticipantProject(category){
  state.activeParticipantCategory=category;
+ state.activeParticipantTeamName="";
  state.competition.category=category;
  save();
  showPage("participants");
 }
-
+function selectParticipantTeam(teamName){
+ state.activeParticipantTeamName=String(teamName||"");
+ save();
+ renderParticipants();
+}
+function backToParticipantTeamList(){
+ state.activeParticipantTeamName="";
+ save();
+ renderParticipants();
+}
 function showParticipantOverview(){
  state.activeParticipantCategory="";
+ state.activeParticipantTeamName="";
  save();
  renderParticipants();
 }
