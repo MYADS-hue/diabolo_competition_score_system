@@ -3083,7 +3083,7 @@ function renderParticipants(){
     <table>
      <thead><tr><th class="participant-list-no">编号</th>${isTeamPage?"<th>团体赛队名</th><th>队员人数</th><th>队员名字</th><th>操作</th>":"<th>组别</th><th>选手名字</th><th>操作</th>"}</tr></thead>
      <tbody>${list.length?list.map((p,index)=>isTeamPage
-      ?`<tr><td class="participant-list-no">${index+1}</td><td><b>${esc(p.teamEntryName||p.name||"")}</b></td><td>${(p.members||[]).length} 位</td><td>${(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("、")}</td><td><button class="btn btn-small btn-primary" onclick="selectParticipantTeam('${esc(p.teamEntryName||p.name||"")}')">编辑队员名字</button></td></tr>`
+      ?`<tr><td class="participant-list-no">${index+1}</td><td><button class="btn btn-link" type="button" onclick="selectParticipantTeam('${esc(p.teamEntryName||p.name||"")}')"><b>${esc(p.teamEntryName||p.name||"")}</b></button></td><td>${(p.members||[]).length} 位</td><td>${(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("、")}</td><td class="participant-row-actions"><button class="btn btn-small btn-primary" onclick="selectParticipantTeam('${esc(p.teamEntryName||p.name||"")}')">编辑</button><button class="btn btn-small btn-danger" onclick="deleteTeamEntry('${esc(active)}','${esc(p.teamEntryName||p.name||"")}')">删除</button></td></tr>`
       :`<tr><td class="participant-list-no">${index+1}</td><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${p.isPair?(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("&nbsp;&nbsp;&nbsp;"):esc(formatParticipantNameSpacing(p.displayName||p.name||""))}</td><td class="participant-row-actions"><button class="btn btn-small" onclick="${p.isPair?`editPairEntry('${esc(active)}','${esc(p.pairId)}')`:`editParticipant('${esc((p.members||[p])[0].id)}')`}">修改</button><button class="btn btn-small btn-danger" onclick="${p.isPair?`deletePairEntry('${esc(active)}','${esc(p.pairId)}')`:`deleteParticipant('${esc((p.members||[p])[0].id)}')`}">删除</button></td></tr>`
      ).join(""):`<tr><td colspan="${isTeamPage?5:4}" class="empty">${isTeamPage?"这个组别目前没有报名队伍":"这个项目目前没有参赛选手"}</td></tr>`}</tbody>
     </table>
@@ -3119,6 +3119,25 @@ function selectParticipantProject(category){
  state.competition.category=category;
  save();
  showPage("participants");
+}
+function deleteTeamEntry(category,teamName){
+ const team=String(teamName||"").trim();
+ if(!team)return;
+ const entry=getCompetitionEntries(category).find(e=>String(e.teamEntryName||e.name||"").trim()===team);
+ if(!entry||!entry.members?.length)return;
+ const names=entry.members.map(p=>p.name||"").join("、");
+ if(!confirm(`确定从「${category}」删除团体赛队伍「${team}」吗？\\n\\n队员：${names}\\n\\n只会取消这支队伍在此团体赛组别的报名，不会删除队员个人资料及其他比赛项目。`))return;
+ const ids=new Set(entry.members.map(p=>p.id));
+ state.participants=state.participants.map(p=>{
+  if(!ids.has(p.id))return p;
+  if(p.teamCategory===category)p.teamCategory="";
+  if(Array.isArray(p.categories))p.categories=p.categories.filter(c=>c!==category);
+  return p;
+ }).filter(p=>p.personalCategory||p.doubleCategory||p.teamCategory||p.challengeCategory||(p.categories||[]).length||p.name||p.team||p.phone);
+ state.scores=(state.scores||[]).filter(x=>!ids.has(x.p)||x.category!==category);
+ state.deductions=(state.deductions||[]).filter(x=>!ids.has(x.p)||x.category!==category);
+ state.activeParticipantTeamName="";
+ save();renderParticipants();
 }
 function selectParticipantTeam(teamName){
  state.activeParticipantTeamName=String(teamName||"");
