@@ -1063,10 +1063,10 @@ html,body,button,input,select,textarea,table{
 
 /* v120.22：制作顺序图改为左侧编辑、右侧预览；窄屏改为上下排列 */
 
-/* v120.52：团体赛总览保留整行背景宽度，编号与队名靠近排列 */
+/* v120.53：团体赛总览内容组居中，整行背景维持全宽 */
 .participant-project-card .table-wrap table.team-overview-table{
   width:100%!important;
-  min-width:0!important;
+  min-width:320px!important;
   max-width:100%!important;
   table-layout:fixed!important;
   margin:0!important;
@@ -1077,22 +1077,31 @@ html,body,button,input,select,textarea,table{
   padding:10px 12px!important;
   white-space:nowrap!important;
 }
-.participant-project-card .table-wrap table.team-overview-table th:first-child,
-.participant-project-card .table-wrap table.team-overview-table td:first-child{
+.participant-project-card .table-wrap table.team-overview-table .team-overview-fill{
+  width:calc(50% - 151px)!important;
+  min-width:0!important;
+  padding:0!important;
+}
+.participant-project-card .table-wrap table.team-overview-table th:nth-child(2),
+.participant-project-card .table-wrap table.team-overview-table td:nth-child(2){
   width:72px!important;
   min-width:72px!important;
   text-align:center!important;
 }
-.participant-project-card .table-wrap table.team-overview-table th:nth-child(2),
-.participant-project-card .table-wrap table.team-overview-table td:nth-child(2){
+.participant-project-card .table-wrap table.team-overview-table th:nth-child(3),
+.participant-project-card .table-wrap table.team-overview-table td:nth-child(3){
   width:230px!important;
   min-width:230px!important;
   text-align:left!important;
   padding-left:12px!important;
 }
-.participant-project-card .table-wrap table.team-overview-table .team-overview-fill{
-  width:auto!important;
-  min-width:0!important;
+@media(max-width:420px){
+ .participant-project-card .table-wrap table.team-overview-table{
+   min-width:320px!important;
+ }
+ .participant-project-card .table-wrap table.team-overview-table .team-overview-fill{
+   width:calc(50% - 151px)!important;
+ }
 }
 
 </style>
@@ -3143,9 +3152,9 @@ function renderParticipants(){
     <div class="participant-project-card-head"><div><h3>📋 ${esc(item.category)}</h3><span>${item.participants.length} ${teamProject?"支队伍":"组 / 位选手"}</span>
      <div class="participant-shuffle-actions">${!teamProject?`<button class="btn btn-amber btn-small" onclick="event.stopPropagation();shuffleParticipantProject('${esc(item.category)}')">🔀 随机打乱</button><button class="btn btn-small" onclick="event.stopPropagation();resetParticipantProjectOrder('${esc(item.category)}')">恢复顺序</button>`:""}</div>
     </div></div><div class="table-wrap"><table class="${teamProject?"team-overview-table":""}">
-     <thead><tr><th class="participant-list-no">编号</th>${teamProject?"<th>团体赛队名</th><th class='team-overview-fill'></th>":"<th>组别</th><th>选手名字</th>"}</tr></thead>
+     <thead><tr>${teamProject?"<th class='team-overview-fill'></th>":""}<th class="participant-list-no">编号</th>${teamProject?"<th>团体赛队名</th><th class='team-overview-fill'></th>":"<th>组别</th><th>选手名字</th>"}</tr></thead>
      <tbody>${item.participants.length?item.participants.map((p,index)=>teamProject
-      ?`<tr><td class="participant-list-no">${index+1}</td><td><b>${esc(p.teamEntryName||p.name||"")}</b></td><td class="team-overview-fill"></td></tr>`
+      ?`<tr><td class="team-overview-fill"></td><td class="participant-list-no">${index+1}</td><td><b>${esc(p.teamEntryName||p.name||"")}</b></td><td class="team-overview-fill"></td></tr>`
       :`<tr><td class="participant-list-no">${index+1}</td><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${p.isPair?(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("&nbsp;&nbsp;&nbsp;"):esc(formatParticipantNameSpacing(p.displayName||p.name||""))}</td></tr>`
      ).join(""):`<tr><td colspan="${teamProject?3:4}" class="empty">目前没有${teamProject?"报名队伍":"参赛选手"}</td></tr>`}</tbody>
     </table></div></div>`;}).join("")}
