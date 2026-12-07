@@ -1062,6 +1062,39 @@ html,body,button,input,select,textarea,table{
 @media(max-width:760px){.poster-order-status{flex-direction:column}}
 
 /* v120.22：制作顺序图改为左侧编辑、右侧预览；窄屏改为上下排列 */
+
+/* v120.52：团体赛总览保留整行背景宽度，编号与队名靠近排列 */
+.participant-project-card .table-wrap table.team-overview-table{
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  table-layout:fixed!important;
+  margin:0!important;
+  border-collapse:collapse!important;
+}
+.participant-project-card .table-wrap table.team-overview-table th,
+.participant-project-card .table-wrap table.team-overview-table td{
+  padding:10px 12px!important;
+  white-space:nowrap!important;
+}
+.participant-project-card .table-wrap table.team-overview-table th:first-child,
+.participant-project-card .table-wrap table.team-overview-table td:first-child{
+  width:72px!important;
+  min-width:72px!important;
+  text-align:center!important;
+}
+.participant-project-card .table-wrap table.team-overview-table th:nth-child(2),
+.participant-project-card .table-wrap table.team-overview-table td:nth-child(2){
+  width:230px!important;
+  min-width:230px!important;
+  text-align:left!important;
+  padding-left:12px!important;
+}
+.participant-project-card .table-wrap table.team-overview-table .team-overview-fill{
+  width:auto!important;
+  min-width:0!important;
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -1070,70 +1103,6 @@ html,body,button,input,select,textarea,table{
 .ai-order-range-field{position:relative}
 .ai-order-default-marker{position:absolute;left:var(--default-position);top:43px;height:17px;width:2px;background:#9b6b2e;border-radius:2px;transform:translateX(-50%);z-index:3;pointer-events:none;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
 .ai-order-default-marker-label{position:absolute;left:var(--default-position);top:59px;transform:translateX(-50%);font-size:10px;color:#8a642e;white-space:nowrap;pointer-events:none}
-
-/* v120.51：团体赛总览采用柔和底色与适中表格宽度 */
-.participant-project-card .table-wrap table.team-overview-table{
-  display:table!important;
-  width:min(68%,420px)!important;
-  min-width:320px!important;
-  max-width:100%!important;
-  table-layout:auto!important;
-  margin:0 auto!important;
-  border-collapse:separate!important;
-  border-spacing:0!important;
-  overflow:hidden!important;
-  border:1px solid #eee4d5!important;
-  border-radius:10px!important;
-  background:#fffdf9!important;
-}
-.participant-project-card .table-wrap table.team-overview-table thead,
-.participant-project-card .table-wrap table.team-overview-table tbody,
-.participant-project-card .table-wrap table.team-overview-table tr{
-  width:auto!important;
-}
-.participant-project-card .table-wrap table.team-overview-table th,
-.participant-project-card .table-wrap table.team-overview-table td{
-  width:auto!important;
-  min-width:0!important;
-  padding:11px 16px!important;
-  white-space:nowrap!important;
-  overflow-wrap:normal!important;
-  word-break:normal!important;
-  border-bottom:1px solid #eee8de!important;
-}
-.participant-project-card .table-wrap table.team-overview-table th{
-  background:#fbf6ee!important;
-  color:#80602e!important;
-  font-weight:600!important;
-  text-align:center!important;
-}
-.participant-project-card .table-wrap table.team-overview-table td{
-  background:#fffdf9!important;
-  color:#493b2b!important;
-}
-.participant-project-card .table-wrap table.team-overview-table tbody tr:last-child td{
-  border-bottom:0!important;
-}
-.participant-project-card .table-wrap table.team-overview-table th:first-child,
-.participant-project-card .table-wrap table.team-overview-table td:first-child{
-  width:68px!important;
-  min-width:68px!important;
-  text-align:center!important;
-  padding-left:12px!important;
-  padding-right:10px!important;
-}
-.participant-project-card .table-wrap table.team-overview-table th:nth-child(2),
-.participant-project-card .table-wrap table.team-overview-table td:nth-child(2){
-  min-width:190px!important;
-  padding-left:14px!important;
-  text-align:left!important;
-}
-@media(max-width:700px){
- .participant-project-card .table-wrap table.team-overview-table{
-   width:100%!important;
-   min-width:0!important;
- }
-}
 
 </style></head>
 <body>
@@ -3174,9 +3143,9 @@ function renderParticipants(){
     <div class="participant-project-card-head"><div><h3>📋 ${esc(item.category)}</h3><span>${item.participants.length} ${teamProject?"支队伍":"组 / 位选手"}</span>
      <div class="participant-shuffle-actions">${!teamProject?`<button class="btn btn-amber btn-small" onclick="event.stopPropagation();shuffleParticipantProject('${esc(item.category)}')">🔀 随机打乱</button><button class="btn btn-small" onclick="event.stopPropagation();resetParticipantProjectOrder('${esc(item.category)}')">恢复顺序</button>`:""}</div>
     </div></div><div class="table-wrap"><table class="${teamProject?"team-overview-table":""}">
-     <thead><tr><th class="participant-list-no">编号</th>${teamProject?"<th>团体赛队名</th>":"<th>组别</th><th>选手名字</th>"}</tr></thead>
+     <thead><tr><th class="participant-list-no">编号</th>${teamProject?"<th>团体赛队名</th><th class='team-overview-fill'></th>":"<th>组别</th><th>选手名字</th>"}</tr></thead>
      <tbody>${item.participants.length?item.participants.map((p,index)=>teamProject
-      ?`<tr><td class="participant-list-no">${index+1}</td><td><b>${esc(p.teamEntryName||p.name||"")}</b></td></tr>`
+      ?`<tr><td class="participant-list-no">${index+1}</td><td><b>${esc(p.teamEntryName||p.name||"")}</b></td><td class="team-overview-fill"></td></tr>`
       :`<tr><td class="participant-list-no">${index+1}</td><td>${esc(p.isPair?p.pairId:(p.team||""))}</td><td>${p.isPair?(p.members||[]).map(m=>esc(formatParticipantNameSpacing(m.name||""))).join("&nbsp;&nbsp;&nbsp;"):esc(formatParticipantNameSpacing(p.displayName||p.name||""))}</td></tr>`
      ).join(""):`<tr><td colspan="${teamProject?3:4}" class="empty">目前没有${teamProject?"报名队伍":"参赛选手"}</td></tr>`}</tbody>
     </table></div></div>`;}).join("")}
