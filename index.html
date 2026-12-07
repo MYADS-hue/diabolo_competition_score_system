@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>比赛评分系统 v120.55 OTP登录基础版</title>
+<title>比赛评分系统 v120.57</title>
 <style>
 :root{--navy:#101827;--navy2:#172235;--blue:#c96f12;--bg:#f5f7fb;--card:#fffdf9;--text:#3f2a18;--muted:#7b6a5a;--line:#eadbc9;--green:#198754;--red:#b42318;--amber:#c96f12;--cream:#fff5e9;--cream2:#fff0dc;--brown:#8a4b08;--brown2:#6f3b08}
 *{box-sizing:border-box} body{margin:0;font-family:Arial,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
@@ -1122,14 +1122,15 @@ html,body,button,input,select,textarea,table{
   <p id="authIntro">请使用管理员账号登录。</p>
   <div id="authAdminEmail" class="auth-email">bpdiaboloart@gmail.com</div>
   <div id="authLoginFields">
-   <label for="authEmail">工作人员 Email</label><input id="authEmail" type="email" autocomplete="email" placeholder="请输入已登记的 Email">
-   <button id="authSendOtpBtn" type="button">发送 6 位验证码</button>
-   <div id="authOtpFields" class="auth-hidden" style="margin-top:14px">
-    <label for="authOtpToken">Email 验证码</label><input id="authOtpToken" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="请输入邮件中的验证码">
-    <button id="authVerifyOtpBtn" type="button">验证并登录</button>
-   </div>
+   <label for="authPassword">登录密码</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="请输入密码">
+   <button id="authLoginBtn" type="button">登录系统</button>
+   <button id="authForgotBtn" class="secondary" type="button">忘记密码 / 收取重设邮件</button>
   </div>
-  <div id="authSetupFields" class="auth-hidden"></div>
+  <div id="authSetupFields" class="auth-hidden">
+   <label for="authNewPassword">设置管理员密码</label><input id="authNewPassword" type="password" autocomplete="new-password" placeholder="至少 8 个字符">
+   <label for="authConfirmPassword">再次输入密码</label><input id="authConfirmPassword" type="password" autocomplete="new-password" placeholder="确认密码">
+   <button id="authSetPasswordBtn" type="button">设置密码并进入系统</button>
+  </div>
   <div id="authMessage" class="auth-message" role="status"></div>
  </div>
 </div>
@@ -1151,7 +1152,6 @@ html,body,button,input,select,textarea,table{
     <button data-page="judgeOverview">📑 评审评分总览</button>
     <button data-page="results">🏆 最终成绩</button>
     <button data-page="aiDesign">🎨 AI 图片设计中心</button>
-    <button data-page="staffManagement">👤 工作人员管理</button>
   </div>
 </aside>
 <main class="main">
@@ -1231,235 +1231,61 @@ let page="home";
 const SUPABASE_CONFIG={url:"https://fdeerkaghtdekjrfsupx.supabase.co",anonKey:"sb_publishable_DvS1DeHj9DtyydLJNmLKsQ_jfgSky5B",table:"competition_state",rowId:1};
 const ADMIN_EMAIL="bpdiaboloart@gmail.com";
 let authReady=false;
-let currentStaffProfile=null;
-let pendingOtpEmail="";
-function authMessage(message,isError=true){
- const el=document.getElementById("authMessage");
- if(el){el.textContent=message||"";el.style.color=isError?"#b54736":"#18794e";}
-}
-function showAuthGate(mode="login",email=""){
+function authMessage(message,isError=true){const el=document.getElementById("authMessage");if(el){el.textContent=message||"";el.style.color=isError?"#b54736":"#18794e";}}
+function showAuthGate(mode="login",email=ADMIN_EMAIL){
  const gate=document.getElementById("authGate");if(!gate)return;
  gate.classList.remove("auth-hidden");
- document.getElementById("authAdminEmail").textContent=email||"工作人员 Email 登录";
+ document.getElementById("authAdminEmail").textContent=email||ADMIN_EMAIL;
  document.getElementById("authLoginFields").classList.toggle("auth-hidden",mode!=="login");
- document.getElementById("authSetupFields").classList.add("auth-hidden");
- document.getElementById("authIntro").textContent="请输入总控登记的 Email，收取 6 位验证码登录。";
- document.getElementById("authOtpFields").classList.add("auth-hidden");
+ document.getElementById("authSetupFields").classList.toggle("auth-hidden",mode!=="setup");
+ document.getElementById("authIntro").textContent=mode==="setup"?"管理员邀请已验证，请先设置登录密码。":"请使用管理员账号登录比赛评分系统。";
  authMessage("");
 }
 function hideAuthGate(){document.getElementById("authGate")?.classList.add("auth-hidden");}
-async function signOutSystem(){
- if(!confirm("确定退出比赛评分系统？"))return;
- await supabaseClient.auth.signOut();
- location.reload();
-}
-async function validateStaffSession(){
+async function signOutSystem(){if(!confirm("确定退出比赛评分系统？"))return;await supabaseClient.auth.signOut();location.reload();}
+async function finishAuth(){
  const {data:{session},error}=await supabaseClient.auth.getSession();
  if(error)throw error;
- if(!session?.user)return false;
-
- const {data:profile,error:profileError}=await supabaseClient
-  .from("staff_profiles")
-  .select("user_id,email,display_name,role,is_active")
-  .eq("user_id",session.user.id)
-  .maybeSingle();
-
- if(profileError)throw profileError;
- if(!profile || !profile.is_active){
-  await supabaseClient.auth.signOut();
-  showAuthGate("login");
-  authMessage("此 Email 尚未登记或账号已停用，请联系总控。");
-  return false;
- }
-
- currentStaffProfile=profile;
-
- // 当前版本仍把完整比赛资料放在 competition_state 单行 JSON。
- // 在各岗位独立数据表与 RLS 尚未完成前，绝不允许非总控读取整份比赛资料。
- if(profile.role!=="admin"){
-  const roleNames={judge:"评审",announcer:"播报员",deduction:"失误扣分"};
-  await supabaseClient.auth.signOut();
-  currentStaffProfile=null;
-  showAuthGate("login",profile.email);
-  authMessage(`身份验证成功：${roleNames[profile.role]||profile.role}。但该岗位的独立数据权限尚未完成，暂不开放进入，以免读取其他岗位及完整比赛资料。`);
-  return false;
- }
-
- hideAuthGate();
- return true;
+ if(session?.user?.email?.toLowerCase()===ADMIN_EMAIL){hideAuthGate();return true;}
+ if(session){await supabaseClient.auth.signOut();}
+ showAuthGate("login");return false;
 }
 async function setupAuthUI(){
- const ok=await validateStaffSession();
- if(!ok)showAuthGate("login");
+ const {data:{session},error}=await supabaseClient.auth.getSession();
+ if(error)throw error;
+ const user=session?.user;
+ if(user?.email?.toLowerCase()===ADMIN_EMAIL){
+   if(user.user_metadata?.password_setup_completed===true){
+     hideAuthGate();
+     return;
+   }
+   showAuthGate("setup",user.email);
+   document.getElementById("authIntro").textContent="管理员邀请已验证。请先设置登录密码。";
+   return;
+ }
+ if(session)await supabaseClient.auth.signOut();
+ showAuthGate("login");
 }
-document.getElementById("authSendOtpBtn").addEventListener("click",async()=>{
- const email=(document.getElementById("authEmail").value||"").trim().toLowerCase();
- if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
-  authMessage("请输入正确的 Email 地址。");return;
- }
- const btn=document.getElementById("authSendOtpBtn");
- btn.disabled=true;btn.textContent="发送中…";
- try{
-  // 不允许通过登录表单自动注册新用户，只能给已存在的 Auth 用户发送 OTP
-  const {error}=await supabaseClient.auth.signInWithOtp({
-   email,
-   options:{shouldCreateUser:false}
-  });
-  if(error)throw error;
-  pendingOtpEmail=email;
-  document.getElementById("authAdminEmail").textContent=email;
-  document.getElementById("authOtpFields").classList.remove("auth-hidden");
-  authMessage("验证码已发送，请检查收件箱及垃圾邮件。验证码有效期为 10 分钟。",false);
-  document.getElementById("authOtpToken").focus();
- }catch(e){
-  authMessage(e.message||"验证码发送失败，请确认 Email 已由总控登记。");
- }finally{
-  btn.disabled=false;btn.textContent="重新发送验证码";
- }
+document.getElementById("authLoginBtn").addEventListener("click",async()=>{
+ const password=document.getElementById("authPassword").value;
+ if(!password){authMessage("请输入登录密码。");return;}
+ const btn=document.getElementById("authLoginBtn");btn.disabled=true;btn.textContent="登录中…";
+ try{const {error}=await supabaseClient.auth.signInWithPassword({email:ADMIN_EMAIL,password});if(error)throw error;hideAuthGate();location.reload();}
+ catch(e){authMessage(e.message||"登录失败，请检查密码。");}
+ finally{btn.disabled=false;btn.textContent="登录系统";}
 });
-document.getElementById("authVerifyOtpBtn").addEventListener("click",async()=>{
- const token=(document.getElementById("authOtpToken").value||"").trim();
- if(!pendingOtpEmail){authMessage("请先发送验证码。");return;}
- if(!/^\d{6}$/.test(token)){authMessage("请输入 6 位数字验证码。");return;}
- const btn=document.getElementById("authVerifyOtpBtn");
- btn.disabled=true;btn.textContent="验证中…";
- try{
-  const {error}=await supabaseClient.auth.verifyOtp({
-   email:pendingOtpEmail,
-   token,
-   type:"email"
-  });
-  if(error)throw error;
-  const ok=await validateStaffSession();
-  if(ok)location.reload();
- }catch(e){
-  authMessage(e.message||"验证码错误或已过期，请重新发送。");
- }finally{
-  btn.disabled=false;btn.textContent="验证并登录";
- }
+document.getElementById("authSetPasswordBtn").addEventListener("click",async()=>{
+ const p=document.getElementById("authNewPassword").value,c=document.getElementById("authConfirmPassword").value;
+ if(p.length<8){authMessage("密码至少需要 8 个字符。");return;}if(p!==c){authMessage("两次输入的密码不一致。");return;}
+ const btn=document.getElementById("authSetPasswordBtn");btn.disabled=true;btn.textContent="设置中…";
+ try{const {data:{session}}=await supabaseClient.auth.getSession();if(!session)throw new Error("管理员验证会话已失效，请重新发送邀请邮件。");const {error}=await supabaseClient.auth.updateUser({password:p,data:{password_setup_completed:true}});if(error)throw error;hideAuthGate();alert("管理员密码设置成功！");location.reload();}
+ catch(e){authMessage(e.message||"密码设置失败。");}
+ finally{btn.disabled=false;btn.textContent="设置密码并进入系统";}
 });
-
-// ===== 总控：工作人员 Email / 岗位管理 =====
-async function callStaffAdmin(action,payload={}){
- if(!supabaseClient)throw new Error("Supabase 尚未连接，请重新登录。");
- const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
- if(sessionError)throw sessionError;
- if(!session?.access_token)throw new Error("登录状态已失效，请重新登录。");
- const response=await fetch(`${SUPABASE_CONFIG.url}/functions/v1/manage-staff`,{
-  method:"POST",
-  headers:{
-   "Content-Type":"application/json",
-   "Authorization":`Bearer ${session.access_token}`,
-   "apikey":SUPABASE_CONFIG.anonKey
-  },
-  body:JSON.stringify({action,...payload})
- });
- const result=await response.json().catch(()=>({}));
- if(!response.ok || result.error)throw new Error(result.error||result.message||`工作人员管理失败（HTTP ${response.status}）`);
- return result;
-}
-function staffRoleLabel(role){
- return ({admin:"总控",judge:"评审",announcer:"播报员",deduction:"失误扣分"})[role]||role||"未设置";
-}
-function renderStaffManagement(){
- pageTitle("工作人员管理");
- const content=document.getElementById("content");
- if(currentStaffProfile?.role!=="admin"){
-  content.innerHTML='<div class="card"><h3>没有管理权限</h3><p>此页面只开放给总控账号。</p></div>';return;
- }
- content.innerHTML=`
- <div class="card" style="margin-bottom:18px">
-  <h2 style="margin-top:0">新增工作人员</h2>
-  <p class="muted">登记后，工作人员可使用 Email 收取 6 位验证码登录；不需要设置密码。</p>
-  <div class="form-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">
-   <div><label>工作人员姓名</label><input id="staffNewName" type="text" placeholder="请输入姓名"></div>
-   <div><label>工作人员 Email</label><input id="staffNewEmail" type="email" placeholder="name@example.com"></div>
-   <div><label>岗位</label><select id="staffNewRole"><option value="judge">评审</option><option value="announcer">播报员</option><option value="deduction">失误扣分</option></select></div>
-  </div>
-  <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-   <button class="btn btn-primary" id="staffCreateBtn" type="button">新增工作人员</button>
-   <span id="staffCreateMessage" class="muted"></span>
-  </div>
- </div>
- <div class="card">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-   <h2 style="margin:0">工作人员名单</h2>
-   <button class="btn" id="staffRefreshBtn" type="button">🔄 重新载入</button>
-  </div>
-  <div id="staffListMessage" class="muted" style="margin:12px 0">正在载入工作人员…</div>
-  <div class="table-wrap"><table style="width:100%;min-width:720px">
-   <thead><tr><th>姓名</th><th>Email</th><th>岗位</th><th>状态</th><th>操作</th></tr></thead>
-   <tbody id="staffTableBody"></tbody>
-  </table></div>
- </div>`;
- document.getElementById("staffCreateBtn").addEventListener("click",createStaffFromForm);
- document.getElementById("staffRefreshBtn").addEventListener("click",loadStaffList);
- loadStaffList();
-}
-async function createStaffFromForm(){
- const name=(document.getElementById("staffNewName").value||"").trim();
- const email=(document.getElementById("staffNewEmail").value||"").trim().toLowerCase();
- const role=document.getElementById("staffNewRole").value;
- const msg=document.getElementById("staffCreateMessage");
- const btn=document.getElementById("staffCreateBtn");
- if(!name){msg.textContent="请填写工作人员姓名。";return;}
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){msg.textContent="请填写正确的 Email。";return;}
- btn.disabled=true;msg.textContent="正在新增…";
- try{
-  await callStaffAdmin("invite",{email,display_name:name,role,is_active:true});
-  msg.textContent="已提交新增。请确认 Edge Function 已成功建立 Auth 用户及工作人员资料。";
-  document.getElementById("staffNewName").value="";
-  document.getElementById("staffNewEmail").value="";
-  await loadStaffList();
- }catch(e){msg.textContent=`新增失败：${e.message}`;}
- finally{btn.disabled=false;}
-}
-async function loadStaffList(){
- const message=document.getElementById("staffListMessage");
- const body=document.getElementById("staffTableBody");
- if(!message||!body)return;
- message.textContent="正在载入…";body.innerHTML="";
- try{
-  const result=await callStaffAdmin("list");
-  const rows=Array.isArray(result.staff)?result.staff:(Array.isArray(result.data)?result.data:[]);
-  if(!rows.length){message.textContent="目前没有工作人员资料。";return;}
-  message.textContent=`共 ${rows.length} 个账号`;
-  body.innerHTML=rows.map(staff=>`<tr>
-   <td><input data-staff-name="${esc(staff.user_id)}" value="${esc(staff.display_name||"")}" style="min-width:110px;width:100%"></td>
-   <td><input data-staff-email="${esc(staff.user_id)}" type="email" value="${esc(staff.email||"")}" style="min-width:190px;width:100%"></td>
-   <td><select data-staff-role="${esc(staff.user_id)}">
-    <option value="judge" ${staff.role==="judge"?"selected":""}>评审</option>
-    <option value="announcer" ${staff.role==="announcer"?"selected":""}>播报员</option>
-    <option value="deduction" ${staff.role==="deduction"?"selected":""}>失误扣分</option>
-    <option value="admin" ${staff.role==="admin"?"selected":""}>总控</option>
-   </select></td>
-   <td>${staff.is_active?'<span style="color:#16803c;font-weight:700">启用</span>':'<span style="color:#b54736;font-weight:700">停用</span>'}</td>
-   <td style="white-space:nowrap">
-    <button class="btn btn-small" type="button" onclick="saveStaffRow('${esc(staff.user_id)}')">保存</button>
-    <button class="btn btn-small" type="button" onclick="toggleStaffActive('${esc(staff.user_id)}',${staff.is_active?'false':'true'})">${staff.is_active?'停用':'启用'}</button>
-   </td>
-  </tr>`).join("");
- }catch(e){message.textContent=`载入失败：${e.message}`;}
-}
-async function saveStaffRow(userId){
- const name=document.querySelector(`[data-staff-name="${CSS.escape(userId)}"]`)?.value.trim()||"";
- const email=document.querySelector(`[data-staff-email="${CSS.escape(userId)}"]`)?.value.trim().toLowerCase()||"";
- const role=document.querySelector(`[data-staff-role="${CSS.escape(userId)}"]`)?.value||"";
- if(!name){alert("姓名不可空白。");return;}
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){alert("Email 格式不正确。");return;}
- try{
-  await callStaffAdmin("update",{user_id:userId,email,display_name:name,role});
-  alert("工作人员资料已更新。若更改 Email，工作人员可能需要先完成新 Email 验证。");
-  await loadStaffList();
- }catch(e){alert(`更新失败：${e.message}`);}
-}
-async function toggleStaffActive(userId,isActive){
- if(!confirm(isActive?"确定启用这个工作人员账号？":"确定停用这个工作人员账号？"))return;
- try{
-  await callStaffAdmin("update",{user_id:userId,is_active:isActive});
-  await loadStaffList();
- }catch(e){alert(`状态更新失败：${e.message}`);}
-}
+document.getElementById("authForgotBtn").addEventListener("click",async()=>{
+ try{const {error}=await supabaseClient.auth.resetPasswordForEmail(ADMIN_EMAIL,{redirectTo:location.origin+location.pathname});if(error)throw error;authMessage("密码重设邮件已发送，请检查收件箱。",false);}
+ catch(e){authMessage(e.message||"无法发送重设邮件。");}
+});
 
 function setSyncStatus(text,kind=""){const el=document.getElementById("syncStatusText");const dot=document.getElementById("syncDot");if(el)el.textContent=text;if(dot)dot.className="sync-dot "+kind;}
 function save(){
@@ -4861,11 +4687,10 @@ function confirmLeaveUnsaved(){
  return leave;
 }
 function showPage(nextPage){
- if(nextPage==="staffManagement" && currentStaffProfile?.role!=="admin"){alert("只有总控可以管理工作人员。");return;}
  if(!bypassUnsavedGuard && nextPage!==page && !confirmLeaveUnsaved())return;
  page=nextPage;
  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
- ({home:renderHome,competition:renderCompetition,participants:renderParticipants,music:renderMusicManagement,stageControl:renderStageControl,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults,aiDesign:renderAIDesign,staffManagement:renderStaffManagement}[page]||renderHome)();
+ ({home:renderHome,competition:renderCompetition,participants:renderParticipants,music:renderMusicManagement,stageControl:renderStageControl,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults,aiDesign:renderAIDesign}[page]||renderHome)();
 }
 function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
@@ -5002,7 +4827,7 @@ if(INITIAL_PAGE==="scoring"){
   if(!window.supabase?.createClient)throw new Error("Supabase SDK 未加载");
   if(!supabaseClient)supabaseClient=window.supabase.createClient(SUPABASE_CONFIG.url,SUPABASE_CONFIG.anonKey);
   await setupAuthUI();
-  // 身份须由 Supabase Auth + staff_profiles 验证；非总控暂不读取整份 competition_state，待岗位独立数据表/RLS 完成后开放。
+  // Auth gate is client-side at this stage. Database RLS must also be tightened before production use.
   initCloudSync();
  }catch(e){console.error("Authentication initialization failed",e);showAuthGate("login");authMessage("无法连接 Supabase 身份验证："+(e.message||"未知错误"));}
 })();
