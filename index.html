@@ -2280,6 +2280,11 @@ function renderCompetition(){
    </div>`).join("")}
  </div>
  <div class="actions"><button class="btn btn-primary" type="button" onclick="saveCompetitionProjects()">保存比赛项目</button></div>
+ <div class="card" style="margin-top:18px"><h2>🏅 各项目奖项名称与数量设置</h2>
+ <p class="muted">每个比赛项目可以独立设置奖项名称及获奖数量。例如：金奖 3 名、银奖 5 名、铜奖 8 名；也可以设置第一名、第二名、第三名。数量填写 0 代表该奖项暂不颁发。设置保存后可供后续证书整理及打印使用。</p>
+ <div id="projectAwardSettings">${renderProjectAwardSettings()}</div>
+ <div class="actions"><button class="btn btn-primary" type="button" onclick="saveProjectAwardSettings()">保存所有项目奖项设置</button></div>
+ </div>
  <div class="criteria-editor-grid">
   ${renderCriteriaEditorSection("personal","个人舞台赛")}
   ${renderCriteriaEditorSection("pairTeam","双人舞台赛")}
@@ -2336,6 +2341,68 @@ function saveCompetitionProjects(){
  alert("比赛项目已保存，首页及相关页面已更新。");
 }
 
+function defaultProjectAwards(){
+ return [{name:"金奖",quantity:0},{name:"银奖",quantity:0},{name:"铜奖",quantity:0}];
+}
+function projectAwardsFor(project){
+ const saved=state.projectAwards?.[project];
+ return Array.isArray(saved)&&saved.length?saved:defaultProjectAwards();
+}
+function renderProjectAwardSettings(){
+ return (competitionGroups||[]).map((group,gi)=>`
+ <div class="card" style="margin:14px 0;padding:14px">
+  <h3>${esc(group.name)}</h3>
+  ${(group.items||[]).map((project,pi)=>`
+   <div class="project-award-editor" data-project="${esc(project)}" style="border:1px solid var(--border,#ddd);border-radius:10px;padding:12px;margin:10px 0">
+    <h4 style="margin:0 0 10px">${esc(project)}</h4>
+    <div class="project-award-rows">
+     ${projectAwardsFor(project).map((award,ai)=>`<div class="project-award-row" style="display:grid;grid-template-columns:minmax(160px,1fr) 130px auto;gap:10px;align-items:center;margin:7px 0">
+      <div><label>奖项名称</label><input class="project-award-name" maxlength="30" value="${esc(award.name||"")}" placeholder="例如：金奖 / 第一名" style="width:100%"></div>
+      <div><label>获奖数量</label><input class="project-award-quantity" type="number" min="0" max="999" step="1" value="${Math.max(0,Math.floor(Number(award.quantity)||0))}" style="width:100%"></div>
+      <button class="btn btn-danger" type="button" onclick="removeProjectAwardRow(this)">删除</button>
+     </div>`).join("")}
+    </div>
+    <button class="btn" type="button" onclick="addProjectAwardRow(this)">＋ 增加奖项</button>
+   </div>`).join("")}
+ </div>`).join("");
+}
+function addProjectAwardRow(button){
+ const editor=button.closest(".project-award-editor");
+ const rows=editor?.querySelector(".project-award-rows");if(!rows)return;
+ const row=document.createElement("div");row.className="project-award-row";
+ row.style.cssText="display:grid;grid-template-columns:minmax(160px,1fr) 130px auto;gap:10px;align-items:center;margin:7px 0";
+ row.innerHTML=`<div><label>奖项名称</label><input class="project-award-name" maxlength="30" placeholder="例如：金奖 / 第一名" style="width:100%"></div><div><label>获奖数量</label><input class="project-award-quantity" type="number" min="0" max="999" step="1" value="0" style="width:100%"></div><button class="btn btn-danger" type="button" onclick="removeProjectAwardRow(this)">删除</button>`;
+ rows.appendChild(row);
+ row.querySelector("input")?.focus();
+}
+function removeProjectAwardRow(button){
+ const rows=button.closest(".project-award-rows");
+ if(!rows)return;
+ if(rows.querySelectorAll(".project-award-row").length<=1){alert("每个项目至少保留一个奖项设置");return;}
+ button.closest(".project-award-row")?.remove();
+}
+function saveProjectAwardSettings(){
+ const next={...(state.projectAwards||{})};
+ const editors=[...document.querySelectorAll("#projectAwardSettings .project-award-editor")];
+ for(const editor of editors){
+  const project=editor.dataset.project;
+  const rows=[...editor.querySelectorAll(".project-award-row")];
+  const awards=[];
+  for(let i=0;i<rows.length;i++){
+   const name=rows[i].querySelector(".project-award-name")?.value.trim()||"";
+   const raw=rows[i].querySelector(".project-award-quantity")?.value;
+   const quantity=Number(raw);
+   if(!name){alert(`${project}：第 ${i+1} 个奖项名称不能为空`);return;}
+   if(!Number.isInteger(quantity)||quantity<0||quantity>999){alert(`${project}：${name}的数量必须是 0 至 999 的整数`);return;}
+   awards.push({name,quantity});
+  }
+  if(new Set(awards.map(a=>a.name)).size!==awards.length){alert(`${project}有重复的奖项名称，请检查`);return;}
+  next[project]=awards;
+ }
+ state.projectAwards=next;
+ save();clearFormDirty();
+ alert("各比赛项目的奖项名称及数量已保存，可供证书整理功能读取。");
+}
 function criteriaEditorId(group){return `${group}CriteriaRows`;}
 function criteriaArrayForEditor(group){
  return group==="personal"?state.competition.personalCriteria:
@@ -4954,32 +5021,52 @@ function toggleLeaderboardRank(){
  state.leaderboardSettings.hideRank=!state.leaderboardSettings.hideRank;
  save();renderLeaderboard();
 }
+function awardsForProjectRanks(category){
+ const awards=projectAwardsFor(category);
+ let cursor=1;
+ return awards.map(award=>{
+  const quantity=Math.max(0,Math.floor(Number(award.quantity)||0));
+  const item={name:String(award.name||""),quantity,startRank:cursor,endRank:cursor+quantity-1};
+  cursor+=quantity;
+  return item;
+ }).filter(x=>x.quantity>0);
+}
+function awardForProjectPosition(category,position){
+ return awardsForProjectRanks(category).find(a=>position>=a.startRank&&position<=a.endRank)||null;
+}
+function certificateRowsForProject(category){
+ return leaderboardRows(category).map((row,index)=>{
+  const award=awardForProjectPosition(category,index+1);
+  return {...row,awardName:award?.name||"",awardPosition:index+1};
+ }).filter(row=>row.awardName);
+}
 function renderCertificates(){
  pageTitle("证书整理打印");
  const cats=competitionGroups.flatMap(g=>g.items).filter(c=>isCompetitionCategoryEnabled(c));
  const selected=state.activeCertificateCategory||cats[0]||"";
  state.activeCertificateCategory=selected;
- const rows=selected?leaderboardRows(selected):[];
+ const rows=selected?certificateRowsForProject(selected):[];
  const settings=state.certificateSettings||{};
  const title=settings.title||"获奖证书";
  const issuer=settings.issuer||state.competition.name||"赛事主办单位";
+ const awards=selected?awardsForProjectRanks(selected):[];
  document.getElementById("content").innerHTML=`
- <div class="card"><h2>🎖️ 证书整理与打印</h2><p class="muted">先选择比赛项目，系统会依据最终成绩自动整理获奖名单。可修改证书标题、主办单位及获奖名次，再打印或另存为 PDF。</p>
+ <div class="card"><h2>🎖️ 证书整理与打印</h2><p class="muted">证书奖项直接对应「赛事管理」中该项目的奖项名称及数量。系统依最终成绩排名顺序分配奖项；每个奖项按设置数量依次对应排名，不再使用独立的前几名范围覆盖奖项。</p>
  <div class="row">
   <div class="field"><label>比赛项目</label><select onchange="state.activeCertificateCategory=this.value;save();renderCertificates()">${cats.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
   <div class="field"><label>证书标题</label><input id="certificateTitle" value="${esc(title)}" onchange="saveCertificateSettings()"></div>
   <div class="field"><label>颁发单位</label><input id="certificateIssuer" value="${esc(issuer)}" onchange="saveCertificateSettings()"></div>
  </div>
  <div class="row" style="margin-top:12px">
-  <div class="field"><label>获奖名次范围</label><select id="certificateMaxRank" onchange="saveCertificateSettings()">${[1,2,3,4,5,6,10,99].map(n=>`<option value="${n}" ${Number(settings.maxRank||3)===n?"selected":""}>${n===99?"全部有成绩选手":`前 ${n} 名`}</option>`).join("")}</select></div>
   <div class="field"><label>证书纸张</label><select id="certificateOrientation" onchange="saveCertificateSettings()"><option value="landscape" ${(settings.orientation||"landscape")==="landscape"?"selected":""}>横向</option><option value="portrait" ${settings.orientation==="portrait"?"selected":""}>直向</option></select></div>
  </div>
+ <div class="notice" style="margin-top:12px"><strong>本项目奖项分配</strong><div style="margin-top:6px">${awards.map(a=>`<span style="display:inline-block;margin:4px 8px 4px 0;padding:5px 10px;border-radius:8px;background:var(--soft-bg,#f5eadb)">${esc(a.name)}：第 ${a.startRank}–${a.endRank} 名（${a.quantity} 名）</span>`).join("")||"尚未设置奖项数量。请先到「赛事管理 → 各项目奖项名称与数量设置」进行设置。"}</div></div>
  <div class="actions"><button class="btn btn-primary" onclick="printCertificates()">🖨️ 打印／保存 PDF</button><button class="btn btn-secondary" onclick="selectAllCertificates(true)">全选证书</button><button class="btn btn-secondary" onclick="selectAllCertificates(false)">取消全选</button></div>
  </div>
- <div class="card"><h2>证书名单（可勾选需要打印的选手）</h2><table><thead><tr><th>打印</th><th>名次</th><th>选手／队伍</th></tr></thead><tbody>
- ${rows.filter(r=>r.rank<=Number(settings.maxRank||3)).map(r=>`<tr><td><input type="checkbox" class="certificate-select" value="${esc(r.pid)}" checked></td><td>${r.rank}</td><td>${esc(r.name)}</td></tr>`).join("")||'<tr><td colspan="3" class="empty">目前没有可制作证书的成绩</td></tr>'}
+ <div class="card"><h2>证书名单（可勾选需要打印的选手）</h2><table><thead><tr><th>打印</th><th>排名</th><th>奖项</th><th>选手／队伍</th></tr></thead><tbody>
+ ${rows.map(r=>`<tr><td><input type="checkbox" class="certificate-select" value="${esc(r.pid)}" checked></td><td>${r.rank}</td><td>${esc(r.awardName)}</td><td>${esc(r.name)}</td></tr>`).join("")||'<tr><td colspan="4" class="empty">目前没有可制作证书的成绩，或尚未设置奖项数量。</td></tr>'}
  </tbody></table></div>
- <div class="certificate-preview-note muted">证书版面为初始模板，后续可再调整校徽／Logo、签名、背景、边框、证书编号及文字内容。</div>`;
+ <div class="certificate-preview-note muted">奖项名称会自动印在证书上；证书背景、Logo、签名及编号可在后续继续调整。</div>`;
 }
 function saveCertificateSettings(){
  state.certificateSettings=state.certificateSettings||{};
@@ -4994,12 +5081,11 @@ function printCertificates(){
  saveCertificateSettings();
  const selectedIds=[...document.querySelectorAll(".certificate-select:checked")].map(x=>x.value);
  const category=state.activeCertificateCategory;
- const rows=leaderboardRows(category).filter(r=>selectedIds.includes(r.pid));
- if(!rows.length){alert("请至少选择一位选手打印证书。");return;}
+ const rows=certificateRowsForProject(category).filter(r=>selectedIds.includes(r.pid));
+ if(!rows.length){alert("请先设置该项目的奖项名称及数量，并至少选择一位获奖选手打印证书。");return;}
  const settings=state.certificateSettings||{};
- const maxRank=Number(settings.maxRank||3);
  const orientation=settings.orientation||"landscape";
- const html=rows.filter(r=>r.rank<=maxRank).map(r=>`<section class="certificate-page"><div class="certificate-frame"><div class="certificate-kicker">${esc(settings.issuer||state.competition.name||"赛事主办单位")}</div><h1>${esc(settings.title||"获奖证书")}</h1><div class="certificate-subtitle">兹证明</div><div class="certificate-name">${esc(r.name)}</div><div class="certificate-body">在「${esc(category)}」中表现优异，荣获</div><div class="certificate-rank">第 ${r.rank} 名</div><div class="certificate-footer"><span>${esc(state.competition.name||"")}</span><span>主办单位　________________</span></div></div></section>`).join("");
+ const html=rows.map(r=>`<section class="certificate-page"><div class="certificate-frame"><div class="certificate-kicker">${esc(settings.issuer||state.competition.name||"赛事主办单位")}</div><h1>${esc(settings.title||"获奖证书")}</h1><div class="certificate-subtitle">兹证明</div><div class="certificate-name">${esc(r.name)}</div><div class="certificate-body">在「${esc(category)}」中表现优异，荣获</div><div class="certificate-rank">${esc(r.awardName)}</div><div class="certificate-footer"><span>${esc(state.competition.name||"")}</span><span>主办单位　________________</span></div></div></section>`).join("");
  const w=window.open("","_blank");
  if(!w){alert("浏览器阻止了打印窗口，请允许此网站开启弹出窗口后重试。");return;}
  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>证书打印</title><style>@page{size:A4 ${orientation};margin:10mm}*{box-sizing:border-box}body{margin:0;font-family:"Microsoft JhengHei",serif;color:#523719}.certificate-page{height:190mm;display:flex;align-items:center;justify-content:center;page-break-after:always}.certificate-frame{width:100%;height:100%;border:7px double #b58a42;padding:22mm 18mm;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fffdf6}.certificate-kicker{font-size:18px;letter-spacing:4px}.certificate-frame h1{font-size:42px;letter-spacing:12px;margin:14mm 0 8mm}.certificate-subtitle{font-size:20px}.certificate-name{font-size:34px;font-weight:bold;border-bottom:1px solid #b58a42;padding:8mm 20mm;margin:5mm 0}.certificate-body{font-size:20px;line-height:1.8}.certificate-rank{font-size:34px;font-weight:bold;color:#9a6a21;margin-top:8mm}.certificate-footer{width:100%;display:flex;justify-content:space-between;margin-top:18mm;font-size:14px}</style></head><body>${html}<script>window.onload=()=>window.print()<\/script></body></html>`);
