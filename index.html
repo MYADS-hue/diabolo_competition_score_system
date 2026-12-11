@@ -2281,9 +2281,15 @@ function renderCompetition(){
  </div>
  <div class="actions"><button class="btn btn-primary" type="button" onclick="saveCompetitionProjects()">保存比赛项目</button></div>
  <div class="card" style="margin-top:18px"><h2>🏅 各项目奖项名称与数量设置</h2>
- <p class="muted">每个比赛项目可以独立设置奖项名称及获奖数量。例如：金奖 3 名、银奖 5 名、铜奖 8 名；也可以设置第一名、第二名、第三名。数量填写 0 代表该奖项暂不颁发。设置保存后可供后续证书整理及打印使用。</p>
- <div id="projectAwardSettings">${renderProjectAwardSettings()}</div>
- <div class="actions"><button class="btn btn-primary" type="button" onclick="saveProjectAwardSettings()">保存所有项目奖项设置</button></div>
+ <p class="muted">先选择需要设置的比赛项目，再点击「显示奖项设置」。其他项目的设置会收起，避免页面过长。</p>
+ <div class="row" style="align-items:end">
+  <div class="field" style="flex:1"><label>指定比赛项目</label><select id="awardProjectSelect" onchange="hideProjectAwardEditor()">
+   <option value="">请选择比赛项目</option>
+   ${(competitionGroups||[]).flatMap(g=>g.items||[]).map(project=>`<option value="${esc(project)}">${esc(project)}</option>`).join("")}
+  </select></div>
+  <div class="field" style="flex:0 0 auto"><button class="btn btn-primary" type="button" onclick="showProjectAwardEditor()">显示奖项设置</button></div>
+ </div>
+ <div id="projectAwardSettings" style="display:none"></div>
  </div>
  <div class="criteria-editor-grid">
   ${renderCriteriaEditorSection("personal","个人舞台赛")}
@@ -2348,24 +2354,32 @@ function projectAwardsFor(project){
  const saved=state.projectAwards?.[project];
  return Array.isArray(saved)&&saved.length?saved:defaultProjectAwards();
 }
-function renderProjectAwardSettings(){
- return (competitionGroups||[]).map((group,gi)=>`
- <div class="card" style="margin:14px 0;padding:14px">
-  <h3>${esc(group.name)}</h3>
-  ${(group.items||[]).map((project,pi)=>`
-   <div class="project-award-editor" data-project="${esc(project)}" style="border:1px solid var(--border,#ddd);border-radius:10px;padding:12px;margin:10px 0">
-    <h4 style="margin:0 0 10px">${esc(project)}</h4>
-    <div class="project-award-rows">
-     ${projectAwardsFor(project).map((award,ai)=>`<div class="project-award-row" style="display:grid;grid-template-columns:minmax(160px,1fr) 130px auto;gap:10px;align-items:center;margin:7px 0">
-      <div><label>奖项名称</label><input class="project-award-name" maxlength="30" value="${esc(award.name||"")}" placeholder="例如：金奖 / 第一名" style="width:100%"></div>
-      <div><label>获奖数量</label><input class="project-award-quantity" type="number" min="0" max="999" step="1" value="${Math.max(0,Math.floor(Number(award.quantity)||0))}" style="width:100%"></div>
-      <button class="btn btn-danger" type="button" onclick="removeProjectAwardRow(this)">删除</button>
-     </div>`).join("")}
-    </div>
-    <button class="btn" type="button" onclick="addProjectAwardRow(this)">＋ 增加奖项</button>
+function renderProjectAwardEditor(project){
+ return `<div class="project-award-editor" data-project="${esc(project)}" style="border:1px solid var(--border,#ddd);border-radius:10px;padding:14px;margin:10px 0">
+  <h3 style="margin:0 0 12px">${esc(project)}</h3>
+  <div class="project-award-rows">
+   ${projectAwardsFor(project).map(award=>`<div class="project-award-row" style="display:grid;grid-template-columns:minmax(160px,1fr) 130px auto;gap:10px;align-items:end;margin:7px 0">
+    <div><label>奖项名称</label><input class="project-award-name" maxlength="30" value="${esc(award.name||"")}" placeholder="例如：金奖 / 第一名" style="width:100%"></div>
+    <div><label>获奖数量</label><input class="project-award-quantity" type="number" min="0" max="999" step="1" value="${Math.max(0,Math.floor(Number(award.quantity)||0))}" style="width:100%"></div>
+    <button class="btn btn-danger" type="button" onclick="removeProjectAwardRow(this)">删除</button>
    </div>`).join("")}
- </div>`).join("");
+  </div>
+  <div class="actions"><button class="btn" type="button" onclick="addProjectAwardRow(this)">＋ 增加奖项</button><button class="btn btn-primary" type="button" onclick="saveProjectAwardSettings()">保存此项目奖项设置</button><button class="btn btn-secondary" type="button" onclick="hideProjectAwardEditor()">收起</button></div>
+ </div>`;
 }
+function hideProjectAwardEditor(){
+ const box=document.getElementById("projectAwardSettings");
+ if(box){box.style.display="none";box.innerHTML="";}
+}
+function showProjectAwardEditor(){
+ const project=document.getElementById("awardProjectSelect")?.value;
+ if(!project){alert("请先选择比赛项目。");return;}
+ const box=document.getElementById("projectAwardSettings");
+ if(!box)return;
+ box.innerHTML=renderProjectAwardEditor(project);
+ box.style.display="block";
+}
+function renderProjectAwardSettings(){return "";}
 function addProjectAwardRow(button){
  const editor=button.closest(".project-award-editor");
  const rows=editor?.querySelector(".project-award-rows");if(!rows)return;
@@ -2382,26 +2396,23 @@ function removeProjectAwardRow(button){
  button.closest(".project-award-row")?.remove();
 }
 function saveProjectAwardSettings(){
- const next={...(state.projectAwards||{})};
- const editors=[...document.querySelectorAll("#projectAwardSettings .project-award-editor")];
- for(const editor of editors){
-  const project=editor.dataset.project;
-  const rows=[...editor.querySelectorAll(".project-award-row")];
-  const awards=[];
-  for(let i=0;i<rows.length;i++){
-   const name=rows[i].querySelector(".project-award-name")?.value.trim()||"";
-   const raw=rows[i].querySelector(".project-award-quantity")?.value;
-   const quantity=Number(raw);
-   if(!name){alert(`${project}：第 ${i+1} 个奖项名称不能为空`);return;}
-   if(!Number.isInteger(quantity)||quantity<0||quantity>999){alert(`${project}：${name}的数量必须是 0 至 999 的整数`);return;}
-   awards.push({name,quantity});
-  }
-  if(new Set(awards.map(a=>a.name)).size!==awards.length){alert(`${project}有重复的奖项名称，请检查`);return;}
-  next[project]=awards;
+ const editor=document.querySelector("#projectAwardSettings .project-award-editor");
+ if(!editor){alert("请先选择并显示一个比赛项目的奖项设置。");return;}
+ const project=editor.dataset.project;
+ const rows=[...editor.querySelectorAll(".project-award-row")];
+ const awards=[];
+ for(let i=0;i<rows.length;i++){
+  const name=rows[i].querySelector(".project-award-name")?.value.trim()||"";
+  const quantity=Number(rows[i].querySelector(".project-award-quantity")?.value);
+  if(!name){alert(`${project}：第 ${i+1} 个奖项名称不能为空`);return;}
+  if(!Number.isInteger(quantity)||quantity<0||quantity>999){alert(`${project}：${name}的数量必须是 0 至 999 的整数`);return;}
+  awards.push({name,quantity});
  }
- state.projectAwards=next;
+ if(!awards.length){alert("请至少保留一个奖项。");return;}
+ if(new Set(awards.map(a=>a.name)).size!==awards.length){alert(`${project}有重复的奖项名称，请检查`);return;}
+ state.projectAwards={...(state.projectAwards||{}),[project]:awards};
  save();clearFormDirty();
- alert("各比赛项目的奖项名称及数量已保存，可供证书整理功能读取。");
+ alert(`${project}的奖项名称及数量已保存。`);
 }
 function criteriaEditorId(group){return `${group}CriteriaRows`;}
 function criteriaArrayForEditor(group){
