@@ -3101,7 +3101,7 @@ function renderParticipants(){
   document.getElementById("content").innerHTML=`
   <div class="card participant-detail-card">
    <div class="list-section-head"><div><h2>👥 队员名单</h2><div class="section-desc">组别名单　›　${esc(active)}　›　${esc(selectedTeam)}</div></div>
-    <div class="participant-toolbar"><div class="participant-toolbar-left"><button class="btn" onclick="backToParticipantTeamList()">← 返回组别名单</button></div></div>
+    <div class="participant-toolbar"><div class="participant-toolbar-left"><button class="btn" onclick="backToParticipantTeamList()">← 返回组别名单</button><button class="btn btn-primary" onclick="renameParticipantTeam('${esc(active)}','${esc(selectedTeam)}')">✏️ 修改团体赛队名</button></div></div>
    </div>
    <div class="selected-project-banner">比赛项目：<strong>${esc(active)}</strong>　·　团体赛队名：<strong>${esc(selectedTeam)}</strong>　·　共 ${members.length} 位队员</div>
    <div class="project-full-list"><h3>📋 ${esc(selectedTeam)} · 队员名单</h3>
@@ -3186,6 +3186,33 @@ function deleteTeamEntry(category,teamName){
  state.deductions=(state.deductions||[]).filter(x=>!ids.has(x.p)||x.category!==category);
  state.activeParticipantTeamName="";
  save();renderParticipants();
+}
+function renameParticipantTeam(category,oldName){
+ const oldTeam=String(oldName||"").trim();
+ if(!oldTeam)return;
+ const newTeam=String(prompt("请输入新的团体赛队名：",oldTeam)||"").trim();
+ if(!newTeam||newTeam===oldTeam)return;
+ if(newTeam.length>80){alert("团体赛队名不能超过 80 个字。");return;}
+ const duplicate=getCompetitionEntries(category).some(e=>String(e.teamEntryName||e.name||"").trim()===newTeam);
+ if(duplicate){alert(`「${newTeam}」已经存在于这个比赛项目，请使用其他队名。`);return;}
+ const oldId=`TEAM::${encodeURIComponent(category)}::${encodeURIComponent(oldTeam)}`;
+ const newId=`TEAM::${encodeURIComponent(category)}::${encodeURIComponent(newTeam)}`;
+ const entry=getCompetitionEntries(category).find(e=>String(e.teamEntryName||e.name||"").trim()===oldTeam);
+ if(!entry||!entry.members?.length)return;
+ const memberIds=new Set(entry.members.map(m=>m.id));
+ state.participants.forEach(p=>{
+  if(memberIds.has(p.id)&&p.teamCategory===category)p.teamEntryName=newTeam;
+ });
+ // 迁移该团体参赛单位的评分、扣分及弃赛记录，避免改名后历史成绩丢失。
+ (state.scores||[]).forEach(x=>{if(x.p===oldId&&(!x.category||x.category===category))x.p=newId;});
+ (state.deductions||[]).forEach(x=>{if(x.participant===oldId&&(!x.category||x.category===category))x.participant=newId;});
+ (state.withdrawals||[]).forEach(x=>{if(x.p===oldId&&x.category===category)x.p=newId;});
+ if(Array.isArray(state.participantShuffleOrders?.[category])){
+  state.participantShuffleOrders[category]=state.participantShuffleOrders[category].map(id=>id===oldId?newId:id);
+ }
+ state.activeParticipantTeamName=newTeam;
+ save();
+ renderParticipants();
 }
 function selectParticipantTeam(teamName){
  state.activeParticipantTeamName=String(teamName||"");
