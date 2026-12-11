@@ -4933,7 +4933,8 @@ function leaderboardDisplayRows(category){
    const shuffled=rows.find(x=>x.pid===ids[slot-start]);
    return shuffled?{...shuffled,displayRank:"？？？",isShuffled:true}:{...r,displayRank:"？？？",isShuffled:true};
   }
-  return {...r,displayRank:r.rank,isShuffled:false};
+  const configuredAward=awardForProjectPosition(category,slot);
+  return {...r,displayRank:configuredAward?.name||r.rank,isShuffled:false};
  });
 }
 function renderLeaderboard(){
