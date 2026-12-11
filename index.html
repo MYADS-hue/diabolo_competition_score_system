@@ -1499,10 +1499,21 @@ state.enabledCompetitionCategories=state.enabledCompetitionCategories||{};
 ["个人舞台赛","双人舞台赛","挑战赛","团体舞台赛"].forEach(name=>{
  if(typeof state.enabledCompetitionCategories[name]!=="boolean")state.enabledCompetitionCategories[name]=true;
 });
+function isCompetitionGroupEnabled(group){
+ if(!group)return false;
+ const flags=state.enabledCompetitionCategories||{};
+ const key=String(group.name||"").trim();
+ // 兼容旧版保存值：布尔值、数字及字符串形式；没有记录时沿用默认启用。
+ const value=flags[key] ?? flags[key.replace(/\\s+/g,"")] ?? flags[String(key).replace(/赛$/,"")];
+ return value===undefined || value===null || value===true || value===1 || value==="true" || value==="1";
+}
 function isCompetitionCategoryEnabled(name){
  const group=(competitionGroups||[]).find(g=>(g.items||[]).includes(name));
- // 项目是否启用由「赛事管理系统」中的类别开关控制，开关键是组别名称而非单个项目名称。
- return group ? state.enabledCompetitionCategories?.[group.name]!==false : true;
+ // 项目是否启用由所属类别开关统一控制。
+ return group ? isCompetitionGroupEnabled(group) : false;
+}
+function getEnabledCompetitionGroups(){
+ return (competitionGroups||[]).filter(group=>isCompetitionGroupEnabled(group)&&(group.items||[]).length>0);
 }
 let competitionCategories=competitionGroups.flatMap(g=>g.items);
 
@@ -2316,11 +2327,13 @@ function removeCompetitionProject(groupIndex,button){
  button.closest(".competition-project-edit-row")?.remove();
 }
 function toggleCompetitionGroupEnabled(input){
- const groupName=input?.dataset?.category;
+ const groupName=String(input?.dataset?.category||"").trim();
  if(!groupName)return;
  state.enabledCompetitionCategories=state.enabledCompetitionCategories||{};
  state.enabledCompetitionCategories[groupName]=!!input.checked;
  save();
+ // 同步更新页面上的启用状态，避免筛选页仍读取旧的类别值。
+ if(typeof competitionGroups!=="undefined")state.competitionGroups=competitionGroups;
 }
 function saveCompetitionProjects(){
  const next=[];
@@ -4682,11 +4695,7 @@ function sortJudgeOverviewRows(select){
 function renderJudgeOverview(){
  pageTitle("评审评分总览");
  // 只呈现赛事管理中已启用的类别；每个类别下只列出该类别的启用项目。
- const groups=(competitionGroups||[]).filter(group=>{
-  const enabled=state.enabledCompetitionCategories?.[group.name]!==false;
-  const enabledProjects=(group.items||[]).filter(category=>isCompetitionCategoryEnabled(category));
-  return enabled && enabledProjects.length>0;
- });
+ const groups=getEnabledCompetitionGroups().filter(group=>(group.items||[]).some(category=>isCompetitionCategoryEnabled(category)));
  const activeGroup=groups.some(g=>g.name===state.activeOverviewGroup)?state.activeOverviewGroup:"";
  const activeCategory=activeGroup && (groups.find(g=>g.name===activeGroup)?.items||[]).includes(state.activeOverviewCategory) && isCompetitionCategoryEnabled(state.activeOverviewCategory)
   ?state.activeOverviewCategory:"";
@@ -4958,7 +4967,7 @@ function leaderboardDisplayRows(category){
 }
 function renderLeaderboard(){
  pageTitle("成绩排行榜");
- const enabledGroups=(competitionGroups||[]).filter(g=>state.enabledCompetitionCategories?.[g.name]!==false);
+ const enabledGroups=getEnabledCompetitionGroups().filter(g=>(g.items||[]).some(project=>isCompetitionCategoryEnabled(project)));
  const activeGroup=state.activeLeaderboardGroup&&enabledGroups.some(g=>g.name===state.activeLeaderboardGroup)
   ?state.activeLeaderboardGroup:(enabledGroups[0]?.name||"");
  state.activeLeaderboardGroup=activeGroup;
