@@ -4400,12 +4400,13 @@ function renderRanking(){
 }
 function renderJudgeOverviewSheet(category,judge,index){
  criteria=criteriaForCategory(category);
- const people=(state.participants||[]).filter(p=>participantInCategory(p,category));
+ // 必须与评审输入使用相同的参赛单位：团体赛按「队伍」汇总成员，双人赛按组合汇总。
+ const people=getCompetitionEntries(category);
  const judgeId=judge?.id||"";
  const judgeName=judge?.name||`评审${index}`;
  const header=criteria.map(([name,weight])=>`<th class="judge-sheet-criteria-head">${esc(name)}<small>${Number(weight)}%</small></th>`).join("");
- // 每张表只按当前评审自己的最终得分计算平均分显示及排名，不混合其他评审的数据。
- const judgeRows=people.map(p=>({id:p.id,value:finalScore(judgeId,p.id,category)})).filter(x=>x.value!==null).sort((a,b)=>b.value-a.value);
+ // 每张表只按当前评审自己的最终得分计算排名；评分记录以 entryId 为键。
+ const judgeRows=people.map(p=>{const pid=p.entryId||p.id;return {id:pid,value:finalScore(judgeId,pid,category)}}).filter(x=>x.value!==null).sort((a,b)=>b.value-a.value);
  const judgeRanks=new Map();
  let previous=null,rank=0;
  judgeRows.forEach((item,index)=>{
@@ -4414,19 +4415,20 @@ function renderJudgeOverviewSheet(category,judge,index){
   previous=item.value;
  });
  const rows=people.map((p,i)=>{
-  const score=scoreFor(judgeId,p.id);
+  const pid=p.entryId||p.id;
+  const score=scoreFor(judgeId,pid);
   const values=criteria.map((_,k)=>{
-   const v=getScoreValue(judgeId,p.id,k);
+   const v=getScoreValue(judgeId,pid,k);
    return v===""||v===null||v===undefined?"—":Number(v).toFixed(1).replace(/\.0$/ ,"");
   });
   const raw=score?rawTotal(score):null;
-  const deduction=deductionsFor(p,category);
+  const deduction=deductionsFor(pid,category);
   const final=raw===null?null:raw-deduction;
-  const judgeAverage=finalScore(judgeId,p.id);
-  const judgeRank=judgeRanks.get(p.id);
+  const judgeAverage=finalScore(judgeId,pid,category);
+  const judgeRank=judgeRanks.get(pid);
   return `<tr>
    <td class="judge-sheet-no">${i+1}</td>
-   <td class="judge-sheet-team">${esc(p.name||"")}</td>
+   <td class="judge-sheet-team">${esc(p.displayName||p.name||p.teamEntryName||"")}</td>
    ${values.map(v=>`<td class="judge-sheet-score">${v}</td>`).join("")}
    <td class="judge-sheet-final">${raw===null?"—":raw.toFixed(1)}</td>
    <td class="judge-sheet-deduction">${raw===null?"—":deduction.toFixed(1)}</td>
