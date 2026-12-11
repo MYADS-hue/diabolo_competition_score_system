@@ -4430,7 +4430,6 @@ function renderJudgeOverviewSheet(category,judge,index){
   const raw=score?rawTotal(score):null;
   const deduction=withdrawn?null:deductionsFor(pid,category);
   const final=raw===null?null:raw-deduction;
-  const judgeAverage=withdrawn?null:finalScore(judgeId,pid,category);
   const judgeRank=withdrawn?undefined:judgeRanks.get(pid);
   return `<tr data-judge-rank="${withdrawn||judgeRank===undefined?"":judgeRank}" data-original-index="${i}" class="${withdrawn?"withdrawn-score-row":""}">
    <td class="judge-sheet-no">${i+1}</td>
@@ -4440,7 +4439,6 @@ function renderJudgeOverviewSheet(category,judge,index){
    <td class="judge-sheet-deduction">${withdrawn?"—":raw===null?"—":formatDeduction(deduction)}</td>
    <td class="judge-sheet-other">${withdrawn?"—":"0.0"}</td>
    <td class="judge-sheet-final">${withdrawn?"弃赛":final===null?"—":final.toFixed(1)}</td>
-   <td class="judge-sheet-average">${withdrawn?"—":judgeAverage===null?"—":judgeAverage.toFixed(2)}</td>
    <td class="judge-sheet-rank">${withdrawn?"—":judgeRank===undefined?"—":judgeRank}</td>
   </tr>`;
  }).join("");
@@ -4448,15 +4446,15 @@ function renderJudgeOverviewSheet(category,judge,index){
   <div class="judge-sheet-rank-filter" style="display:flex;align-items:center;gap:10px;justify-content:flex-end;padding:10px 12px 0">
    <label style="font-weight:600">本评审排名顺序</label>
    <select class="judge-rank-order-select" onchange="sortJudgeOverviewRows(this)" style="min-width:180px;padding:7px 12px;border:1px solid #d8cdbb;border-radius:8px;background:#fff">
+    <option value="original" selected>按照原参赛名单</option>
     <option value="rank-asc">第 1 名 → 最后名</option>
     <option value="rank-desc">最后名 → 第 1 名</option>
-    <option value="original">按照原参赛名单</option>
    </select>
   </div>
   <div class="judge-sheet-table-wrap"><table class="judge-sheet-table">
    <thead>
     <tr><th class="judge-sheet-title" colspan="${criteria.length+2}">${esc(category)}</th><th class="judge-sheet-judge" colspan="6">评审：${esc(judgeName)}</th></tr>
-    <tr><th class="judge-sheet-no" rowspan="2">No</th><th class="judge-sheet-head" rowspan="2">选手 / 队伍</th><th class="judge-sheet-criteria-group" colspan="${criteria.length}">评分标准</th><th class="judge-sheet-total-head" rowspan="2">总分<br>未扣分</th><th class="judge-sheet-head" rowspan="2">失误扣分</th><th class="judge-sheet-head" rowspan="2">其他扣分</th><th class="judge-sheet-total-head" rowspan="2">总分</th><th class="judge-sheet-head" rowspan="2">本评审平均分</th><th class="judge-sheet-head" rowspan="2">本评审排名<br>顺序</th></tr>
+    <tr><th class="judge-sheet-no" rowspan="2">No</th><th class="judge-sheet-head" rowspan="2">选手 / 队伍</th><th class="judge-sheet-criteria-group" colspan="${criteria.length}">评分标准</th><th class="judge-sheet-total-head" rowspan="2">总分<br>未扣分</th><th class="judge-sheet-head" rowspan="2">失误扣分</th><th class="judge-sheet-head" rowspan="2">其他扣分</th><th class="judge-sheet-total-head" rowspan="2">总分</th><th class="judge-sheet-head" rowspan="2">本评审排名<br>顺序</th></tr>
     <tr>${header}</tr>
    </thead>
    <tbody>${rows||`<tr><td class="judge-sheet-empty" colspan="${criteria.length+8}">这个项目目前没有参赛选手</td></tr>`}</tbody>
