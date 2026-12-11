@@ -4832,52 +4832,71 @@ function leaderboardRows(category){
 }
 function renderLeaderboard(){
  pageTitle("成绩排行榜");
- // 先按赛事类别开关筛选，再由第二个下拉框选择该类别下的具体比赛项目。
+ // 两层筛选：已启用类别 -> 该类别下已启用项目。
  const enabledGroups=(competitionGroups||[]).filter(g=>state.enabledCompetitionCategories?.[g.name]!==false);
- const groupNames=enabledGroups.map(g=>g.name);
- const activeGroup=state.activeLeaderboardGroup&&groupNames.includes(state.activeLeaderboardGroup)
+ const activeGroup=state.activeLeaderboardGroup&&enabledGroups.some(g=>g.name===state.activeLeaderboardGroup)
   ?state.activeLeaderboardGroup:(enabledGroups[0]?.name||"");
  state.activeLeaderboardGroup=activeGroup;
  const selectedGroup=enabledGroups.find(g=>g.name===activeGroup);
  const projects=(selectedGroup?.items||[]).filter(project=>isCompetitionCategoryEnabled(project));
- const selected=projects.includes(state.activeLeaderboardCategory)
-  ?state.activeLeaderboardCategory:(projects[0]||"");
+ const selected=projects.includes(state.activeLeaderboardCategory)?state.activeLeaderboardCategory:(projects[0]||"");
  state.activeLeaderboardCategory=selected;
  const rows=selected?leaderboardRows(selected):[];
  const setting=state.leaderboardSettings||{};
  const hideRank=!!setting.hideRank;
- const displayRows=rows.slice();
- const order=setting.orderByCategory?.[selected];
- const finalDisplay=Array.isArray(order)?order.map(id=>displayRows.find(r=>r.pid===id)).filter(Boolean).concat(displayRows.filter(r=>!order.includes(r.pid))):displayRows;
+ const range=setting.shuffleRanges?.[selected]||{};
+ const startRank=Math.max(1,Number(range.start)||1);
+ const endRank=Math.max(startRank,Number(range.end)||3);
+ const shuffledIds=Array.isArray(range.ids)?range.ids:[];
+ const displayRows=rows.map((r,index)=>{
+  const slot=index+1;
+  if(slot>=startRank&&slot<=endRank){
+   const pid=shuffledIds[slot-startRank];
+   const shuffled=rows.find(x=>x.pid===pid);
+   return shuffled?{...shuffled,displayRank:"？？？",isShuffled:true}: {...r,displayRank:"？？？",isShuffled:true};
+  }
+  return {...r,displayRank:r.rank,isShuffled:false};
+ });
+ const activeRange=shuffledIds.length>0;
  document.getElementById("content").innerHTML=`
- <div class="card"><h2>🏆 成绩排行榜</h2><p class="muted">先选择已启用的比赛类别，再选择该类别下已启用的具体项目。排行榜只展示名次与选手／队伍名称，不显示分数。</p>
+ <div class="card"><h2>🏆 成绩排行榜</h2><p class="muted">先选择已启用的比赛类别及指定项目。可指定需要打乱的名次范围；范围内只随机调换选手名字，名次显示「？？？」；范围外维持正式名次及名字。</p>
  <div class="row">
   <div class="field"><label>比赛类别</label><select id="leaderboardGroup" onchange="state.activeLeaderboardGroup=this.value;state.activeLeaderboardCategory='';save();renderLeaderboard()">${enabledGroups.map(g=>`<option value="${esc(g.name)}" ${g.name===activeGroup?"selected":""}>${esc(g.name)}</option>`).join("")||'<option value="">没有已启用的比赛类别</option>'}</select></div>
   <div class="field"><label>指定比赛项目</label><select id="leaderboardProject" onchange="state.activeLeaderboardCategory=this.value;save();renderLeaderboard()">${projects.map(project=>`<option value="${esc(project)}" ${project===selected?"selected":""}>${esc(project)}</option>`).join("")||'<option value="">此类别没有已启用的比赛项目</option>'}</select></div>
  </div>
+ <div class="row" style="margin-top:12px;align-items:end">
+  <div class="field"><label>打乱起始名次</label><input id="leaderboardShuffleStart" type="number" min="1" step="1" value="${startRank}"></div>
+  <div class="field"><label>打乱结束名次</label><input id="leaderboardShuffleEnd" type="number" min="1" step="1" value="${endRank}"></div>
+  <div class="field" style="display:flex;align-items:end"><button class="btn btn-primary" ${selected?"":"disabled"} onclick="shuffleLeaderboard('${esc(selected)}')">🔀 打乱指定名次</button></div>
+ </div>
+ <div class="notice" style="margin-top:10px">例如：起始名次 1、结束名次 3，系统只打乱第 1 至第 3 名的名字，并将这三行的名次标记为「？？？」；第 4 名起保持原本排名与名字。</div>
  <div class="actions">
- <button class="btn btn-primary" ${selected?"":"disabled"} onclick="shuffleLeaderboard('${esc(selected)}')">🔀 打乱展示顺序</button>
- <button class="btn btn-secondary" ${selected?"":"disabled"} onclick="resetLeaderboardOrder('${esc(selected)}')">恢复正式排名顺序</button>
+ <button class="btn btn-secondary" ${selected&&activeRange?"":"disabled"} onclick="resetLeaderboardOrder('${esc(selected)}')">恢复正式排名顺序</button>
  <button class="btn btn-secondary" onclick="toggleLeaderboardRank()"> ${hideRank?'显示名次':'隐藏名次'} </button>
  <button class="btn btn-secondary" ${selected?"":"disabled"} onclick="window.print()">🖨️ 打印排行榜</button>
  </div></div>
  <div class="card leaderboard-print"><h2>${esc(selected||"尚未选择比赛项目")}</h2><table><thead><tr><th>名次</th><th>选手／队伍名字</th></tr></thead><tbody>
- ${finalDisplay.map(r=>`<tr><td>${hideRank?'待公布':r.rank}</td><td>${esc(r.name)}</td></tr>`).join("")||'<tr><td colspan="2" class="empty">此类别没有已启用的比赛项目，或目前没有可公布的成绩。</td></tr>'}
+ ${displayRows.map(r=>`<tr><td>${hideRank?'待公布':(r.isShuffled?r.displayRank:r.displayRank)}</td><td>${esc(r.name)}</td></tr>`).join("")||'<tr><td colspan="2" class="empty">此类别没有已启用的比赛项目，或目前没有可公布的成绩。</td></tr>'}
  </tbody></table></div>`;
 }
 function shuffleLeaderboard(category){
  const rows=leaderboardRows(category);
- const ids=rows.map(r=>r.pid);
+ const start=Math.max(1,Math.floor(Number(document.getElementById("leaderboardShuffleStart")?.value)||1));
+ const end=Math.max(start,Math.floor(Number(document.getElementById("leaderboardShuffleEnd")?.value)||start));
+ if(start>rows.length){alert(`起始名次超过当前成绩人数（${rows.length}人）。`);return;}
+ const actualEnd=Math.min(end,rows.length);
+ const ids=rows.slice(start-1,actualEnd).map(r=>r.pid);
+ if(ids.length<2){alert("指定范围内至少需要两位有成绩的选手，才能打乱顺序。");return;}
  for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}
  state.leaderboardSettings=state.leaderboardSettings||{};
- state.leaderboardSettings.orderByCategory=state.leaderboardSettings.orderByCategory||{};
- state.leaderboardSettings.orderByCategory[category]=ids;
+ state.leaderboardSettings.shuffleRanges=state.leaderboardSettings.shuffleRanges||{};
+ state.leaderboardSettings.shuffleRanges[category]={start,end:actualEnd,ids};
  save();renderLeaderboard();
 }
 function resetLeaderboardOrder(category){
  state.leaderboardSettings=state.leaderboardSettings||{};
- state.leaderboardSettings.orderByCategory=state.leaderboardSettings.orderByCategory||{};
- delete state.leaderboardSettings.orderByCategory[category];
+ state.leaderboardSettings.shuffleRanges=state.leaderboardSettings.shuffleRanges||{};
+ delete state.leaderboardSettings.shuffleRanges[category];
  save();renderLeaderboard();
 }
 function toggleLeaderboardRank(){
