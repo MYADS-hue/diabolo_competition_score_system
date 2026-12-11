@@ -4432,7 +4432,7 @@ function renderJudgeOverviewSheet(category,judge,index){
   const final=raw===null?null:raw-deduction;
   const judgeAverage=withdrawn?null:finalScore(judgeId,pid,category);
   const judgeRank=withdrawn?undefined:judgeRanks.get(pid);
-  return `<tr data-judge-rank="${withdrawn||judgeRank===undefined?"":judgeRank}" class="${withdrawn?"withdrawn-score-row":""}">
+  return `<tr data-judge-rank="${withdrawn||judgeRank===undefined?"":judgeRank}" data-original-index="${i}" class="${withdrawn?"withdrawn-score-row":""}">
    <td class="judge-sheet-no">${i+1}</td>
    <td class="judge-sheet-team">${esc(p.displayName||p.name||p.teamEntryName||"")}${withdrawn?'<small style="display:block;color:#888">弃赛</small>':""}</td>
    ${values.map(v=>`<td class="judge-sheet-score">${v}</td>`).join("")}
@@ -4441,10 +4441,18 @@ function renderJudgeOverviewSheet(category,judge,index){
    <td class="judge-sheet-other">${withdrawn?"—":"0.0"}</td>
    <td class="judge-sheet-final">${withdrawn?"弃赛":final===null?"—":final.toFixed(1)}</td>
    <td class="judge-sheet-average">${withdrawn?"—":judgeAverage===null?"—":judgeAverage.toFixed(2)}</td>
-   <td class="judge-sheet-rank">${withdrawn?"—":`<select aria-label="选择本评审排名顺序" onchange="setJudgeRankOrder('${String(category).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','${String(judgeId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','${String(pid).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)" style="min-width:86px;padding:5px 8px;border:1px solid #cfc6b8;border-radius:7px;background:#fff"><option value="">请选择</option>${people.map((_,ri)=>ri+1).map(n=>`<option value="${n}" ${Number(state.judgeRankOrders?.[`${category}::${judgeId}::${pid}`])===n?"selected":""}>第 ${n} 名</option>`).join("")}</select>`}</td>
+   <td class="judge-sheet-rank">${withdrawn?"—":judgeRank===undefined?"—":judgeRank}</td>
   </tr>`;
  }).join("");
  return `<section class="judge-overview-sheet">
+  <div class="judge-sheet-rank-filter" style="display:flex;align-items:center;gap:10px;justify-content:flex-end;padding:10px 12px 0">
+   <label style="font-weight:600">本评审排名顺序</label>
+   <select class="judge-rank-order-select" onchange="sortJudgeOverviewRows(this)" style="min-width:180px;padding:7px 12px;border:1px solid #d8cdbb;border-radius:8px;background:#fff">
+    <option value="rank-asc">第 1 名 → 最后名</option>
+    <option value="rank-desc">最后名 → 第 1 名</option>
+    <option value="original">按照原参赛名单</option>
+   </select>
+  </div>
   <div class="judge-sheet-table-wrap"><table class="judge-sheet-table">
    <thead>
     <tr><th class="judge-sheet-title" colspan="${criteria.length+2}">${esc(category)}</th><th class="judge-sheet-judge" colspan="6">评审：${esc(judgeName)}</th></tr>
@@ -4455,28 +4463,23 @@ function renderJudgeOverviewSheet(category,judge,index){
   </table></div>
  </section>`;
 }
-function setJudgeRankOrder(category,judgeId,participantId,value){
- if(!state.judgeRankOrders)state.judgeRankOrders={};
- const key=`${category}::${judgeId}::${participantId}`;
- if(value==="")delete state.judgeRankOrders[key];
- else state.judgeRankOrders[key]=Number(value);
- save();
- // Update only ranking cell values in current page without disturbing other controls.
- const activeCategory=state.activeOverviewCategory||category;
- renderJudgeOverview();
-}
-function filterJudgeOverviewRank(select){
+function sortJudgeOverviewRows(select){
  const section=select.closest(".judge-overview-sheet");
- if(!section)return;
- const value=select.value;
- section.querySelectorAll("tbody tr").forEach(row=>{
-  const rank=row.getAttribute("data-judge-rank")||"";
-  const withdrawn=row.classList.contains("withdrawn-score-row");
-  const show=value==="all" ||
-   (value==="withdrawn"&&withdrawn) ||
-   (value==="unranked"&&!withdrawn&&!rank) ||
-   (!withdrawn&&rank===value);
-  row.style.display=show?"":"none";
+ const tbody=section?.querySelector("tbody");
+ if(!tbody)return;
+ const rows=Array.from(tbody.querySelectorAll("tr"));
+ const mode=select.value;
+ rows.sort((a,b)=>{
+  if(mode==="original")return Number(a.dataset.originalIndex||0)-Number(b.dataset.originalIndex||0);
+  const ar=a.dataset.judgeRank?Number(a.dataset.judgeRank):Infinity;
+  const br=b.dataset.judgeRank?Number(b.dataset.judgeRank):Infinity;
+  if(mode==="rank-desc")return br-ar;
+  return ar-br;
+ });
+ rows.forEach((row,index)=>{
+  const no=row.querySelector(".judge-sheet-no");
+  if(no)no.textContent=String(index+1);
+  tbody.appendChild(row);
  });
 }
 function renderJudgeOverview(){
@@ -4538,8 +4541,6 @@ function finalResultsProjectSheet(category){
   const ranksByJudge=judgeIds.map((id,j)=>{
    if(!id)return null;
    const ranked=people.map(person=>({id:person.entryId||person.id,score:finalScore(id,person.entryId||person.id,category)})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
-   const manual=state.judgeRankOrders?.[`${category}::${id}::${pid}`];
-   if(manual!==undefined&&manual!==null&&manual!=="")return Number(manual);
    const pos=ranked.findIndex(x=>x.id===pid);
    if(pos<0)return null;
    return ranked.findIndex(x=>x.score===ranked[pos].score)+1;
@@ -4569,7 +4570,7 @@ function finalResultsProjectSheet(category){
    <td>${i+1}</td><td class="final-result-name">${esc(r.p.displayName||r.p.name||'')}${withdrawn?'<small style="display:block;color:#888">弃赛</small>':""}</td>
    ${r.rawTotals.map(v=>`<td class="score-group-a">${withdrawn?"—":fmt(v)}</td>`).join('')}
    ${r.ranksByJudge.map(v=>`<td class="score-group-b">${withdrawn?"—":v??'—'}</td>`).join('')}
-   <td>${withdrawn?"—":formatDeduction(r.deduction)}</td><td>${withdrawn?"—":r.other.toFixed(1)}</td>
+   <td>${withdrawn?"—":r.formatDeduction(deduction)}</td><td>${withdrawn?"—":r.other.toFixed(1)}</td>
    <td class="final-result-rank">${withdrawn?"弃赛":rank??'—'}</td>
   </tr>`;
  }).join('');
