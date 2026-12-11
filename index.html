@@ -2265,11 +2265,11 @@ function renderCompetition(){
  <div class="actions"><button class="btn btn-primary" onclick="saveComp()">保存比赛设置</button><button class="btn btn-danger" onclick="resetAll()">清除本机测试数据</button></div>
  </div>
  <div class="card" style="margin-top:18px"><h2>🏆 比赛项目设置</h2>
- <p class="muted">勾选本届比赛需要进行的类别。未勾选的类别不会显示在首页，也不会出现在报名、评审及现场调度的可选项目中；原有项目名称、评分标准及历史资料会保留。</p>
+ <p class="muted">勾选需要启用的比赛类别。未启用的类别不会显示在首页，也不会出现在报名、评审及现场调度的可选项目中；原有项目名称、评分标准及历史资料会保留。</p>
  <div class="competition-project-editor">
   ${competitionGroups.map((g,i)=>`
    <div class="competition-project-column">
-    <div class="competition-project-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(g.name)}</span><label style="display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px"><input class="competition-category-enabled" type="checkbox" data-category="${esc(g.name)}" ${isCompetitionCategoryEnabled(g.name)?"checked":""}>纳入本届比赛</label></div>
+    <div class="competition-project-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(g.name)}</span><label style="display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px"><input class="competition-category-enabled" type="checkbox" data-category="${esc(g.name)}" ${isCompetitionCategoryEnabled(g.name)?"checked":""}>启用项目</label></div>
     <div class="competition-project-list" id="competitionProjectRows${i}">
      ${g.items.map((cat,j)=>`<div class="competition-project-edit-row">
        <input class="competition-project-name" value="${esc(cat)}" maxlength="80" aria-label="${esc(g.name)}项目${j+1}">
@@ -3594,7 +3594,7 @@ async function downloadParticipantTemplate(){
  const categoryOrder=["个人舞台赛","双人舞台赛","挑战赛","团体舞台赛"];
  const enabledGroups=categoryOrder.map(name=>competitionGroups.find(g=>g.name===name))
   .filter(g=>g&&isCompetitionCategoryEnabled(g.name));
- if(!enabledGroups.length){alert("目前没有纳入本届比赛的项目类别。");return;}
+ if(!enabledGroups.length){alert("目前没有启用的比赛类别。");return;}
 
  const workbook=new ExcelJS.Workbook();
  workbook.creator="比赛评分系统";
@@ -3631,7 +3631,7 @@ async function downloadParticipantTemplate(){
    sheet.getCell(r,colIndex).dataValidation={
     type:"list",allowBlank:true,formulae:[`=${definedName}`],
     showErrorMessage:true,errorTitle:"项目选择无效",
-    error:"请从下拉选单选择本届比赛已纳入的项目。"
+    error:"请从下拉选单选择已启用的比赛项目。"
    };
   }
  });
