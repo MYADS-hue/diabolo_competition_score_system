@@ -4582,9 +4582,12 @@ function finalResultsProjectSheet(category){
    const sc=scoreFor(id,pid);
    return sc?rawTotal(sc):null;
   });
-  const finalTotals=judgeIds.map(id=>id&&!withdrawn?finalScore(id,pid,category):null);
+  // 失误分由独立计算员统一统计：先平均三位评审未扣分原始总分，再统一扣除一次。
   const rawAvailable=rawTotals.filter(v=>v!==null);
-  const average=rawAvailable.length?rawAvailable.reduce((a,b)=>a+b,0)/rawAvailable.length:null;
+  const rawSum=rawAvailable.length?rawAvailable.reduce((a,b)=>a+b,0):null;
+  const rawAverage=rawAvailable.length?rawSum/rawAvailable.length:null;
+  const deduction=withdrawn?null:deductionsFor(pid,category);
+  const average=rawAverage===null?null:rawAverage-(deduction||0);
   const rawRanks=judgeIds.map((id,j)=>{
    if(!id||rawTotals[j]===null)return null;
    const ranked=people.map(person=>{
@@ -4600,7 +4603,8 @@ function finalResultsProjectSheet(category){
    if(!id||withdrawn)return null;
    const ranked=people.map(person=>{
     const personId=person.entryId||person.id;
-    return {id:personId,value:isWithdrawn(personId,category)?null:finalScore(id,personId,category)};
+    const score=scoreFor(id,personId);
+    return {id:personId,value:isWithdrawn(personId,category)||!score?null:rawTotal(score)};
    }).filter(x=>x.value!==null).sort((a,b)=>b.value-a.value);
    const pos=ranked.findIndex(x=>x.id===pid);
    return pos<0?null:ranked.findIndex(x=>x.value===ranked[pos].value)+1;
@@ -4609,17 +4613,30 @@ function finalResultsProjectSheet(category){
    const personId=person.entryId||person.id;
    if(isWithdrawn(personId,category))return {id:personId,value:null};
    const vals=judgeIds.map(id=>{const sc=id?scoreFor(id,personId):null;return sc?rawTotal(sc):null;}).filter(v=>v!==null);
-   return {id:personId,value:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null};
+   const rawAvg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
+   return {id:personId,value:rawAvg===null?null:rawAvg-deductionsFor(personId,category)};
   }).filter(x=>x.value!==null).sort((a,b)=>b.value-a.value);
   const avgPos=avgRankList.findIndex(x=>x.id===pid);
   const averageRank=avgPos<0?null:avgRankList.findIndex(x=>x.value===avgRankList[avgPos].value)+1;
   const seatComplete=judgeRanks.every(v=>v!==null);
   const seatSum=seatComplete?judgeRanks.reduce((a,b)=>a+b,0):null;
-  return {p,pid,withdrawn,rawTotals,rawRanks,average,averageRank,judgeRanks,seatSum,deduction:withdrawn?null:deductionsFor(pid,category),other:0};
+  return {p,pid,withdrawn,rawTotals,rawSum,rawRanks,average,averageRank,judgeRanks,seatSum,deduction,other:0};
  });
- const seatSorted=rows.filter(r=>r.seatSum!==null&&!r.withdrawn).slice().sort((a,b)=>a.seatSum-b.seatSum||(b.average??-1)-(a.average??-1));
+ // 排名优先级：席次积分低者优先；席次同分比较扣除统一失误分后的平均分；
+ // 平均分仍相同则比较三位评审未扣分原始总分合计；三项完全相同则并列。
+ const seatSorted=rows.filter(r=>r.seatSum!==null&&!r.withdrawn).slice().sort((a,b)=>
+  a.seatSum-b.seatSum ||
+  (b.average??-Infinity)-(a.average??-Infinity) ||
+  (b.rawSum??-Infinity)-(a.rawSum??-Infinity)
+ );
  const seatRank=new Map();
- seatSorted.forEach((r,i)=>seatRank.set(r.pid,i+1));
+ let previous=null, currentRank=0;
+ seatSorted.forEach((r,i)=>{
+  const tied=previous&&r.seatSum===previous.seatSum&&r.average===previous.average&&r.rawSum===previous.rawSum;
+  if(!tied)currentRank=i+1;
+  seatRank.set(r.pid,currentRank);
+  previous=r;
+ });
  const fmt=(v,d=1)=>v===null||v===undefined?"—":Number(v).toFixed(d);
  const rowHtml=rows.map((r,i)=>`
   <tr data-final-rank="${r.withdrawn?"":seatRank.get(r.pid)??""}" data-original-index="${i}" class="${r.withdrawn?"withdrawn-score-row":""}">
@@ -4650,7 +4667,7 @@ function finalResultsProjectSheet(category){
    <thead>
     <tr>
      <th rowspan="2">No</th><th rowspan="2">学校 / 队伍</th>
-     <th colspan="${judgeCount}" class="score-group-a">裁判总分</th>
+     <th colspan="${judgeCount}" class="score-group-a">裁判总分（未扣分）</th>
      <th colspan="${judgeCount}" class="score-group-b">裁判总分排名（未扣分）</th>
      <th colspan="2">总分平均法</th>
      <th colspan="${judgeCount}" class="score-group-a">裁判名次</th>
@@ -4661,7 +4678,7 @@ function finalResultsProjectSheet(category){
     <tr>
      ${judgeIds.map((_,i)=>`<th class="score-group-a-sub">裁判${["一","二","三","四","五","六"][i]||i+1}</th>`).join("")}
      ${judgeIds.map((_,i)=>`<th class="score-group-b-sub">裁判${["一","二","三","四","五","六"][i]||i+1}</th>`).join("")}
-     <th>平均分</th><th>排名</th>
+     <th>总平均分<br>（已扣失误分）</th><th>排名</th>
      ${judgeIds.map((_,i)=>`<th class="score-group-a-sub">裁判${["一","二","三","四","五","六"][i]||i+1}</th>`).join("")}
      <th>总积分</th><th>失误扣分</th><th>其他</th>
     </tr>
