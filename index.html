@@ -381,6 +381,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .judge-sheet-no{width:42px;background:#f1f3f5;color:#64727d}
 /* Participant name cells intentionally use a distinct, soft lavender tone */
 .judge-sheet-team{text-align:center!important;vertical-align:middle!important;min-width:130px;background:#eceaf4;color:#514d69;font-weight:700}
+/* Keep the row number compact and constrain long team names inside their own cell. */
+.judge-sheet-table .judge-sheet-no{width:30px!important;min-width:30px!important;max-width:30px!important;padding:4px 2px!important;font-size:11px;white-space:nowrap}
+.judge-sheet-table .judge-sheet-team{width:108px;min-width:0!important;max-width:108px;white-space:normal!important;overflow-wrap:anywhere;word-break:break-word;line-height:1.35;padding:5px 4px!important}
+.judge-sheet-table .judge-sheet-team small{white-space:normal;overflow-wrap:anywhere}
+
 .judge-sheet-score{font-variant-numeric:tabular-nums;background:#f4f7f8}
 .judge-sheet-final{background:#f4e8df;color:#805943;font-weight:800;font-size:14px}
 .judge-sheet-deduction{background:#e8eff3;color:#536c7b;font-variant-numeric:tabular-nums}
