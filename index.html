@@ -10,6 +10,19 @@
 .app{display:flex;min-height:100vh}.sidebar{width:265px;background:linear-gradient(180deg,var(--navy),#0d1524);color:#fff;padding:24px 16px;position:fixed;inset:0 auto 0 0;z-index:5}
 .brand{font-size:23px;font-weight:800;padding:8px 12px 3px}.brand-sub{font-size:13px;color:#9fb0c8;padding:0 12px 24px}
 .nav button{display:block;width:100%;text-align:left;border:0;background:transparent;color:#d8e1ee;padding:14px 14px;border-radius:12px;font-size:16px;margin:5px 0;cursor:pointer}.nav button:hover,.nav button.active{background:#33445d;color:#fff}
+.nav{display:flex;flex-direction:column;gap:7px}
+.nav-link,.nav-group-toggle{display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:46px;text-align:left;border:0;background:transparent;color:#d8e1ee;padding:12px 14px;border-radius:11px;font-size:15px;margin:0;cursor:pointer;font-family:inherit}
+.nav-link:hover,.nav-group-toggle:hover,.nav-link.active{background:#33445d;color:#fff}
+.nav-group{margin:0}
+.nav-group-toggle{font-weight:700;justify-content:space-between}
+.nav-chevron{margin-left:auto;font-size:18px;transition:transform .18s ease;color:#9fb0c8}
+.nav-group.is-open .nav-chevron{transform:rotate(180deg)}
+.nav-submenu{display:none;padding:5px 0 5px 12px;margin:2px 0 5px 12px;border-left:1px solid rgba(159,176,200,.35)}
+.nav-group.is-open .nav-submenu{display:block}
+.nav-submenu .nav-link{min-height:39px;padding:9px 12px 9px 14px;font-size:14px;color:#bdcadd}
+.nav-submenu .nav-link.active{background:#405574;color:#fff}
+.nav-group.has-active .nav-group-toggle{color:#fff;background:rgba(51,68,93,.48)}
+
 .nav-scoring-entry{margin:5px 0 10px}
 .nav-scoring-entry button{margin:0}
 .nav-scoring-entry .judge-entry-link{display:block;margin:2px 14px 6px 42px;color:#b9d4f5;font-size:12px;text-decoration:underline;line-height:1.5}
@@ -396,6 +409,10 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 .judge-sheet-empty{padding:18px!important;color:#777}
 .judge-overview-readonly{font-size:13px;color:#687985}
 @media print{
+ .sidebar,.topbar,.mobile-sidebar-toggle,.mobile-sidebar-backdrop,.actions,.final-result-controls,.final-result-filters-card{display:none!important}
+ .main{margin:0!important;padding:0!important}
+ .certificate-page{break-after:page}
+
  body{background:#fff!important}.sidebar,.topbar,.judge-overview-controls,.judge-overview-readonly{display:none!important}
  .main{padding:0!important}.judge-overview-sheet{box-shadow:none;border:0;padding:0;margin:0 0 18px;break-inside:avoid}
  .judge-sheet-table{min-width:0;font-size:10px}.judge-sheet-table th,.judge-sheet-table td{padding:3px}
@@ -1146,19 +1163,46 @@ html,body,button,input,select,textarea,table{
 <aside class="sidebar">
   <div class="brand">🏆 比赛评分系统</div>
   <div class="brand-sub">Diabolo Competition Score</div>
-  <div class="nav">
-    <button data-page="home" class="active">🏠 首页</button>
-    <button data-page="competition">🏆 赛事管理系统</button>
-    <button data-page="participants">👥 选手完整名单</button>
-    <button data-page="music">🎵 音乐管理</button>
-    <button data-page="stageControl">🎤 现场播报控制台</button>
-    <button data-page="judges">⚖️ 评审名单</button>
-    <button data-page="scoring">📝 评审输入</button>
-    <button data-page="deductions">⚠️ 失误扣分</button>
-    <button data-page="judgeOverview">📑 评审评分总览</button>
-    <button data-page="results">🏆 最终成绩</button>
-    <button data-page="aiDesign">🎨 AI 图片设计中心</button>
-  </div>
+  <nav class="nav" aria-label="系统主导航">
+    <button class="nav-link active" data-page="home">🏠 首页 / 工作台</button>
+
+    <section class="nav-group" data-nav-group="competition">
+      <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="navGroupCompetition">🏆 01　赛事管理 <span class="nav-chevron">⌄</span></button>
+      <div class="nav-submenu" id="navGroupCompetition">
+        <button class="nav-link" data-page="competition">赛事管理系统</button>
+        <button class="nav-link" data-page="participants">选手完整名单</button>
+        <button class="nav-link" data-page="judges">评审名单</button>
+        <button class="nav-link" data-page="attendance">选手签到系统</button>
+      </div>
+    </section>
+
+    <section class="nav-group" data-nav-group="scoring">
+      <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="navGroupScoring">📋 02　评审与评分 <span class="nav-chevron">⌄</span></button>
+      <div class="nav-submenu" id="navGroupScoring">
+        <button class="nav-link" data-page="scoring">评审输入</button>
+        <button class="nav-link" data-page="deductions">失误扣分</button>
+        <button class="nav-link" data-page="judgeOverview">评审评分总览</button>
+        <button class="nav-link" data-page="results">最终成绩</button>
+        <button class="nav-link" data-page="leaderboard">成绩排行榜</button>
+        <button class="nav-link" data-page="certificates">证书整理打印</button>
+      </div>
+    </section>
+
+    <section class="nav-group" data-nav-group="live">
+      <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="navGroupLive">🎤 03　现场执行 <span class="nav-chevron">⌄</span></button>
+      <div class="nav-submenu" id="navGroupLive">
+        <button class="nav-link" data-page="stageControl">现场播报控制台</button>
+        <button class="nav-link" data-page="music">音乐管理</button>
+      </div>
+    </section>
+
+    <section class="nav-group" data-nav-group="assets">
+      <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="navGroupAssets">🎨 04　素材中心 <span class="nav-chevron">⌄</span></button>
+      <div class="nav-submenu" id="navGroupAssets">
+        <button class="nav-link" data-page="aiDesign">AI 图片设计中心</button>
+      </div>
+    </section>
+  </nav>
 </aside>
 <main class="main">
 <div class="topbar"><h1 id="pageTitle">比赛评分系统</h1><div class="sync-bar"><span id="syncDot" class="sync-dot"></span><span id="syncStatusText">本机模式</span><button class="btn btn-small" onclick="showSyncHelp()">☁️ 手机同步</button><button class="btn btn-small" onclick="signOutSystem()">退出登录</button></div></div>
@@ -1201,6 +1245,11 @@ function normalizeState(input){
  out.competition.challengeCriteria=Array.isArray(src.competition?.challengeCriteria)&&src.competition.challengeCriteria.length?src.competition.challengeCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.pairTeamCriteria.map(x=>[...x]);
  out.competition.teamCriteria=Array.isArray(src.competition?.teamCriteria)&&src.competition.teamCriteria.length?src.competition.teamCriteria.map(x=>[String(x[0]||""),Number(x[1]||0)]):out.competition.pairTeamCriteria.map(x=>[...x]);
  out.participants=Array.isArray(src.participants)?src.participants:base.participants;
+ out.attendance=(src.attendance&&typeof src.attendance==="object")?src.attendance:{enabledCategories:[],records:{}};
+ out.attendance.enabledCategories=Array.isArray(out.attendance.enabledCategories)?out.attendance.enabledCategories:[];
+ out.attendance.records=(out.attendance.records&&typeof out.attendance.records==="object")?out.attendance.records:{};
+ out.leaderboardSettings=(src.leaderboardSettings&&typeof src.leaderboardSettings==="object")?src.leaderboardSettings:{};
+ out.certificateSettings=(src.certificateSettings&&typeof src.certificateSettings==="object")?src.certificateSettings:{};
  out.musicLibrary=Array.isArray(src.musicLibrary)?src.musicLibrary:[];
  out.participantMusicAssignments=(src.participantMusicAssignments&&typeof src.participantMusicAssignments==="object")?src.participantMusicAssignments:{};
  out.liveShow=(src.liveShow&&typeof src.liveShow==="object")?src.liveShow:{category:"",currentPid:"",completed:[],status:"waiting",lastCommand:null};
@@ -1384,7 +1433,13 @@ function deductionsFor(p,category){
  return state.deductions.filter(d=>d.participant===p&&(!d.category||d.category===target)).reduce((a,b)=>a+Number(b.amount),0);
 }
 function rawTotal(s){if(!s)return 0;if(Array.isArray(s.values))return s.values.reduce((a,v)=>a+Number(v||0),0);return criteria.reduce((a,[k])=>a+Number(s[k]||0),0)}
-function isWithdrawn(pid,category){return (state.withdrawals||[]).some(x=>x.p===pid&&x.category===category);}
+function isWithdrawn(pid,category){
+ const manuallyWithdrawn=(state.withdrawals||[]).some(x=>x.p===pid&&x.category===category);
+ if(manuallyWithdrawn)return true;
+ const attendance=state.attendance||{};
+ if(!(attendance.enabledCategories||[]).includes(category))return false;
+ return attendance.records?.[`${category}::${pid}`]!=="present";
+}
 function finalScore(j,p,category){if(isWithdrawn(p,category))return null;const s=scoreFor(j,p);return s?rawTotal(s)-deductionsFor(p,category):null}
 function allFinal(p){return [1,2,3].map(j=>finalScore(j,p))}
 function avg(p){const a=allFinal(p).filter(x=>x!==null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
@@ -4706,6 +4761,169 @@ function sortFinalResultRows(select){
   tbody.appendChild(row);
  });
 }
+
+function attendanceKey(category,pid){return `${category}::${pid}`;}
+function attendanceStatus(category,pid){
+ if(!(state.attendance?.enabledCategories||[]).includes(category))return "not-enabled";
+ return state.attendance?.records?.[attendanceKey(category,pid)]==="present"?"present":"absent";
+}
+function setAttendanceEnabled(category,enabled){
+ state.attendance=state.attendance||{enabledCategories:[],records:{}};
+ const arr=state.attendance.enabledCategories||[];
+ state.attendance.enabledCategories=enabled?[...new Set([...arr,category])]:arr.filter(x=>x!==category);
+ save();renderAttendance();
+}
+function setAttendance(category,pid,status){
+ state.attendance=state.attendance||{enabledCategories:[],records:{}};
+ state.attendance.records=state.attendance.records||{};
+ state.attendance.records[attendanceKey(category,pid)]=status;
+ save();renderAttendance();
+}
+function markAllAttendance(category,status){
+ state.attendance=state.attendance||{enabledCategories:[],records:{}};
+ state.attendance.records=state.attendance.records||{};
+ getCompetitionEntries(category).forEach(p=>{state.attendance.records[attendanceKey(category,p.entryId||p.id)]=status;});
+ save();renderAttendance();
+}
+function renderAttendance(){
+ pageTitle("选手签到系统");
+ const cats=competitionGroups.flatMap(g=>g.items).filter(c=>isCompetitionCategoryEnabled(c));
+ const selected=state.activeAttendanceCategory||cats[0]||"";
+ state.activeAttendanceCategory=selected;
+ const people=selected?getCompetitionEntries(selected):[];
+ const enabled=(state.attendance?.enabledCategories||[]).includes(selected);
+ const present=people.filter(p=>attendanceStatus(selected,p.entryId||p.id)==="present").length;
+ document.getElementById("content").innerHTML=`
+ <div class="card"><h2>📋 选手签到系统</h2>
+ <p class="muted">选择比赛项目后，为该项目参赛单位签到。启用签到管理后，未签到的选手／队伍会自动按弃权处理，不计入评审排名及最终成绩。团体赛以队伍为签到单位。</p>
+ <div class="row"><div class="field"><label>比赛项目</label><select id="attendanceCategory" onchange="state.activeAttendanceCategory=this.value;save();renderAttendance()">${cats.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}</select></div></div>
+ <div class="notice" style="margin-top:12px">当前项目：<b>${esc(selected||"未设置项目")}</b>　签到：<b>${present}/${people.length}</b>　未签到：<b>${people.length-present}</b></div>
+ <div class="actions">
+  <button class="btn ${enabled?'btn-danger':'btn-primary'}" onclick="setAttendanceEnabled('${esc(selected)}',${!enabled})">${enabled?'关闭本项目签到管制':'启用本项目签到管制'}</button>
+  <button class="btn btn-green" onclick="markAllAttendance('${esc(selected)}','present')">全部签到</button>
+  <button class="btn btn-secondary" onclick="markAllAttendance('${esc(selected)}','absent')">全部设为未签到</button>
+ </div>
+ ${!enabled?'<div class="notice" style="margin-top:12px">目前尚未启用本项目签到管制。启用后，未签到者才会自动视为弃权；启用前不会影响现有评分与成绩。</div>':''}
+ </div>
+ <div class="card"><h2>参赛签到名单</h2><div class="table-wrap"><table><thead><tr><th>No</th><th>选手／队伍</th><th>所属队伍</th><th>签到状态</th><th>操作</th></tr></thead><tbody>
+ ${people.map((p,i)=>{const pid=p.entryId||p.id;const status=attendanceStatus(selected,pid);return `<tr><td>${i+1}</td><td>${esc(p.name||p.teamEntryName||"")}</td><td>${esc(p.team||"")}</td><td>${status==="present"?'<span class="pill pill-green">已签到</span>':status==="absent"&&enabled?'<span class="pill pill-red">未签到／自动弃权</span>':'<span class="pill">待签到</span>'}</td><td><button class="btn btn-small btn-green" onclick="setAttendance('${esc(selected)}','${esc(pid)}','present')">签到</button> <button class="btn btn-small btn-secondary" onclick="setAttendance('${esc(selected)}','${esc(pid)}','absent')">取消／未签到</button></td></tr>`}).join("")||'<tr><td colspan="5" class="empty">此项目暂无参赛名单</td></tr>'}
+ </tbody></table></div></div>`;
+}
+function leaderboardRows(category){
+ const people=getCompetitionEntries(category);
+ const assignment=state.judgeAssignments?.find(x=>x.category===category);
+ const judgeCount=Math.max(1,Number(state.competition?.judges||3));
+ const judgeIds=Array.from({length:judgeCount},(_,i)=>assignment?.judges?.[i]||"");
+ const rows=people.map(p=>{
+  const pid=p.entryId||p.id;
+  const withdrawn=isWithdrawn(pid,category);
+  const raw=judgeIds.map(id=>{const sc=id?scoreFor(id,pid):null;return sc?rawTotal(sc):null;}).filter(v=>v!==null);
+  if(withdrawn||!raw.length)return {pid,name:p.name||p.teamEntryName||"",withdrawn:true,score:null};
+  const avg=raw.reduce((a,b)=>a+b,0)/raw.length-deductionsFor(pid,category);
+  return {pid,name:p.name||p.teamEntryName||"",withdrawn:false,score:avg};
+ }).filter(x=>!x.withdrawn&&x.score!==null).sort((a,b)=>b.score-a.score);
+ let rank=0,last=null;
+ rows.forEach((r,i)=>{if(last===null||Math.abs(r.score-last)>1e-9)rank=i+1;r.rank=rank;last=r.score;});
+ return rows;
+}
+function renderLeaderboard(){
+ pageTitle("成绩排行榜");
+ const cats=competitionGroups.flatMap(g=>g.items).filter(c=>isCompetitionCategoryEnabled(c));
+ const selected=state.activeLeaderboardCategory||cats[0]||"";
+ state.activeLeaderboardCategory=selected;
+ const rows=selected?leaderboardRows(selected):[];
+ const setting=state.leaderboardSettings||{};
+ const shuffled=!!setting.shuffle;
+ const hideRank=!!setting.hideRank;
+ const displayRows=rows.slice();
+ if(shuffled)displayRows.sort((a,b)=>String(a.pid).localeCompare(String(b.pid))*0); // stable source order unless user presses shuffle
+ const order=setting.orderByCategory?.[selected];
+ const finalDisplay=Array.isArray(order)?order.map(id=>displayRows.find(r=>r.pid===id)).filter(Boolean).concat(displayRows.filter(r=>!order.includes(r.pid))):displayRows;
+ document.getElementById("content").innerHTML=`
+ <div class="card"><h2>🏆 成绩排行榜</h2><p class="muted">每个项目只展示名次与选手／队伍名称，不显示分数。可将公布顺序打乱，或暂时隐藏名次，避免直接按正式排名顺序公布。</p>
+ <div class="row"><div class="field"><label>比赛项目</label><select onchange="state.activeLeaderboardCategory=this.value;save();renderLeaderboard()">${cats.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}</select></div></div>
+ <div class="actions">
+ <button class="btn btn-primary" onclick="shuffleLeaderboard('${esc(selected)}')">🔀 打乱展示顺序</button>
+ <button class="btn btn-secondary" onclick="resetLeaderboardOrder('${esc(selected)}')">恢复正式排名顺序</button>
+ <button class="btn btn-secondary" onclick="toggleLeaderboardRank()"> ${hideRank?'显示名次':'隐藏名次'} </button>
+ <button class="btn btn-secondary" onclick="window.print()">🖨️ 打印排行榜</button>
+ </div></div>
+ <div class="card leaderboard-print"><h2>${esc(selected)}</h2><table><thead><tr><th>名次</th><th>选手／队伍名字</th></tr></thead><tbody>
+ ${finalDisplay.map(r=>`<tr><td>${hideRank?'待公布':r.rank}</td><td>${esc(r.name)}</td></tr>`).join("")||'<tr><td colspan="2" class="empty">目前没有可公布的成绩。请确认评审已提交评分且选手已完成签到。</td></tr>'}
+ </tbody></table></div>`;
+}
+function shuffleLeaderboard(category){
+ const rows=leaderboardRows(category);
+ const ids=rows.map(r=>r.pid);
+ for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}
+ state.leaderboardSettings=state.leaderboardSettings||{};
+ state.leaderboardSettings.orderByCategory=state.leaderboardSettings.orderByCategory||{};
+ state.leaderboardSettings.orderByCategory[category]=ids;
+ save();renderLeaderboard();
+}
+function resetLeaderboardOrder(category){
+ state.leaderboardSettings=state.leaderboardSettings||{};
+ state.leaderboardSettings.orderByCategory=state.leaderboardSettings.orderByCategory||{};
+ delete state.leaderboardSettings.orderByCategory[category];
+ save();renderLeaderboard();
+}
+function toggleLeaderboardRank(){
+ state.leaderboardSettings=state.leaderboardSettings||{};
+ state.leaderboardSettings.hideRank=!state.leaderboardSettings.hideRank;
+ save();renderLeaderboard();
+}
+function renderCertificates(){
+ pageTitle("证书整理打印");
+ const cats=competitionGroups.flatMap(g=>g.items).filter(c=>isCompetitionCategoryEnabled(c));
+ const selected=state.activeCertificateCategory||cats[0]||"";
+ state.activeCertificateCategory=selected;
+ const rows=selected?leaderboardRows(selected):[];
+ const settings=state.certificateSettings||{};
+ const title=settings.title||"获奖证书";
+ const issuer=settings.issuer||state.competition.name||"赛事主办单位";
+ document.getElementById("content").innerHTML=`
+ <div class="card"><h2>🎖️ 证书整理与打印</h2><p class="muted">先选择比赛项目，系统会依据最终成绩自动整理获奖名单。可修改证书标题、主办单位及获奖名次，再打印或另存为 PDF。</p>
+ <div class="row">
+  <div class="field"><label>比赛项目</label><select onchange="state.activeCertificateCategory=this.value;save();renderCertificates()">${cats.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
+  <div class="field"><label>证书标题</label><input id="certificateTitle" value="${esc(title)}" onchange="saveCertificateSettings()"></div>
+  <div class="field"><label>颁发单位</label><input id="certificateIssuer" value="${esc(issuer)}" onchange="saveCertificateSettings()"></div>
+ </div>
+ <div class="row" style="margin-top:12px">
+  <div class="field"><label>获奖名次范围</label><select id="certificateMaxRank" onchange="saveCertificateSettings()">${[1,2,3,4,5,6,10,99].map(n=>`<option value="${n}" ${Number(settings.maxRank||3)===n?"selected":""}>${n===99?"全部有成绩选手":`前 ${n} 名`}</option>`).join("")}</select></div>
+  <div class="field"><label>证书纸张</label><select id="certificateOrientation" onchange="saveCertificateSettings()"><option value="landscape" ${(settings.orientation||"landscape")==="landscape"?"selected":""}>横向</option><option value="portrait" ${settings.orientation==="portrait"?"selected":""}>直向</option></select></div>
+ </div>
+ <div class="actions"><button class="btn btn-primary" onclick="printCertificates()">🖨️ 打印／保存 PDF</button><button class="btn btn-secondary" onclick="selectAllCertificates(true)">全选证书</button><button class="btn btn-secondary" onclick="selectAllCertificates(false)">取消全选</button></div>
+ </div>
+ <div class="card"><h2>证书名单（可勾选需要打印的选手）</h2><table><thead><tr><th>打印</th><th>名次</th><th>选手／队伍</th></tr></thead><tbody>
+ ${rows.filter(r=>r.rank<=Number(settings.maxRank||3)).map(r=>`<tr><td><input type="checkbox" class="certificate-select" value="${esc(r.pid)}" checked></td><td>${r.rank}</td><td>${esc(r.name)}</td></tr>`).join("")||'<tr><td colspan="3" class="empty">目前没有可制作证书的成绩</td></tr>'}
+ </tbody></table></div>
+ <div class="certificate-preview-note muted">证书版面为初始模板，后续可再调整校徽／Logo、签名、背景、边框、证书编号及文字内容。</div>`;
+}
+function saveCertificateSettings(){
+ state.certificateSettings=state.certificateSettings||{};
+ state.certificateSettings.title=document.getElementById("certificateTitle")?.value||"获奖证书";
+ state.certificateSettings.issuer=document.getElementById("certificateIssuer")?.value||"";
+ state.certificateSettings.maxRank=Number(document.getElementById("certificateMaxRank")?.value||3);
+ state.certificateSettings.orientation=document.getElementById("certificateOrientation")?.value||"landscape";
+ save();
+}
+function selectAllCertificates(checked){document.querySelectorAll(".certificate-select").forEach(x=>x.checked=checked);}
+function printCertificates(){
+ saveCertificateSettings();
+ const selectedIds=[...document.querySelectorAll(".certificate-select:checked")].map(x=>x.value);
+ const category=state.activeCertificateCategory;
+ const rows=leaderboardRows(category).filter(r=>selectedIds.includes(r.pid));
+ if(!rows.length){alert("请至少选择一位选手打印证书。");return;}
+ const settings=state.certificateSettings||{};
+ const maxRank=Number(settings.maxRank||3);
+ const orientation=settings.orientation||"landscape";
+ const html=rows.filter(r=>r.rank<=maxRank).map(r=>`<section class="certificate-page"><div class="certificate-frame"><div class="certificate-kicker">${esc(settings.issuer||state.competition.name||"赛事主办单位")}</div><h1>${esc(settings.title||"获奖证书")}</h1><div class="certificate-subtitle">兹证明</div><div class="certificate-name">${esc(r.name)}</div><div class="certificate-body">在「${esc(category)}」中表现优异，荣获</div><div class="certificate-rank">第 ${r.rank} 名</div><div class="certificate-footer"><span>${esc(state.competition.name||"")}</span><span>主办单位　________________</span></div></div></section>`).join("");
+ const w=window.open("","_blank");
+ if(!w){alert("浏览器阻止了打印窗口，请允许此网站开启弹出窗口后重试。");return;}
+ w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>证书打印</title><style>@page{size:A4 ${orientation};margin:10mm}*{box-sizing:border-box}body{margin:0;font-family:"Microsoft JhengHei",serif;color:#523719}.certificate-page{height:190mm;display:flex;align-items:center;justify-content:center;page-break-after:always}.certificate-frame{width:100%;height:100%;border:7px double #b58a42;padding:22mm 18mm;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fffdf6}.certificate-kicker{font-size:18px;letter-spacing:4px}.certificate-frame h1{font-size:42px;letter-spacing:12px;margin:14mm 0 8mm}.certificate-subtitle{font-size:20px}.certificate-name{font-size:34px;font-weight:bold;border-bottom:1px solid #b58a42;padding:8mm 20mm;margin:5mm 0}.certificate-body{font-size:20px;line-height:1.8}.certificate-rank{font-size:34px;font-weight:bold;color:#9a6a21;margin-top:8mm}.certificate-footer{width:100%;display:flex;justify-content:space-between;margin-top:18mm;font-size:14px}</style></head><body>${html}<script>window.onload=()=>window.print()<\/script></body></html>`);
+ w.document.close();
+}
+
 function renderResults(){
  pageTitle("最终成绩");
  const groups=competitionGroups||[];
@@ -4848,11 +5066,31 @@ function confirmLeaveUnsaved(){
 function showPage(nextPage){
  if(!bypassUnsavedGuard && nextPage!==page && !confirmLeaveUnsaved())return;
  page=nextPage;
- document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
- ({home:renderHome,competition:renderCompetition,participants:renderParticipants,music:renderMusicManagement,stageControl:renderStageControl,judges:renderJudges,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults,aiDesign:renderAIDesign}[page]||renderHome)();
+ document.querySelectorAll(".nav [data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
+ syncNavigationGroups(page);
+ ({home:renderHome,competition:renderCompetition,participants:renderParticipants,music:renderMusicManagement,stageControl:renderStageControl,judges:renderJudges,attendance:renderAttendance,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults,leaderboard:renderLeaderboard,certificates:renderCertificates,aiDesign:renderAIDesign}[page]||renderHome)();
+}
+function syncNavigationGroups(activePage){
+ const groups=[...document.querySelectorAll(".nav-group")];
+ const activeGroup=groups.find(g=>g.querySelector(`[data-page="${activePage}"]`));
+ groups.forEach(g=>{
+  const selected=g===activeGroup;
+  g.classList.toggle("has-active",selected);
+  if(selected){g.classList.add("is-open");g.querySelector(".nav-group-toggle")?.setAttribute("aria-expanded","true");}
+  else if(!g.classList.contains("is-open"))g.querySelector(".nav-group-toggle")?.setAttribute("aria-expanded","false");
+ });
 }
 function navigate(nextPage){ showPage(nextPage); }
-document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
+document.querySelectorAll(".nav [data-page]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
+document.querySelectorAll(".nav-group-toggle").forEach(toggle=>toggle.addEventListener("click",()=>{
+ const group=toggle.closest(".nav-group");
+ const willOpen=!group.classList.contains("is-open");
+ document.querySelectorAll(".nav-group").forEach(other=>{
+  other.classList.remove("is-open");
+  other.querySelector(".nav-group-toggle")?.setAttribute("aria-expanded","false");
+ });
+ if(willOpen){group.classList.add("is-open");toggle.setAttribute("aria-expanded","true");}
+}));
 const mobileSidebarToggle=document.getElementById("mobileSidebarToggle");
 const mobileSidebarBackdrop=document.getElementById("mobileSidebarBackdrop");
 function closeMobileSidebar(){
@@ -4866,7 +5104,7 @@ if(mobileSidebarToggle){
  });
 }
 if(mobileSidebarBackdrop)mobileSidebarBackdrop.addEventListener("click",closeMobileSidebar);
-document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",closeMobileSidebar));
+document.querySelectorAll(".nav [data-page]").forEach(b=>b.addEventListener("click",closeMobileSidebar));
 
 const REQUESTED_PAGE=new URLSearchParams(window.location.search).get("page")||"";
 const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake"?"deductions":(["playmusic","stageControl"].includes(REQUESTED_PAGE)?"stageControl":(REQUESTED_PAGE==="musicmanagement"?"music":REQUESTED_PAGE)));
@@ -4967,6 +5205,8 @@ const INITIAL_PAGE=REQUESTED_PAGE==="judge"?"scoring":(REQUESTED_PAGE==="mistake
   });
 })();
 // 先把目标页面写入全局 page；云端同步完成后会调用 showPage(page)，避免被重置回首页。
+syncNavigationGroups(INITIAL_PAGE);
+document.querySelectorAll(".nav [data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===INITIAL_PAGE));
 if(["scoring","deductions"].includes(INITIAL_PAGE)) page=INITIAL_PAGE;
 if(INITIAL_PAGE==="scoring"){
  renderScoringEntry();
