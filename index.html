@@ -4186,7 +4186,7 @@ function renderScoreRow(p,judgeId,category){
    const shown=values[i]===""||values[i]===null||values[i]===undefined?"":values[i];
    return `<td class="score-input-cell"><input class="score-cell" ${withdrawn?"disabled":""} type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-max="${max}" data-jpid="${esc(judgeId)}-${esc(p.id)}" data-judge="${esc(judgeId)}" data-pid="${esc(pid)}" data-index="${i}" value="${esc(String(shown))}" oninput="handleScoreInput(this)" onkeydown="handleScoreKeydown(event,this)" onchange="handleScoreChange(this)"></td>`;
   }).join("")}
-  <td class="row-total" id="total-${esc(judgeId)}-${esc(pid)}">${withdrawn?"—":total.toFixed(1)}</td>
+  <td class="row-total" id="total-${esc(judgeId)}-${esc(pid)}">${withdrawn?"—":formatDeduction(total)}</td>
   <td class="withdraw-cell"><input type="checkbox" aria-label="弃赛" ${withdrawn?"checked":""} onchange="toggleWithdrawal('${esc(pid)}','${esc(category)}',this.checked)"></td>
  </tr>`;
 }
@@ -4269,7 +4269,7 @@ function updateRowTotalFromInput(input){
  const vals=[...row.querySelectorAll(".score-cell")].map(x=>parseFloat(x.value)||0);
  const total=vals.reduce((a,b)=>a+b,0);
  const totalEl=row.querySelector(".row-total");
- if(totalEl) totalEl.textContent=total.toFixed(1);
+ if(totalEl) totalEl.textContent=formatDeduction(total);
 }
 
 function handleScoreKeydown(e,input){
@@ -4333,6 +4333,10 @@ async function copyMistakeEntryLink(){
  }
 }
 
+function formatDeduction(value){
+ const n=Number(value)||0;
+ return n.toFixed(2).replace(/\\.?0+$/,"");
+}
 function renderDeductions(){
  pageTitle("失误扣分");
  if(state.activeDeductionCategory&&!isEnabledCompetitionProject(state.activeDeductionCategory)){state.activeDeductionCategory="";state.activeDeductionGroupIndex=-1;}
@@ -4352,7 +4356,7 @@ function renderDeductions(){
   const big=own.filter(d=>(d.type|| (Number(d.amount)>=1?"大失误":"小失误"))==="大失误").length;
   const manual=own.filter(d=>d.type==="手动输入分数").reduce((sum,d)=>sum+Math.max(0,Number(d.amount)||0),0);
   const total=small*0.5+big+manual;
-  return `<tr><td><b>${esc(p.displayName||p.name||"—")}</b></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',-1)" ${small===0?"disabled":""}>−</button><b>${small}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',1)">＋</button></div></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',-1)" ${big===0?"disabled":""}>−</button><b>${big}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',1)">＋</button></div></td><td><b class="pill pill-red">-${total.toFixed(1)}</b></td><td><input type="number" min="0" step="0.1" value="${manual?manual.toFixed(1):''}" placeholder="输入扣分" style="width:110px;text-align:center" onchange="setManualDeduction('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)"></td></tr>`;
+  return `<tr><td><b>${esc(p.displayName||p.name||"—")}</b></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',-1)" ${small===0?"disabled":""}>−</button><b>${small}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','小失误',1)">＋</button></div></td><td><div style="display:flex;align-items:center;justify-content:center;gap:8px"><button class="btn btn-secondary" onclick="changeDeductionCount('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',-1)" ${big===0?"disabled":""}>−</button><b>${big}</b><button class="btn btn-secondary" onclick="changeDeductionCount('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','大失误',1)">＋</button></div></td><td><b class="pill pill-red">-${formatDeduction(total)}</b></td><td><input type="number" min="0" step="0.01" value="${manual?formatDeduction(manual):''}" placeholder="输入扣分" style="width:110px;text-align:center" onchange="setManualDeduction('${String(entryId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)"></td></tr>`;
  }).join(""):`<tr><td colspan="5" class="empty">这个项目暂无选手</td></tr>`}</tbody></table></div>`:`<div class="notice" style="margin-top:16px">请选择上方其中一个比赛类别的项目，其他两个类别会自动恢复「请选择项目」。</div>`}
  </div>`;
 }
@@ -4428,19 +4432,29 @@ function renderJudgeOverviewSheet(category,judge,index){
   const final=raw===null?null:raw-deduction;
   const judgeAverage=withdrawn?null:finalScore(judgeId,pid,category);
   const judgeRank=withdrawn?undefined:judgeRanks.get(pid);
-  return `<tr class="${withdrawn?"withdrawn-score-row":""}">
+  return `<tr data-judge-rank="${withdrawn||judgeRank===undefined?"":judgeRank}" class="${withdrawn?"withdrawn-score-row":""}">
    <td class="judge-sheet-no">${i+1}</td>
    <td class="judge-sheet-team">${esc(p.displayName||p.name||p.teamEntryName||"")}${withdrawn?'<small style="display:block;color:#888">弃赛</small>':""}</td>
    ${values.map(v=>`<td class="judge-sheet-score">${v}</td>`).join("")}
    <td class="judge-sheet-final">${withdrawn?"—":raw===null?"—":raw.toFixed(1)}</td>
-   <td class="judge-sheet-deduction">${withdrawn?"—":raw===null?"—":deduction.toFixed(1)}</td>
+   <td class="judge-sheet-deduction">${withdrawn?"—":raw===null?"—":formatDeduction(deduction)}</td>
    <td class="judge-sheet-other">${withdrawn?"—":"0.0"}</td>
    <td class="judge-sheet-final">${withdrawn?"弃赛":final===null?"—":final.toFixed(1)}</td>
    <td class="judge-sheet-average">${withdrawn?"—":judgeAverage===null?"—":judgeAverage.toFixed(2)}</td>
    <td class="judge-sheet-rank">${withdrawn?"—":judgeRank===undefined?"—":judgeRank}</td>
   </tr>`;
  }).join("");
+ const rankOptions=[...new Set([...judgeRanks.values()])].sort((a,b)=>a-b);
  return `<section class="judge-overview-sheet">
+  <div class="judge-sheet-rank-filter" style="display:flex;align-items:center;gap:10px;justify-content:flex-end;padding:10px 12px 0">
+   <label style="font-weight:600">本评审排名筛选</label>
+   <select class="judge-rank-filter-select" onchange="filterJudgeOverviewRank(this)" style="min-width:150px;padding:7px 12px;border:1px solid #d8cdbb;border-radius:8px;background:#fff">
+    <option value="all">显示全部排名</option>
+    ${rankOptions.map(r=>`<option value="${r}">第 ${r} 名</option>`).join("")}
+    <option value="withdrawn">弃赛</option>
+    <option value="unranked">未有排名</option>
+   </select>
+  </div>
   <div class="judge-sheet-table-wrap"><table class="judge-sheet-table">
    <thead>
     <tr><th class="judge-sheet-title" colspan="${criteria.length+2}">${esc(category)}</th><th class="judge-sheet-judge" colspan="6">评审：${esc(judgeName)}</th></tr>
@@ -4450,6 +4464,20 @@ function renderJudgeOverviewSheet(category,judge,index){
    <tbody>${rows||`<tr><td class="judge-sheet-empty" colspan="${criteria.length+8}">这个项目目前没有参赛选手</td></tr>`}</tbody>
   </table></div>
  </section>`;
+}
+function filterJudgeOverviewRank(select){
+ const section=select.closest(".judge-overview-sheet");
+ if(!section)return;
+ const value=select.value;
+ section.querySelectorAll("tbody tr").forEach(row=>{
+  const rank=row.getAttribute("data-judge-rank")||"";
+  const withdrawn=row.classList.contains("withdrawn-score-row");
+  const show=value==="all" ||
+   (value==="withdrawn"&&withdrawn) ||
+   (value==="unranked"&&!withdrawn&&!rank) ||
+   (!withdrawn&&rank===value);
+  row.style.display=show?"":"none";
+ });
 }
 function renderJudgeOverview(){
  pageTitle("评审评分总览");
@@ -4539,7 +4567,7 @@ function finalResultsProjectSheet(category){
    <td>${i+1}</td><td class="final-result-name">${esc(r.p.displayName||r.p.name||'')}${withdrawn?'<small style="display:block;color:#888">弃赛</small>':""}</td>
    ${r.rawTotals.map(v=>`<td class="score-group-a">${withdrawn?"—":fmt(v)}</td>`).join('')}
    ${r.ranksByJudge.map(v=>`<td class="score-group-b">${withdrawn?"—":v??'—'}</td>`).join('')}
-   <td>${withdrawn?"—":r.deduction.toFixed(1)}</td><td>${withdrawn?"—":r.other.toFixed(1)}</td>
+   <td>${withdrawn?"—":r.formatDeduction(deduction)}</td><td>${withdrawn?"—":r.other.toFixed(1)}</td>
    <td class="final-result-rank">${withdrawn?"弃赛":rank??'—'}</td>
   </tr>`;
  }).join('');
@@ -4628,7 +4656,7 @@ function exportFinalResultsExcel(){
  [...Array.from({length:judgeCount},(_,i)=>["一","二","三","四","五","六"][i]||String(i+1)),"平均","排名",...Array.from({length:judgeCount},(_,i)=>["一","二","三","四","五","六"][i]||String(i+1)),"总积分","排名","失误扣分","其他","最终名次"].forEach(v=>subRow[c++]=v);
  aoa[groupRowIndex]=groupRow;aoa[subRowIndex]=subRow;
  rows.forEach((r,i)=>{
-  aoa.push([i+1,r.p.team||r.p.name||"",...r.raw.map(v=>v==null?"—":Number(v).toFixed(1)),r.average==null?"—":Number(r.average).toFixed(2),r.avgRank??"—",...r.ranks.map(v=>v??"—"),r.seatSum??"—",seatRanks.get(r.p.id)??"—",Number(r.deduction||0).toFixed(1),"0.0",seatRanks.get(r.p.id)??"—"]);
+  aoa.push([i+1,r.p.team||r.p.name||"",...r.raw.map(v=>v==null?"—":Number(v).toFixed(1)),r.average==null?"—":Number(r.average).toFixed(2),r.avgRank??"—",...r.ranks.map(v=>v??"—"),r.seatSum??"—",seatRanks.get(r.p.id)??"—",formatDeduction(r.deduction||0),"0.0",seatRanks.get(r.p.id)??"—"]);
  });
  const ws=XLSX.utils.aoa_to_sheet(aoa);
  const merges=[
