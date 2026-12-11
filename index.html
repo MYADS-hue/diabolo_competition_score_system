@@ -4441,20 +4441,10 @@ function renderJudgeOverviewSheet(category,judge,index){
    <td class="judge-sheet-other">${withdrawn?"—":"0.0"}</td>
    <td class="judge-sheet-final">${withdrawn?"弃赛":final===null?"—":final.toFixed(1)}</td>
    <td class="judge-sheet-average">${withdrawn?"—":judgeAverage===null?"—":judgeAverage.toFixed(2)}</td>
-   <td class="judge-sheet-rank">${withdrawn?"—":judgeRank===undefined?"—":judgeRank}</td>
+   <td class="judge-sheet-rank">${withdrawn?"—":`<select aria-label="选择本评审排名顺序" onchange="setJudgeRankOrder('${String(category).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','${String(judgeId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}','${String(pid).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)" style="min-width:86px;padding:5px 8px;border:1px solid #cfc6b8;border-radius:7px;background:#fff"><option value="">请选择</option>${people.map((_,ri)=>ri+1).map(n=>`<option value="${n}" ${Number(state.judgeRankOrders?.[`${category}::${judgeId}::${pid}`])===n?"selected":""}>第 ${n} 名</option>`).join("")}</select>`}</td>
   </tr>`;
  }).join("");
- const rankOptions=[...new Set([...judgeRanks.values()])].sort((a,b)=>a-b);
  return `<section class="judge-overview-sheet">
-  <div class="judge-sheet-rank-filter" style="display:flex;align-items:center;gap:10px;justify-content:flex-end;padding:10px 12px 0">
-   <label style="font-weight:600">本评审排名筛选</label>
-   <select class="judge-rank-filter-select" onchange="filterJudgeOverviewRank(this)" style="min-width:150px;padding:7px 12px;border:1px solid #d8cdbb;border-radius:8px;background:#fff">
-    <option value="all">显示全部排名</option>
-    ${rankOptions.map(r=>`<option value="${r}">第 ${r} 名</option>`).join("")}
-    <option value="withdrawn">弃赛</option>
-    <option value="unranked">未有排名</option>
-   </select>
-  </div>
   <div class="judge-sheet-table-wrap"><table class="judge-sheet-table">
    <thead>
     <tr><th class="judge-sheet-title" colspan="${criteria.length+2}">${esc(category)}</th><th class="judge-sheet-judge" colspan="6">评审：${esc(judgeName)}</th></tr>
@@ -4464,6 +4454,16 @@ function renderJudgeOverviewSheet(category,judge,index){
    <tbody>${rows||`<tr><td class="judge-sheet-empty" colspan="${criteria.length+8}">这个项目目前没有参赛选手</td></tr>`}</tbody>
   </table></div>
  </section>`;
+}
+function setJudgeRankOrder(category,judgeId,participantId,value){
+ if(!state.judgeRankOrders)state.judgeRankOrders={};
+ const key=`${category}::${judgeId}::${participantId}`;
+ if(value==="")delete state.judgeRankOrders[key];
+ else state.judgeRankOrders[key]=Number(value);
+ save();
+ // Update only ranking cell values in current page without disturbing other controls.
+ const activeCategory=state.activeOverviewCategory||category;
+ renderJudgeOverview();
 }
 function filterJudgeOverviewRank(select){
  const section=select.closest(".judge-overview-sheet");
@@ -4538,6 +4538,8 @@ function finalResultsProjectSheet(category){
   const ranksByJudge=judgeIds.map((id,j)=>{
    if(!id)return null;
    const ranked=people.map(person=>({id:person.entryId||person.id,score:finalScore(id,person.entryId||person.id,category)})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
+   const manual=state.judgeRankOrders?.[`${category}::${id}::${pid}`];
+   if(manual!==undefined&&manual!==null&&manual!=="")return Number(manual);
    const pos=ranked.findIndex(x=>x.id===pid);
    if(pos<0)return null;
    return ranked.findIndex(x=>x.score===ranked[pos].score)+1;
@@ -4567,7 +4569,7 @@ function finalResultsProjectSheet(category){
    <td>${i+1}</td><td class="final-result-name">${esc(r.p.displayName||r.p.name||'')}${withdrawn?'<small style="display:block;color:#888">弃赛</small>':""}</td>
    ${r.rawTotals.map(v=>`<td class="score-group-a">${withdrawn?"—":fmt(v)}</td>`).join('')}
    ${r.ranksByJudge.map(v=>`<td class="score-group-b">${withdrawn?"—":v??'—'}</td>`).join('')}
-   <td>${withdrawn?"—":r.formatDeduction(deduction)}</td><td>${withdrawn?"—":r.other.toFixed(1)}</td>
+   <td>${withdrawn?"—":formatDeduction(r.deduction)}</td><td>${withdrawn?"—":r.other.toFixed(1)}</td>
    <td class="final-result-rank">${withdrawn?"弃赛":rank??'—'}</td>
   </tr>`;
  }).join('');
