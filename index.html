@@ -4836,9 +4836,24 @@ function leaderboardRows(category){
  rows.forEach((r,i)=>{if(last===null||Math.abs(r.score-last)>1e-9)rank=i+1;r.rank=rank;last=r.score;});
  return rows;
 }
+function leaderboardDisplayRows(category){
+ const rows=leaderboardRows(category);
+ const setting=state.leaderboardSettings||{};
+ const range=setting.shuffleRanges?.[category]||{};
+ const start=Math.max(1,Number(range.start)||1);
+ const end=Math.max(start,Number(range.end)||3);
+ const ids=Array.isArray(range.ids)?range.ids:[];
+ return rows.map((r,index)=>{
+  const slot=index+1;
+  if(slot>=start&&slot<=end){
+   const shuffled=rows.find(x=>x.pid===ids[slot-start]);
+   return shuffled?{...shuffled,displayRank:"？？？",isShuffled:true}:{...r,displayRank:"？？？",isShuffled:true};
+  }
+  return {...r,displayRank:r.rank,isShuffled:false};
+ });
+}
 function renderLeaderboard(){
  pageTitle("成绩排行榜");
- // 两层筛选：已启用类别 -> 该类别下已启用项目。
  const enabledGroups=(competitionGroups||[]).filter(g=>state.enabledCompetitionCategories?.[g.name]!==false);
  const activeGroup=state.activeLeaderboardGroup&&enabledGroups.some(g=>g.name===state.activeLeaderboardGroup)
   ?state.activeLeaderboardGroup:(enabledGroups[0]?.name||"");
@@ -4847,23 +4862,14 @@ function renderLeaderboard(){
  const projects=(selectedGroup?.items||[]).filter(project=>isCompetitionCategoryEnabled(project));
  const selected=projects.includes(state.activeLeaderboardCategory)?state.activeLeaderboardCategory:(projects[0]||"");
  state.activeLeaderboardCategory=selected;
- const rows=selected?leaderboardRows(selected):[];
+ const displayRows=selected?leaderboardDisplayRows(selected):[];
  const setting=state.leaderboardSettings||{};
  const hideRank=!!setting.hideRank;
  const range=setting.shuffleRanges?.[selected]||{};
  const startRank=Math.max(1,Number(range.start)||1);
  const endRank=Math.max(startRank,Number(range.end)||3);
- const shuffledIds=Array.isArray(range.ids)?range.ids:[];
- const displayRows=rows.map((r,index)=>{
-  const slot=index+1;
-  if(slot>=startRank&&slot<=endRank){
-   const pid=shuffledIds[slot-startRank];
-   const shuffled=rows.find(x=>x.pid===pid);
-   return shuffled?{...shuffled,displayRank:"？？？",isShuffled:true}: {...r,displayRank:"？？？",isShuffled:true};
-  }
-  return {...r,displayRank:r.rank,isShuffled:false};
- });
- const activeRange=shuffledIds.length>0;
+ const activeRange=(range.ids||[]).length>0;
+ const printSelection=Array.isArray(state.leaderboardPrintSelection)?state.leaderboardPrintSelection:[selected].filter(Boolean);
  document.getElementById("content").innerHTML=`
  <div class="card"><h2>🏆 成绩排行榜</h2><p class="muted">先选择已启用的比赛类别及指定项目。可指定需要打乱的名次范围；范围内只随机调换选手名字，名次显示「？？？」；范围外维持正式名次及名字。</p>
  <div class="row">
@@ -4879,11 +4885,49 @@ function renderLeaderboard(){
  <div class="actions">
  <button class="btn btn-secondary" ${selected&&activeRange?"":"disabled"} onclick="resetLeaderboardOrder('${esc(selected)}')">恢复正式排名顺序</button>
  <button class="btn btn-secondary" onclick="toggleLeaderboardRank()"> ${hideRank?'显示名次':'隐藏名次'} </button>
- <button class="btn btn-secondary" ${selected?"":"disabled"} onclick="window.print()">🖨️ 打印排行榜</button>
+ </div></div>
+ <div class="card"><h2>🖨️ 多项目打印选择</h2><p class="muted">勾选需要打印的项目。可一次选择多个项目，系统会把每个项目的「选手／队伍名字、名次」连续排在同一份打印文件中，不打印后台操作按钮及其他页面内容。</p>
+ <div class="actions">
+ <button class="btn btn-secondary" onclick="setLeaderboardPrintSelection(true)">全选本类别项目</button>
+ <button class="btn btn-secondary" onclick="setLeaderboardPrintSelection(false)">清空选择</button>
+ <button class="btn btn-primary" onclick="printSelectedLeaderboards()">🖨️ 打印已选项目</button>
+ </div>
+ <div class="row" style="flex-wrap:wrap;gap:12px;margin-top:10px">
+ ${projects.map(project=>`<label style="display:flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid var(--border,#ddd);border-radius:8px"><input type="checkbox" class="leaderboard-print-project" value="${esc(project)}" ${printSelection.includes(project)?"checked":""} onchange="updateLeaderboardPrintSelection()"> ${esc(project)}</label>`).join("")||'<span class="muted">此类别没有已启用项目</span>'}
  </div></div>
  <div class="card leaderboard-print"><h2>${esc(selected||"尚未选择比赛项目")}</h2><table class="leaderboard-display-table" style="width:100%;table-layout:fixed;border-collapse:collapse"><colgroup><col style="width:50%"><col style="width:50%"></colgroup><thead><tr><th style="text-align:center;width:50%">选手／队伍名字</th><th style="text-align:center;width:50%">名次</th></tr></thead><tbody>
- ${displayRows.map(r=>`<tr><td style="text-align:center;width:50%;vertical-align:middle">${esc(r.name)}</td><td style="text-align:center;width:50%;vertical-align:middle">${hideRank?'待公布':(r.isShuffled?r.displayRank:r.displayRank)}</td></tr>`).join("")||'<tr><td colspan="2" class="empty" style="text-align:center">此类别没有已启用的比赛项目，或目前没有可公布的成绩。</td></tr>'}
+ ${displayRows.map(r=>`<tr><td style="text-align:center;width:50%;vertical-align:middle">${esc(r.name)}</td><td style="text-align:center;width:50%;vertical-align:middle">${hideRank?'待公布':r.displayRank}</td></tr>`).join("")||'<tr><td colspan="2" class="empty" style="text-align:center">此类别没有已启用的比赛项目，或目前没有可公布的成绩。</td></tr>'}
  </tbody></table></div>`;
+}
+function updateLeaderboardPrintSelection(){
+ state.leaderboardPrintSelection=[...document.querySelectorAll(".leaderboard-print-project:checked")].map(x=>x.value);
+ save();
+}
+function setLeaderboardPrintSelection(checked){
+ state.leaderboardPrintSelection=checked?[...document.querySelectorAll(".leaderboard-print-project")].map(x=>x.value):[];
+ renderLeaderboard();
+}
+function printSelectedLeaderboards(){
+ const selected=[...document.querySelectorAll(".leaderboard-print-project:checked")].map(x=>x.value);
+ if(!selected.length){alert("请至少勾选一个比赛项目。");return;}
+ const hideRank=!!state.leaderboardSettings?.hideRank;
+ const sections=selected.map(category=>{
+  const rows=leaderboardDisplayRows(category);
+  return `<section class="print-project"><h2>${esc(category)}</h2><table><thead><tr><th>选手／队伍名字</th><th>名次</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${hideRank?'待公布':r.displayRank}</td></tr>`).join("")||'<tr><td colspan="2">暂无成绩</td></tr>'}</tbody></table></section>`;
+ }).join("");
+ const w=window.open("","_blank");
+ if(!w){alert("浏览器阻止了打印窗口，请允许此网站开启弹出窗口后重试。");return;}
+ w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>成绩排行榜</title><style>
+ @page{size:A4 portrait;margin:12mm}
+ *{box-sizing:border-box}body{font-family:"Microsoft JhengHei",sans-serif;color:#222;margin:0}
+ .print-project{margin:0 0 12mm;break-inside:avoid;page-break-inside:avoid}
+ h2{text-align:center;font-size:18pt;margin:0 0 5mm;padding:0 0 3mm;border-bottom:1px solid #999}
+ table{width:100%;table-layout:fixed;border-collapse:collapse}
+ th,td{width:50%;text-align:center;vertical-align:middle;border:1px solid #888;padding:8px 10px;font-size:12pt}
+ th{background:#f3eadc;font-weight:700}
+ @media print{.print-project{break-inside:avoid;page-break-inside:avoid}}
+ </style></head><body>${sections}<script>window.onload=()=>window.print()<\/script></body></html>`);
+ w.document.close();
 }
 function shuffleLeaderboard(category){
  const rows=leaderboardRows(category);
