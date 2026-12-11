@@ -2269,7 +2269,7 @@ function renderCompetition(){
  <div class="competition-project-editor">
   ${competitionGroups.map((g,i)=>`
    <div class="competition-project-column">
-    <div class="competition-project-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(g.name)}</span><label style="display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px"><input class="competition-category-enabled" type="checkbox" data-category="${esc(g.name)}" ${isCompetitionCategoryEnabled(g.name)?"checked":""}>启用项目</label></div>
+    <div class="competition-project-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>${esc(g.name)}</span><label style="display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px"><input class="competition-category-enabled" type="checkbox" data-category="${esc(g.name)}" ${isCompetitionCategoryEnabled(g.name)?"checked":""} onchange="toggleCompetitionGroupEnabled(this)">启用项目</label></div>
     <div class="competition-project-list" id="competitionProjectRows${i}">
      ${g.items.map((cat,j)=>`<div class="competition-project-edit-row">
        <input class="competition-project-name" value="${esc(cat)}" maxlength="80" aria-label="${esc(g.name)}项目${j+1}">
@@ -2314,6 +2314,13 @@ function removeCompetitionProject(groupIndex,button){
  if(!list)return;
  if(list.querySelectorAll(".competition-project-edit-row").length<=1){alert("每个比赛类别至少保留一个项目");return;}
  button.closest(".competition-project-edit-row")?.remove();
+}
+function toggleCompetitionGroupEnabled(input){
+ const groupName=input?.dataset?.category;
+ if(!groupName)return;
+ state.enabledCompetitionCategories=state.enabledCompetitionCategories||{};
+ state.enabledCompetitionCategories[groupName]=!!input.checked;
+ save();
 }
 function saveCompetitionProjects(){
  const next=[];
@@ -4675,10 +4682,11 @@ function sortJudgeOverviewRows(select){
 function renderJudgeOverview(){
  pageTitle("评审评分总览");
  // 只呈现赛事管理中已启用的类别；每个类别下只列出该类别的启用项目。
- const groups=(competitionGroups||[]).filter(group=>
-  state.enabledCompetitionCategories?.[group.name]!==false &&
-  (group.items||[]).some(category=>isCompetitionCategoryEnabled(category))
- );
+ const groups=(competitionGroups||[]).filter(group=>{
+  const enabled=state.enabledCompetitionCategories?.[group.name]!==false;
+  const enabledProjects=(group.items||[]).filter(category=>isCompetitionCategoryEnabled(category));
+  return enabled && enabledProjects.length>0;
+ });
  const activeGroup=groups.some(g=>g.name===state.activeOverviewGroup)?state.activeOverviewGroup:"";
  const activeCategory=activeGroup && (groups.find(g=>g.name===activeGroup)?.items||[]).includes(state.activeOverviewCategory) && isCompetitionCategoryEnabled(state.activeOverviewCategory)
   ?state.activeOverviewCategory:"";
@@ -4686,12 +4694,12 @@ function renderJudgeOverview(){
   state.activeOverviewGroup=activeGroup;
   state.activeOverviewCategory=activeCategory;
  }
- const filters=groups.map((group,groupIndex)=>{
+ const filters=groups.map((group)=>{
   const selected=activeGroup===group.name?activeCategory:"";
   const activeItems=(group.items||[]).filter(c=>isCompetitionCategoryEnabled(c));
   if(!activeItems.length)return "";
   return `<div class="field judge-overview-filter">
-   <label>${groupIndex+1}. ${esc(group.name)}</label>
+   <label>${esc(group.name)}</label>
    <select onchange="selectJudgeOverviewCategory('${String(group.name).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)">
     <option value="">请选择项目</option>
     ${activeItems.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}
