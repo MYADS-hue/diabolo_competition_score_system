@@ -1493,7 +1493,11 @@ state.enabledCompetitionCategories=state.enabledCompetitionCategories||{};
 ["个人舞台赛","双人舞台赛","挑战赛","团体舞台赛"].forEach(name=>{
  if(typeof state.enabledCompetitionCategories[name]!=="boolean")state.enabledCompetitionCategories[name]=true;
 });
-function isCompetitionCategoryEnabled(name){return state.enabledCompetitionCategories?.[name]!==false;}
+function isCompetitionCategoryEnabled(name){
+ const group=(competitionGroups||[]).find(g=>(g.items||[]).includes(name));
+ // 项目是否启用由「赛事管理系统」中的类别开关控制，开关键是组别名称而非单个项目名称。
+ return group ? state.enabledCompetitionCategories?.[group.name]!==false : true;
+}
 let competitionCategories=competitionGroups.flatMap(g=>g.items);
 
 migrateParticipants();
@@ -4828,28 +4832,37 @@ function leaderboardRows(category){
 }
 function renderLeaderboard(){
  pageTitle("成绩排行榜");
- const cats=competitionGroups.flatMap(g=>g.items).filter(c=>isCompetitionCategoryEnabled(c));
- const selected=state.activeLeaderboardCategory||cats[0]||"";
+ // 先按赛事类别开关筛选，再由第二个下拉框选择该类别下的具体比赛项目。
+ const enabledGroups=(competitionGroups||[]).filter(g=>state.enabledCompetitionCategories?.[g.name]!==false);
+ const groupNames=enabledGroups.map(g=>g.name);
+ const activeGroup=state.activeLeaderboardGroup&&groupNames.includes(state.activeLeaderboardGroup)
+  ?state.activeLeaderboardGroup:(enabledGroups[0]?.name||"");
+ state.activeLeaderboardGroup=activeGroup;
+ const selectedGroup=enabledGroups.find(g=>g.name===activeGroup);
+ const projects=(selectedGroup?.items||[]).filter(project=>isCompetitionCategoryEnabled(project));
+ const selected=projects.includes(state.activeLeaderboardCategory)
+  ?state.activeLeaderboardCategory:(projects[0]||"");
  state.activeLeaderboardCategory=selected;
  const rows=selected?leaderboardRows(selected):[];
  const setting=state.leaderboardSettings||{};
- const shuffled=!!setting.shuffle;
  const hideRank=!!setting.hideRank;
  const displayRows=rows.slice();
- if(shuffled)displayRows.sort((a,b)=>String(a.pid).localeCompare(String(b.pid))*0); // stable source order unless user presses shuffle
  const order=setting.orderByCategory?.[selected];
  const finalDisplay=Array.isArray(order)?order.map(id=>displayRows.find(r=>r.pid===id)).filter(Boolean).concat(displayRows.filter(r=>!order.includes(r.pid))):displayRows;
  document.getElementById("content").innerHTML=`
- <div class="card"><h2>🏆 成绩排行榜</h2><p class="muted">每个项目只展示名次与选手／队伍名称，不显示分数。可将公布顺序打乱，或暂时隐藏名次，避免直接按正式排名顺序公布。</p>
- <div class="row"><div class="field"><label>比赛项目</label><select onchange="state.activeLeaderboardCategory=this.value;save();renderLeaderboard()">${cats.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}</select></div></div>
+ <div class="card"><h2>🏆 成绩排行榜</h2><p class="muted">先选择已启用的比赛类别，再选择该类别下已启用的具体项目。排行榜只展示名次与选手／队伍名称，不显示分数。</p>
+ <div class="row">
+  <div class="field"><label>比赛类别</label><select id="leaderboardGroup" onchange="state.activeLeaderboardGroup=this.value;state.activeLeaderboardCategory='';save();renderLeaderboard()">${enabledGroups.map(g=>`<option value="${esc(g.name)}" ${g.name===activeGroup?"selected":""}>${esc(g.name)}</option>`).join("")||'<option value="">没有已启用的比赛类别</option>'}</select></div>
+  <div class="field"><label>指定比赛项目</label><select id="leaderboardProject" onchange="state.activeLeaderboardCategory=this.value;save();renderLeaderboard()">${projects.map(project=>`<option value="${esc(project)}" ${project===selected?"selected":""}>${esc(project)}</option>`).join("")||'<option value="">此类别没有已启用的比赛项目</option>'}</select></div>
+ </div>
  <div class="actions">
- <button class="btn btn-primary" onclick="shuffleLeaderboard('${esc(selected)}')">🔀 打乱展示顺序</button>
- <button class="btn btn-secondary" onclick="resetLeaderboardOrder('${esc(selected)}')">恢复正式排名顺序</button>
+ <button class="btn btn-primary" ${selected?"":"disabled"} onclick="shuffleLeaderboard('${esc(selected)}')">🔀 打乱展示顺序</button>
+ <button class="btn btn-secondary" ${selected?"":"disabled"} onclick="resetLeaderboardOrder('${esc(selected)}')">恢复正式排名顺序</button>
  <button class="btn btn-secondary" onclick="toggleLeaderboardRank()"> ${hideRank?'显示名次':'隐藏名次'} </button>
- <button class="btn btn-secondary" onclick="window.print()">🖨️ 打印排行榜</button>
+ <button class="btn btn-secondary" ${selected?"":"disabled"} onclick="window.print()">🖨️ 打印排行榜</button>
  </div></div>
- <div class="card leaderboard-print"><h2>${esc(selected)}</h2><table><thead><tr><th>名次</th><th>选手／队伍名字</th></tr></thead><tbody>
- ${finalDisplay.map(r=>`<tr><td>${hideRank?'待公布':r.rank}</td><td>${esc(r.name)}</td></tr>`).join("")||'<tr><td colspan="2" class="empty">目前没有可公布的成绩。请确认评审已提交评分且选手已完成签到。</td></tr>'}
+ <div class="card leaderboard-print"><h2>${esc(selected||"尚未选择比赛项目")}</h2><table><thead><tr><th>名次</th><th>选手／队伍名字</th></tr></thead><tbody>
+ ${finalDisplay.map(r=>`<tr><td>${hideRank?'待公布':r.rank}</td><td>${esc(r.name)}</td></tr>`).join("")||'<tr><td colspan="2" class="empty">此类别没有已启用的比赛项目，或目前没有可公布的成绩。</td></tr>'}
  </tbody></table></div>`;
 }
 function shuffleLeaderboard(category){
