@@ -4674,16 +4674,27 @@ function sortJudgeOverviewRows(select){
 }
 function renderJudgeOverview(){
  pageTitle("评审评分总览");
- const groups=competitionGroups||[];
- const activeGroup=state.activeOverviewGroup||"";
- const activeCategory=state.activeOverviewCategory||"";
+ // 只呈现赛事管理中已启用的类别；每个类别下只列出该类别的启用项目。
+ const groups=(competitionGroups||[]).filter(group=>
+  state.enabledCompetitionCategories?.[group.name]!==false &&
+  (group.items||[]).some(category=>isCompetitionCategoryEnabled(category))
+ );
+ const activeGroup=groups.some(g=>g.name===state.activeOverviewGroup)?state.activeOverviewGroup:"";
+ const activeCategory=activeGroup && (groups.find(g=>g.name===activeGroup)?.items||[]).includes(state.activeOverviewCategory) && isCompetitionCategoryEnabled(state.activeOverviewCategory)
+  ?state.activeOverviewCategory:"";
+ if(state.activeOverviewGroup!==activeGroup || state.activeOverviewCategory!==activeCategory){
+  state.activeOverviewGroup=activeGroup;
+  state.activeOverviewCategory=activeCategory;
+ }
  const filters=groups.map((group,groupIndex)=>{
   const selected=activeGroup===group.name?activeCategory:"";
+  const activeItems=(group.items||[]).filter(c=>isCompetitionCategoryEnabled(c));
+  if(!activeItems.length)return "";
   return `<div class="field judge-overview-filter">
    <label>${groupIndex+1}. ${esc(group.name)}</label>
    <select onchange="selectJudgeOverviewCategory('${String(group.name).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)">
     <option value="">请选择项目</option>
-    ${group.items.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}
+    ${activeItems.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")}
    </select>
   </div>`;
  }).join("");
@@ -4702,10 +4713,10 @@ function renderJudgeOverview(){
     <button class="btn btn-secondary" onclick="window.print()">🖨️ 打印总览</button>
    </div>
   </div>
-  <div class="card judge-overview-filters-card" style="margin-top:18px">
+  ${groups.length?`<div class="card judge-overview-filters-card" style="margin-top:18px">
    <h2>选择比赛项目</h2>
    <div class="judge-overview-filters" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:14px">${filters}</div>
-  </div>
+  </div>`:`<div class="card" style="margin-top:18px"><div class="muted" style="text-align:center;padding:24px">目前没有已启用的比赛类别或项目。</div></div>`}
   <div class="judge-overview-filtered-projects" style="margin-top:18px">${sheets}</div>
  `;
 }
