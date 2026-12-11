@@ -1425,6 +1425,7 @@ function migrateParticipants(){
     p.personalCategory=p.personalCategory||p.categories.find(c=>competitionGroups?.[0]?.items.includes(c))||"";
     p.doubleCategory=p.doubleCategory||p.categories.find(c=>competitionGroups?.[1]?.items.includes(c))||"";
     p.teamCategory=p.teamCategory||p.categories.find(c=>competitionGroups?.find(g=>g.name==="团体舞台赛")?.items.includes(c))||"";
+    p.challengeCategory=p.challengeCategory||p.categories.find(c=>competitionGroups?.find(g=>g.name==="挑战赛")?.items.includes(c))||"";
     p.teamEntryName=String(p.teamEntryName||"").trim();
     p.challengeCategory=p.challengeCategory||p.categories.find(c=>competitionGroups?.find(g=>g.name==="挑战赛")?.items.includes(c))||"";
     delete p.number;
@@ -1500,9 +1501,13 @@ state.enabledCompetitionCategories=state.enabledCompetitionCategories||{};
  if(typeof state.enabledCompetitionCategories[name]!=="boolean")state.enabledCompetitionCategories[name]=true;
 });
 function isCompetitionCategoryEnabled(name){
- const group=(competitionGroups||[]).find(g=>(g.items||[]).includes(name));
- // 项目是否启用由「赛事管理系统」中的类别开关控制，开关键是组别名称而非单个项目名称。
- return group ? state.enabledCompetitionCategories?.[group.name]!==false : true;
+ const key=String(name||"").trim();
+ const group=(competitionGroups||[]).find(g=>String(g.name||"").trim()===key||(g.items||[]).includes(key));
+ if(!group)return false;
+ // 统一兼容类别名称或项目名称传入；开关只读取赛事管理中的类别启用状态。
+ const flags=state.enabledCompetitionCategories||{};
+ const value=flags[group.name];
+ return value===undefined||value===null||value===true||value===1||value==="true"||value==="1";
 }
 let competitionCategories=competitionGroups.flatMap(g=>g.items);
 
@@ -2852,7 +2857,8 @@ function ensureStageAudio(){
  return stageAudio;
 }
 const STAGE_MAIN_CATEGORIES=["个人舞台赛","双人舞台赛","挑战赛","团体舞台赛"];
-function enabledCompetitionGroups(){return STAGE_MAIN_CATEGORIES.map(name=>(competitionGroups||[]).find(g=>g.name===name)).filter(g=>g&&isCompetitionCategoryEnabled(g.name));}
+function enabledCompetitionGroups(){return (competitionGroups||[]).filter(g=>isCompetitionCategoryEnabled(g.name)&&(g.items||[]).length>0);}
+
 function isEnabledCompetitionProject(project){return enabledCompetitionGroups().some(g=>(g.items||[]).includes(project));}
 function stageCategoryOptions(){return STAGE_MAIN_CATEGORIES.filter(isCompetitionCategoryEnabled);}
 function stageCategoryMatches(project,cat){
@@ -3422,18 +3428,11 @@ function openParticipantForm(editId=""){
   </div>
 
   <div class="participant-category-grid">
-   <div class="participant-category-field">
-    <label>个人舞台赛</label>
-    <select id="pfPersonal"><option value="">不参加</option>${(isCompetitionCategoryEnabled("个人舞台赛")?competitionGroups[0].items:[]).map(x=>`<option value="${esc(x)}" ${current.personalCategory===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
-   </div>
-   <div class="participant-category-field">
-    <label>双人舞台赛</label>
-    <select id="pfDouble"><option value="">不参加</option>${(isCompetitionCategoryEnabled("双人舞台赛")?competitionGroups[1].items:[]).map(x=>`<option value="${esc(x)}" ${current.doubleCategory===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
-   </div>
-   <div class="participant-category-field">
-    <label>团体赛</label>
-    <select id="pfTeamProject"><option value="">不参加</option>${(isCompetitionCategoryEnabled("团体舞台赛")?competitionGroups[2].items:[]).map(x=>`<option value="${esc(x)}" ${current.teamCategory===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
-   </div>
+   ${enabledCompetitionGroups().map(group=>{
+    const map={"个人舞台赛":["personalCategory","pfPersonal"],"双人舞台赛":["doubleCategory","pfDouble"],"团体舞台赛":["teamCategory","pfTeamProject"],"挑战赛":["challengeCategory","pfChallenge"]};
+    const [prop,id]=map[group.name]||[`${group.name}Category`,`pfCategory${enabledCompetitionGroups().indexOf(group)}`];
+    return `<div class="participant-category-field"><label>${esc(group.name)}</label><select id="${esc(id)}"><option value="">不参加</option>${(group.items||[]).map(x=>`<option value="${esc(x)}" ${current[prop]===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div>`;
+   }).join("")}
   </div>
 
   <div class="form-hint">每个项目栏都是独立 Filter；同一位选手可以同时参加个人、双人及团体项目。</div>
@@ -3448,10 +3447,11 @@ function saveParticipant(editId=""){
  const team=document.getElementById("pfTeam").value.trim();
  const name=document.getElementById("pfName").value.trim();
  const phone=document.getElementById("pfPhone").value.trim();
- const personalCategory=document.getElementById("pfPersonal").value;
- const doubleCategory=document.getElementById("pfDouble").value;
- const teamCategory=document.getElementById("pfTeamProject").value;
- const categories=[personalCategory,doubleCategory,teamCategory].filter(Boolean);
+ const personalCategory=document.getElementById("pfPersonal")?.value||"";
+ const doubleCategory=document.getElementById("pfDouble")?.value||"";
+ const teamCategory=document.getElementById("pfTeamProject")?.value||"";
+ const challengeCategory=document.getElementById("pfChallenge")?.value||"";
+ const categories=[personalCategory,doubleCategory,challengeCategory,teamCategory].filter(Boolean);
 
  if(!team||!name){alert("请完整填写：队伍、选手名字");return;}
  if(!categories.length){alert("请至少选择一个参加项目");return;}
@@ -3460,14 +3460,14 @@ function saveParticipant(editId=""){
   const p=state.participants.find(x=>x.id===editId);
   if(p){
    p.team=team;p.name=name;p.phone=phone;
-   p.personalCategory=personalCategory;p.doubleCategory=doubleCategory;p.teamCategory=teamCategory;
+   p.personalCategory=personalCategory;p.doubleCategory=doubleCategory;p.challengeCategory=challengeCategory;p.teamCategory=teamCategory;
    p.categories=categories;p.category=categories[0];
   }
  }else{
   state.participants.push({
    id:"P"+Date.now()+Math.random().toString(36).slice(2,7),
    team,name,phone,
-   personalCategory,doubleCategory,teamCategory,
+   personalCategory,doubleCategory,challengeCategory,teamCategory,
    categories,category:categories[0]
   });
  }
@@ -3599,8 +3599,7 @@ function importParticipants(){ document.getElementById("participantFile").click(
 async function downloadParticipantTemplate(){
  if(typeof ExcelJS==="undefined"){alert("Excel 模版组件尚未加载，请刷新页面后再试。");return;}
  const categoryOrder=["个人舞台赛","双人舞台赛","挑战赛","团体舞台赛"];
- const enabledGroups=categoryOrder.map(name=>competitionGroups.find(g=>g.name===name))
-  .filter(g=>g&&isCompetitionCategoryEnabled(g.name));
+ const enabledGroups=enabledCompetitionGroups().slice().sort((a,b)=>categoryOrder.indexOf(a.name)-categoryOrder.indexOf(b.name));
  if(!enabledGroups.length){alert("目前没有启用的比赛类别。");return;}
 
  const workbook=new ExcelJS.Workbook();
@@ -4682,11 +4681,7 @@ function sortJudgeOverviewRows(select){
 function renderJudgeOverview(){
  pageTitle("评审评分总览");
  // 只呈现赛事管理中已启用的类别；每个类别下只列出该类别的启用项目。
- const groups=(competitionGroups||[]).filter(group=>{
-  const enabled=state.enabledCompetitionCategories?.[group.name]!==false;
-  const enabledProjects=(group.items||[]).filter(category=>isCompetitionCategoryEnabled(category));
-  return enabled && enabledProjects.length>0;
- });
+ const groups=enabledCompetitionGroups().filter(group=>(group.items||[]).some(category=>isCompetitionCategoryEnabled(category)));
  const activeGroup=groups.some(g=>g.name===state.activeOverviewGroup)?state.activeOverviewGroup:"";
  const activeCategory=activeGroup && (groups.find(g=>g.name===activeGroup)?.items||[]).includes(state.activeOverviewCategory) && isCompetitionCategoryEnabled(state.activeOverviewCategory)
   ?state.activeOverviewCategory:"";
@@ -4958,7 +4953,7 @@ function leaderboardDisplayRows(category){
 }
 function renderLeaderboard(){
  pageTitle("成绩排行榜");
- const enabledGroups=(competitionGroups||[]).filter(g=>state.enabledCompetitionCategories?.[g.name]!==false);
+ const enabledGroups=enabledCompetitionGroups();
  const activeGroup=state.activeLeaderboardGroup&&enabledGroups.some(g=>g.name===state.activeLeaderboardGroup)
   ?state.activeLeaderboardGroup:(enabledGroups[0]?.name||"");
  state.activeLeaderboardGroup=activeGroup;
@@ -5131,9 +5126,9 @@ function printCertificates(){
 
 function renderResults(){
  pageTitle("最终成绩");
- const groups=competitionGroups||[];
- const activeGroup=state.activeFinalGroup||"";
- const activeCategory=state.activeFinalCategory||"";
+ const groups=enabledCompetitionGroups();
+ const activeGroup=state.activeFinalGroup&&groups.some(g=>g.name===state.activeFinalGroup)?state.activeFinalGroup:"";
+ const activeCategory=state.activeFinalCategory&&groups.some(g=>g.items.includes(state.activeFinalCategory))?state.activeFinalCategory:"";
  const filters=groups.map((group,groupIndex)=>{
   const selected=activeGroup===group.name?activeCategory:"";
   return `<div class="field final-result-filter"><label>${groupIndex+1}. ${esc(group.name)}</label>
