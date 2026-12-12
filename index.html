@@ -5098,6 +5098,102 @@ function handlePaperScanCapture(input){
  if(!paperScanFiles.length){preview.innerHTML="<p class=\"muted\">没有取得图片。请使用 JPG、PNG 或 WEBP 格式。</p>";return;}
  preview.innerHTML=paperScanFiles.map((file,index)=>{const url=URL.createObjectURL(file);paperScanObjectUrls.push(url);return `<div class="card" style="margin:10px 0;padding:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><strong>原始照片 ${index+1}</strong><span class="muted">${(file.size/1024/1024).toFixed(2)} MB</span></div><div style="margin-top:10px;background:#f1f1f1;border-radius:10px;padding:8px;text-align:center"><img src="${url}" alt="完整纸本评分表照片 ${index+1}" style="display:block;width:100%;height:auto;max-height:72vh;object-fit:contain;margin:0 auto;border-radius:6px"></div><div class="muted" style="margin-top:8px;overflow-wrap:anywhere">${esc(file.name||"手机拍摄照片")}</div></div>`;}).join("")+`<p class="muted">共 ${paperScanFiles.length} 张照片。已显示完整原图；首次使用识别模型需保持网络连接。</p>`;
 }
+let paperScanSelection=null;
+let paperScanCropCanvases=[];
+function startPaperScoreGrid定位(){
+ if(!paperScanFiles.length){alert("请先拍摄或选择评分表照片。");return;}
+ const file=paperScanFiles[0],url=URL.createObjectURL(file),host=document.getElementById("paperScanGridLocator");
+ if(!host)return;
+ const project=document.getElementById("paperProject")?.value||state.activePaperScoringCategory||"";
+ const entries=project?getCompetitionEntries(project):[],criteria=project?criteriaForCategory(project):[];
+ if(!entries.length||!criteria.length){alert("请先选择已有参赛名单及评分标准的比赛项目。");URL.revokeObjectURL(url);return;}
+ host.innerHTML=`<div class="notice"><strong>评分格定位（人工框选）</strong><br>请在照片上拖曳，框住所有选手的「分数填写区域」：从第一位选手第一项分数格的左上角，到最后一位选手最后一项分数格的右下角。不要包含表头、编号及选手姓名。系统会按当前名单 ${entries.length} 行、${criteria.length} 项评分标准切割。</div><div style="position:relative;overflow:auto;touch-action:pan-y;border:1px solid var(--border,#ccc);border-radius:10px;background:#eee"><canvas id="paperScanLocateCanvas" style="display:block;max-width:100%;height:auto;touch-action:none"></canvas></div><div class="actions" style="margin-top:10px"><button class="btn btn-primary" type="button" onclick="cropPaperScoreGrid()">✂️ 按名单切割评分格</button><button class="btn btn-secondary" type="button" onclick="resetPaperScoreGridSelection()">重新框选</button></div><div id="paperScanGridCrops" style="margin-top:12px"></div>`;
+ const img=new Image();img.onload=()=>{const c=document.getElementById("paperScanLocateCanvas");if(!c)return;const scale=Math.min(1,1100/img.naturalWidth);c.width=Math.round(img.naturalWidth*scale);c.height=Math.round(img.naturalHeight*scale);const ctx=c.getContext('2d');ctx.drawImage(img,0,0,c.width,c.height);c.dataset.sourceWidth=img.naturalWidth;c.dataset.sourceHeight=img.naturalHeight;c.dataset.scale=scale;setupPaperScoreGridPointer(c);URL.revokeObjectURL(url);};img.onerror=()=>{host.innerHTML='<p class="muted">照片载入失败，请重新选择。</p>';URL.revokeObjectURL(url);};img.src=url;
+}
+function setupPaperScoreGridPointer(canvas){
+ let start=null;
+ const point=e=>{const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*(canvas.width/r.width),y:(e.clientY-r.top)*(canvas.height/r.height)};};
+ const redraw=rect=>{const ctx=canvas.getContext('2d');if(!canvas._baseImage)return;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(canvas._baseImage,0,0);if(rect){ctx.fillStyle='rgba(22,145,90,.16)';ctx.fillRect(rect.x,rect.y,rect.w,rect.h);ctx.strokeStyle='#078b55';ctx.lineWidth=Math.max(2,canvas.width/500);ctx.strokeRect(rect.x,rect.y,rect.w,rect.h);}};
+ const img=new Image();img.onload=()=>{canvas._baseImage=img;redraw(null);};img.src=canvas.toDataURL();
+ canvas.addEventListener('pointerdown',e=>{e.preventDefault();canvas.setPointerCapture(e.pointerId);start=point(e);paperScanSelection=null;});
+ canvas.addEventListener('pointermove',e=>{if(!start)return;const p=point(e);paperScanSelection={x:Math.min(start.x,p.x),y:Math.min(start.y,p.y),w:Math.abs(p.x-start.x),h:Math.abs(p.y-start.y)};redraw(paperScanSelection);});
+ canvas.addEventListener('pointerup',e=>{if(!start)return;const p=point(e);paperScanSelection={x:Math.min(start.x,p.x),y:Math.min(start.y,p.y),w:Math.abs(p.x-start.x),h:Math.abs(p.y-start.y)};start=null;redraw(paperScanSelection);});
+}
+function resetPaperScoreGridSelection(){paperScanSelection=null;const c=document.getElementById('paperScanLocateCanvas');if(c&&c._baseImage){const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);x.drawImage(c._baseImage,0,0);}const out=document.getElementById('paperScanGridCrops');if(out)out.innerHTML='';}
+function cropPaperScoreGrid(){
+ const c=document.getElementById('paperScanLocateCanvas'),out=document.getElementById('paperScanGridCrops');
+ if(!c||!paperScanSelection||paperScanSelection.w<20||paperScanSelection.h<20){alert('请先在照片上拖曳框选完整分数填写区域。');return;}
+ const project=document.getElementById('paperProject')?.value||state.activePaperScoringCategory||'';
+ const entries=project?getCompetitionEntries(project):[],criteria=project?criteriaForCategory(project):[];
+ if(!entries.length||!criteria.length){alert('当前项目没有名单或评分标准。');return;}
+ const scale=Number(c.dataset.scale)||1,srcW=Number(c.dataset.sourceWidth),srcH=Number(c.dataset.sourceHeight);
+ const image=document.createElement('canvas');image.width=srcW;image.height=srcH;image.getContext('2d').drawImage(c._baseImage,0,0,srcW,srcH);
+ const sx=paperScanSelection.x/scale,sy=paperScanSelection.y/scale,sw=paperScanSelection.w/scale,sh=paperScanSelection.h/scale;
+ if(sx<0||sy<0||sx+sw>srcW||sy+sh>srcH){alert('框选范围超出照片，请重新框选。');return;}
+ paperScanCropCanvases=[];const cards=[];
+ entries.forEach((entry,row)=>criteria.forEach((criterion,col)=>{
+  const padX=Math.min(3,sw/100),padY=Math.min(3,sh/Math.max(100,entries.length*30));
+  const x=sx+col*sw/criteria.length+padX,y=sy+row*sh/entries.length+padY,w=sw/criteria.length-2*padX,h=sh/entries.length-2*padY;
+  const crop=document.createElement('canvas');crop.width=Math.max(1,Math.round(w));crop.height=Math.max(1,Math.round(h));crop.getContext('2d').drawImage(image,x,y,w,h,0,0,crop.width,crop.height);paperScanCropCanvases.push({row,col,canvas:crop});
+  cards.push(`<div class="card" style="padding:8px;min-width:0"><div style="font-size:12px;font-weight:700">${row+1}. ${esc(entry.displayName||entry.name||'选手')}<br>${esc(criterion[0])}</div><img src="${crop.toDataURL('image/jpeg',.9)}" alt="评分格" style="display:block;width:100%;height:58px;object-fit:contain;background:#fff;border:1px solid #ddd;margin-top:6px"></div>`);
+ }));
+ out.innerHTML=`<div class="notice"><strong>已切割 ${paperScanCropCanvases.length} 个评分格</strong><br>请先检查切割位置，再逐格识别手写数字。识别结果必须人工核对，不会自动写入正式成绩。</div><div class="actions" style="margin:10px 0"><button class="btn btn-primary" type="button" id="paperScanCellOcrButton" onclick="runPaperScoreCellOcr()">🔢 开始逐格识别分数</button></div><div id="paperScanCellOcrStatus" class="muted" style="margin:8px 0">等待开始逐格识别。</div><div id="paperScanCellOcrResults"></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px">${cards.join('')}</div>`;
+}
+let paperScanCellResults=[];
+async function runPaperScoreCellOcr(){
+ if(paperScanOcrBusy)return;
+ if(!paperScanCropCanvases.length){alert("请先定位并切割评分格。");return;}
+ const btn=document.getElementById("paperScanCellOcrButton"),status=document.getElementById("paperScanCellOcrStatus"),out=document.getElementById("paperScanCellOcrResults");
+ if(!btn||!status||!out)return;
+ const project=document.getElementById("paperProject")?.value||state.activePaperScoringCategory||"";
+ const entries=project?getCompetitionEntries(project):[],criteria=project?criteriaForCategory(project):[];
+ if(!entries.length||!criteria.length){alert("找不到当前项目的选手名单或评分标准，请重新选择项目并切割。");return;}
+ paperScanOcrBusy=true;btn.disabled=true;btn.textContent="逐格识别处理中…";out.innerHTML="";
+ const setStatus=t=>status.textContent=t;
+ try{
+  setStatus("正在载入免费本地手写识别模型…首次使用需下载模型并保持网络连接。");
+  if(!paperScanOcrPipeline){
+   const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2");
+   env.allowLocalModels=false;env.allowRemoteModels=true;env.useBrowserCache=true;
+   paperScanOcrPipeline=await pipeline("image-to-text","Xenova/trocr-small-handwritten",{progress_callback:x=>{if(x?.status==="progress"&&x.total)setStatus(`正在下载模型… ${Math.round((x.loaded||0)/x.total*100)}%`);}});
+  }
+  paperScanCellResults=[];
+  for(let i=0;i<paperScanCropCanvases.length;i++){
+   const item=paperScanCropCanvases[i],criterion=criteria[item.col]||["评分项目",0],entry=entries[item.row]||{};
+   setStatus(`正在识别第 ${i+1}/${paperScanCropCanvases.length} 格：${item.row+1}号选手 · ${criterion[0]}`);
+   const source=item.canvas,scale=Math.max(3,Math.min(6,Math.floor(420/Math.max(1,source.width))));
+   const work=document.createElement("canvas");work.width=Math.max(160,source.width*scale);work.height=Math.max(100,source.height*scale);
+   const ctx=work.getContext("2d",{willReadFrequently:true});ctx.fillStyle="#fff";ctx.fillRect(0,0,work.width,work.height);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(source,0,0,work.width,work.height);
+   const pixels=ctx.getImageData(0,0,work.width,work.height),d=pixels.data;
+   for(let p=0;p<d.length;p+=4){const gray=.299*d[p]+.587*d[p+1]+.114*d[p+2];const v=gray<175?0:255;d[p]=d[p+1]=d[p+2]=v;}
+   ctx.putImageData(pixels,0,0);
+   const blob=await new Promise(resolve=>work.toBlob(resolve,"image/png"));
+   let raw="";
+   try{const pred=await paperScanOcrPipeline(blob);raw=(pred||[]).map(x=>x.generated_text||"").join(" ").trim();}catch(e){raw="";}
+   const match=raw.replace(/,/g,".").match(/\d+(?:\.\d+)?/);
+   const value=match?match[0]:"";
+   const max=Number(criterion[1]||0),numeric=value!==""?Number(value):NaN;
+   const valid=Number.isFinite(numeric)&&numeric>=0&&(!max||numeric<=max);
+   paperScanCellResults.push({row:item.row,col:item.col,raw,value,valid,max});
+  }
+  const rows=entries.map((entry,row)=>{
+   const cells=criteria.map((criterion,col)=>{
+    const idx=paperScanCellResults.findIndex(x=>x.row===row&&x.col===col),r=paperScanCellResults[idx]||{};
+    const bad=!r.valid;
+    return `<td style="border:1px solid #ddd;padding:6px;text-align:center;${bad?'background:#fff0ed;':''}"><input aria-label="${esc(criterion[0])}" inputmode="decimal" value="${esc(r.value||'')}" onchange="updatePaperScanCellValue(${row},${col},this.value)" style="width:68px;max-width:100%;text-align:center;padding:7px;border:1px solid ${bad?'#d33':'#aaa'};border-radius:6px;background:${bad?'#fff0ed':'white'}"><div style="font-size:11px;color:${bad?'#b42318':'#667085'}">${bad?'请核对':`上限 ${r.max}`}</div><div style="font-size:10px;color:#777">${esc(r.raw||'未识别')}</div></td>`;
+   }).join("");
+   return `<tr><td style="border:1px solid #ddd;padding:6px">${row+1}. ${esc(entry.displayName||entry.name||'选手')}</td>${cells}</tr>`;
+  }).join("");
+  out.innerHTML=`<div class="notice"><strong>逐格识别完成：${paperScanCellResults.length} 格</strong><br>红色格子表示未识别或超出评分上限。请对照原始照片逐格核对；此处修改仅保存在当前页面，尚未导入正式成绩。</div><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="border:1px solid #ddd;padding:6px">选手</th>${criteria.map(c=>`<th style="border:1px solid #ddd;padding:6px">${esc(c[0])}<br><small>上限 ${Number(c[1]||0)}</small></th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  setStatus("逐格识别完成。请人工核对所有数字，未提供自动成绩导入。");
+ }catch(err){console.error("Cell OCR failed",err);setStatus("逐格识别失败："+(err?.message||String(err)));}
+ finally{paperScanOcrBusy=false;btn.disabled=false;btn.textContent="🔢 重新逐格识别分数";}
+}
+function updatePaperScanCellValue(row,col,value){
+ const item=paperScanCellResults.find(x=>x.row===row&&x.col===col);if(!item)return;
+ const n=Number(value);item.value=value;item.valid=value.trim()!==""&&Number.isFinite(n)&&n>=0&&(!item.max||n<=item.max);
+}
+
 async function enhancePaperScanImage(file){
  const bitmap=await createImageBitmap(file);
  const maxSide=1800,scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));
@@ -5156,7 +5252,7 @@ function renderPaperScoring(){
  const entries=selected?getCompetitionEntries(selected):[];
  const criteria=selected?criteriaForCategory(selected):[];
  document.getElementById("content").innerHTML=`
- <div class="card"><h2>📝 纸本评分表／扫描录入</h2><p class="muted">第一阶段：按已启用项目及评审安排生成 A4 直式纸本评分表。每位评审一份完整名单，每位选手／队伍一行，附独立评分表编号，方便纸本整理；目前扫描识别与自动导入尚未接入，不会自动修改正式评分。</p>
+ <div class="card"><h2>📝 纸本评分表／扫描录入</h2><p class="muted">纸本评分表支持手机拍照、原图预览及评分格定位切割。切割结果目前供检查，不会自动修改正式评分。</p>
  <div class="row">
   <div class="field"><label>比赛类别</label><select id="paperGroup" onchange="state.activePaperScoringGroup=this.value;state.activePaperScoringCategory='';state.activePaperScoringJudge='';save();renderPaperScoring()">${groups.map(g=>`<option value="${esc(g.name)}" ${g.name===activeGroup?"selected":""}>${esc(g.name)}</option>`).join("")||'<option value="">没有已启用的比赛类别</option>'}</select></div>
   <div class="field"><label>指定比赛项目</label><select id="paperProject" onchange="state.activePaperScoringCategory=this.value;state.activePaperScoringJudge='';save();renderPaperScoring()">${projects.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")||'<option value="">此类别没有已启用的项目</option>'}</select></div>
@@ -5165,7 +5261,7 @@ function renderPaperScoring(){
  <div class="notice" style="margin-top:12px">参赛单位：${entries.length}　·　评分标准：${criteria.length} 项　·　纸张：A4 直式</div>
  <div class="actions"><button class="btn btn-primary" onclick="printPaperScoringSheets(false)">🖨️ 打印当前评审评分表</button><button class="btn btn-secondary" onclick="printPaperScoringSheets(true)">🖨️ 打印本项目全部评审评分表</button><button class="btn btn-secondary" onclick="printAllPaperScoringSheets()">🖨️ 一键打印所有项目评分表</button></div>
  </div>
- <div class="card"><h3>📷 手机拍照录入｜本地识别测试</h3><p class="muted">拍摄已填写的纸本评分表后，会在这里显示完整原图。点击「开始本地识别」会先进行轻度灰阶及对比增强，再运行本地手写识别模型；照片不会上传 Supabase。</p><div class="field"><label for="paperScanCamera">拍摄纸本评分表</label><input id="paperScanCamera" type="file" accept="image/*" capture="environment" onchange="handlePaperScanCapture(this)" style="width:100%;padding:12px;border:1px dashed var(--border,#aaa);border-radius:10px"><small class="muted">手机会优先调用后置摄像头；也可从相册选择。建议一次拍摄一张完整 A4 评分表，保持光线充足、纸张平整。</small></div><div id="paperScanPreview" style="margin-top:12px"><p class="muted">尚未拍摄评分表。</p></div><div class="actions"><button class="btn btn-primary" id="paperScanOcrButton" type="button" onclick="runPaperScanOcr()">🔎 开始本地识别</button><button class="btn btn-secondary" type="button" onclick="clearPaperScanPreview()">清除照片</button></div><p id="paperScanOcrStatus" class="muted" style="margin-top:10px">等待拍摄照片。</p><div id="paperScanOcrResult" style="margin-top:12px"></div><div class="notice" style="margin-top:10px">注意：当前阶段先确认原图预览及图像增强流程。TrOCR 仍是整张照片文字转录测试，尚未逐格定位分数；中文、数字及表格可能识别错误。结果只供测试，不会写入正式成绩。</div></div>
+ <div class="card"><h3>📷 手机拍照录入｜本地识别测试</h3><p class="muted">拍摄已填写的纸本评分表后，会在这里显示完整原图。点击「开始本地识别」会先进行轻度灰阶及对比增强，再运行本地手写识别模型；照片不会上传 Supabase。</p><div class="field"><label for="paperScanCamera">拍摄纸本评分表</label><input id="paperScanCamera" type="file" accept="image/*" capture="environment" onchange="handlePaperScanCapture(this)" style="width:100%;padding:12px;border:1px dashed var(--border,#aaa);border-radius:10px"><small class="muted">手机会优先调用后置摄像头；也可从相册选择。建议一次拍摄一张完整 A4 评分表，保持光线充足、纸张平整。</small></div><div id="paperScanPreview" style="margin-top:12px"><p class="muted">尚未拍摄评分表。</p></div><div class="actions"><button class="btn btn-primary" id="paperScanOcrButton" type="button" onclick="runPaperScanOcr()">🔎 开始本地识别（实验）</button><button class="btn btn-secondary" type="button" onclick="startPaperScoreGrid定位()">📐 定位评分格</button><button class="btn btn-secondary" type="button" onclick="clearPaperScanPreview()">清除照片</button></div><div id="paperScanGridLocator" style="margin-top:12px"></div><p id="paperScanOcrStatus" class="muted" style="margin-top:10px">等待拍摄照片。</p><div id="paperScanOcrResult" style="margin-top:12px"></div><div class="notice" style="margin-top:10px">注意：评分格定位采用人工框选区域，再按当前参赛名单与评分标准切割。当前仅完成格子定位及切割预览，尚未识别手写数字，也不会写入正式成绩。</div></div>
  <div class="card"><h3>纸本评分表预览</h3><div class="muted">${selected?esc(selected):"尚未选择项目"}　／　${esc(state.judges.find(j=>j.id===selectedJudge)?.name||"尚未安排评审")}</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>${c[1]}%</small></th>`).join("")}</tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td>${esc(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td>________</td>').join("")}</tr>`).join("")||`<tr><td colspan="${criteria.length+2}" class="empty">暂无参赛名单</td></tr>`}</tbody></table></div></div>`;
 }
 function printPaperScoringSheets(allJudges){
