@@ -1186,6 +1186,7 @@ html,body,button,input,select,textarea,table{
       <button type="button" class="nav-group-toggle" aria-expanded="false" aria-controls="navGroupScoring">📋 02　评审与评分 <span class="nav-chevron">⌄</span></button>
       <div class="nav-submenu" id="navGroupScoring">
         <button class="nav-link" data-page="scoring">评审输入</button>
+        <button class="nav-link" data-page="paperScoring">纸本评分表／扫描录入</button>
         <button class="nav-link" data-page="deductions">失误扣分</button>
         <button class="nav-link" data-page="judgeOverview">评审评分总览</button>
         <button class="nav-link" data-page="results">最终成绩</button>
@@ -5075,6 +5076,51 @@ function certificateRowsForProject(category){
   return {...row,awardName:award?.name||"",awardPosition:index+1};
  }).filter(row=>row.awardName);
 }
+function paperScoringProjects(){
+ return enabledCompetitionGroups().flatMap(g=>(g.items||[]).filter(c=>isCompetitionCategoryEnabled(c)));
+}
+function renderPaperScoring(){
+ pageTitle("纸本评分表／扫描录入");
+ const projects=paperScoringProjects();
+ const selected=projects.includes(state.activePaperScoringCategory)?state.activePaperScoringCategory:(projects[0]||"");
+ state.activePaperScoringCategory=selected;
+ const assignment=state.judgeAssignments?.find(x=>x.category===selected);
+ const assigned=(assignment?.judges||[]).filter(Boolean).map(id=>state.judges.find(j=>j.id===id)).filter(Boolean);
+ const selectedJudge=state.activePaperScoringJudge&&assigned.some(j=>j.id===state.activePaperScoringJudge)?state.activePaperScoringJudge:(assigned[0]?.id||"");
+ state.activePaperScoringJudge=selectedJudge;
+ const entries=selected?getCompetitionEntries(selected):[];
+ const criteria=selected?criteriaForCategory(selected):[];
+ document.getElementById("content").innerHTML=`
+ <div class="card"><h2>📝 纸本评分表／扫描录入</h2><p class="muted">第一阶段：按已启用项目及评审安排生成 A4 横向纸本评分表。每位评审一份完整名单，每位选手／队伍一行，附唯一编号及 QR Code。扫描识别与自动导入将在后续阶段接入；目前不会自动修改正式评分。</p>
+ <div class="row">
+  <div class="field"><label>比赛项目</label><select id="paperProject" onchange="state.activePaperScoringCategory=this.value;state.activePaperScoringJudge='';save();renderPaperScoring()">${projects.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")||'<option value="">没有已启用的项目</option>'}</select></div>
+  <div class="field"><label>指定评审</label><select id="paperJudge" onchange="state.activePaperScoringJudge=this.value;save();renderPaperScoring()">${assigned.map(j=>`<option value="${esc(j.id)}" ${j.id===selectedJudge?"selected":""}>${esc(j.name)}</option>`).join("")||'<option value="">此项目尚未安排评审</option>'}</select></div>
+ </div>
+ <div class="notice" style="margin-top:12px">参赛单位：${entries.length}　·　评分标准：${criteria.length} 项　·　纸张：A4 横向</div>
+ <div class="actions"><button class="btn btn-primary" ${!selected||!selectedJudge||!entries.length?"disabled":""} onclick="printPaperScoringSheets(false)">🖨️ 打印当前评审评分表</button><button class="btn btn-secondary" ${!selected||!assigned.length||!entries.length?"disabled":""} onclick="printPaperScoringSheets(true)">🖨️ 打印本项目全部评审评分表</button></div>
+ </div>
+ <div class="card"><h3>📷 第二阶段：扫描识别（待接入）</h3><p class="muted">后续可上传手机拍摄的 JPG、PNG 或 PDF。系统将读取表格编号、评审及手写分数，显示原图与识别结果供人工核对，再确认导入。</p><div class="field"><label>扫描文件上传入口（第二阶段启用）</label><input type="file" accept="image/*,.pdf" disabled><small class="muted">当前版本先建立固定纸本格式及编号，避免未完成识别验证就将错误分数写入正式成绩。</small></div></div>
+ <div class="card"><h3>纸本评分表预览</h3><div class="muted">${selected?esc(selected):"尚未选择项目"}　／　${esc(state.judges.find(j=>j.id===selectedJudge)?.name||"尚未安排评审")}</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>满分 ${c[1]}</small></th>`).join("")}</tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td>${esc(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td>________</td>').join("")}</tr>`).join("")||`<tr><td colspan="${criteria.length+2}" class="empty">暂无参赛名单</td></tr>`}</tbody></table></div></div>`;
+}
+function printPaperScoringSheets(allJudges){
+ const category=state.activePaperScoringCategory||"";
+ const assignment=state.judgeAssignments?.find(x=>x.category===category);
+ const judgeIds=allJudges?(assignment?.judges||[]).filter(Boolean):[state.activePaperScoringJudge].filter(Boolean);
+ const judges=judgeIds.map(id=>state.judges.find(j=>j.id===id)).filter(Boolean);
+ const entries=getCompetitionEntries(category),criteria=criteriaForCategory(category);
+ if(!judges.length||!entries.length){alert("请先选择已安排评审且有参赛名单的项目。");return;}
+ const safe=(v)=>String(v??"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const eventName=state.competition?.name||"扯铃比赛";
+ const pages=judges.map((judge,jIndex)=>{
+  const sheetId=`DPC-${Date.now().toString(36).toUpperCase()}-${jIndex+1}`;
+  const payload=JSON.stringify({sheetId,event:eventName,project:category,judgeId:judge.id,judge:judge.name,entries:entries.map((e,i)=>({no:i+1,entryId:e.entryId||e.id,name:e.displayName||e.name||""})),criteria:criteria.map(c=>({name:c[0],max:c[1]}))});
+  return `<section class="sheet"><header><div><h1>${safe(eventName)}</h1><h2>纸本评分表｜${safe(category)}</h2><p>评审：<b>${safe(judge.name)}</b>　　评分表编号：${safe(sheetId)}</p></div><div class="qrwrap"><div class="qr" data-qr='${safe(payload)}'></div><small>扫描识别编号</small></div></header><table><thead><tr><th class="no">No.</th><th class="name">选手／队伍</th>${criteria.map(c=>`<th>${safe(c[0])}<br><small>满分 ${c[1]}</small></th>`).join("")}<th class="total">总分</th></tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td class="entryname">${safe(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td class="writecell"></td>').join("")}<td class="writecell"></td></tr>`).join("")}</tbody></table><footer><span>请使用清晰数字填写；如需更改，请划线后在旁边重写。</span><span>评审签名：________________　日期：____________</span></footer></section>`;
+ }).join("");
+ const w=window.open("","_blank");if(!w){alert("浏览器阻止了打印窗口，请允许此网站开启弹出窗口后重试。");return;}
+ w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>纸本评分表</title><style>@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{font-family:Arial,'Microsoft YaHei',sans-serif;color:#111;margin:0}.sheet{page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto}header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #333;padding-bottom:7px;margin-bottom:10px}h1{font-size:19px;margin:0 0 4px}h2{font-size:16px;margin:0 0 5px}p{font-size:11px;margin:0}.qrwrap{text-align:center;font-size:9px}.qr{width:76px;height:76px}.qr img{width:76px;height:76px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #333;text-align:center;padding:5px 4px;font-size:11px}th{background:#e9edf1;height:42px}.no{width:38px}.name{width:210px}.total{width:70px}.entryname{font-weight:600}.writecell{height:49px}small{font-size:9px}footer{display:flex;justify-content:space-between;font-size:10px;margin-top:12px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>${pages}<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script><script>window.onload=()=>{document.querySelectorAll('.qr').forEach(el=>{try{new QRCode(el,{text:el.getAttribute('data-qr'),width:152,height:152,correctLevel:QRCode.CorrectLevel.M})}catch(e){el.textContent='QR生成失败'}});setTimeout(()=>window.print(),700)};<\/script></body></html>`);
+ w.document.close();
+}
+
 function renderCertificates(){
  pageTitle("证书整理打印");
  const cats=competitionGroups.flatMap(g=>g.items).filter(c=>isCompetitionCategoryEnabled(c));
@@ -5271,7 +5317,7 @@ function showPage(nextPage){
  page=nextPage;
  document.querySelectorAll(".nav [data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
  syncNavigationGroups(page);
- ({home:renderHome,competition:renderCompetition,participants:renderParticipants,music:renderMusicManagement,stageControl:renderStageControl,judges:renderJudges,attendance:renderAttendance,scoring:renderScoringEntry,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults,leaderboard:renderLeaderboard,certificates:renderCertificates,aiDesign:renderAIDesign}[page]||renderHome)();
+ ({home:renderHome,competition:renderCompetition,participants:renderParticipants,music:renderMusicManagement,stageControl:renderStageControl,judges:renderJudges,attendance:renderAttendance,scoring:renderScoringEntry,paperScoring:renderPaperScoring,scoringDetail:renderScoringPage,deductions:renderDeductions,average:renderAverage,ranking:renderRanking,judgeOverview:renderJudgeOverview,results:renderResults,leaderboard:renderLeaderboard,certificates:renderCertificates,aiDesign:renderAIDesign}[page]||renderHome)();
 }
 function syncNavigationGroups(activePage){
  const groups=[...document.querySelectorAll(".nav-group")];
