@@ -4941,14 +4941,17 @@ function leaderboardDisplayRows(category){
  const start=Math.max(1,Number(range.start)||1);
  const end=Math.max(start,Number(range.end)||3);
  const ids=Array.isArray(range.ids)?range.ids:[];
- return rows.map((r,index)=>{
+ // 排行榜只列出已配置奖项数量所覆盖的名次；未获奖名次不显示，也不进入打印。
+ return rows.flatMap((r,index)=>{
   const slot=index+1;
+  const configuredAward=awardForProjectPosition(category,slot);
+  if(!configuredAward)return [];
   if(slot>=start&&slot<=end){
    const shuffled=rows.find(x=>x.pid===ids[slot-start]);
-   return shuffled?{...shuffled,displayRank:"？？？",isShuffled:true}:{...r,displayRank:"？？？",isShuffled:true};
+   const displayRow=shuffled?{...shuffled}:{...r};
+   return [{...displayRow,displayRank:"？？？",awardName:configuredAward.name,isShuffled:true}];
   }
-  const configuredAward=awardForProjectPosition(category,slot);
-  return {...r,displayRank:configuredAward?.name||r.rank,isShuffled:false};
+  return [{...r,displayRank:configuredAward.name,awardName:configuredAward.name,isShuffled:false}];
  });
 }
 function renderLeaderboard(){
