@@ -255,7 +255,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
   .scoring-table{width:100%;display:table;font-size:10px;table-layout:fixed}
   .scoring-table thead{display:table-header-group}
   .scoring-table th{font-size:9px;padding:5px 1px;line-height:1.15}
-  .scoring-table th small{font-size:8px}
+  .scoring-table th small{font-size:10px;font-weight:600}
   .scoring-table td{padding:4px 1px;white-space:normal;line-height:1.1}
   .scoring-table th:nth-child(1){width:12%}
   .scoring-table th:nth-child(2){width:13%}
@@ -5095,7 +5095,7 @@ function renderPaperScoring(){
  const entries=selected?getCompetitionEntries(selected):[];
  const criteria=selected?criteriaForCategory(selected):[];
  document.getElementById("content").innerHTML=`
- <div class="card"><h2>📝 纸本评分表／扫描录入</h2><p class="muted">第一阶段：按已启用项目及评审安排生成 A4 横向纸本评分表。每位评审一份完整名单，每位选手／队伍一行，附独立评分表编号，方便纸本整理；目前扫描识别与自动导入尚未接入，不会自动修改正式评分。</p>
+ <div class="card"><h2>📝 纸本评分表／扫描录入</h2><p class="muted">第一阶段：按已启用项目及评审安排生成 A4 直式纸本评分表。每位评审一份完整名单，每位选手／队伍一行，附独立评分表编号，方便纸本整理；目前扫描识别与自动导入尚未接入，不会自动修改正式评分。</p>
  <div class="row">
   <div class="field"><label>比赛类别</label><select id="paperGroup" onchange="state.activePaperScoringGroup=this.value;state.activePaperScoringCategory='';state.activePaperScoringJudge='';save();renderPaperScoring()">${groups.map(g=>`<option value="${esc(g.name)}" ${g.name===activeGroup?"selected":""}>${esc(g.name)}</option>`).join("")||'<option value="">没有已启用的比赛类别</option>'}</select></div>
   <div class="field"><label>指定比赛项目</label><select id="paperProject" onchange="state.activePaperScoringCategory=this.value;state.activePaperScoringJudge='';save();renderPaperScoring()">${projects.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")||'<option value="">此类别没有已启用的项目</option>'}</select></div>
@@ -5105,7 +5105,7 @@ function renderPaperScoring(){
  <div class="actions"><button class="btn btn-primary" onclick="printPaperScoringSheets(false)">🖨️ 打印当前评审评分表</button><button class="btn btn-secondary" onclick="printPaperScoringSheets(true)">🖨️ 打印本项目全部评审评分表</button><button class="btn btn-secondary" onclick="printAllPaperScoringSheets()">🖨️ 一键打印所有项目评分表</button></div>
  </div>
  <div class="card"><h3>📷 第二阶段：扫描识别（待接入）</h3><p class="muted">后续可上传手机拍摄的 JPG、PNG 或 PDF。系统将读取表格编号、评审及手写分数，显示原图与识别结果供人工核对，再确认导入。</p><div class="field"><label>扫描文件上传入口（第二阶段启用）</label><input type="file" accept="image/*,.pdf" disabled><small class="muted">当前版本先建立固定纸本格式及编号，避免未完成识别验证就将错误分数写入正式成绩。</small></div></div>
- <div class="card"><h3>纸本评分表预览</h3><div class="muted">${selected?esc(selected):"尚未选择项目"}　／　${esc(state.judges.find(j=>j.id===selectedJudge)?.name||"尚未安排评审")}</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>满分 ${c[1]}</small></th>`).join("")}</tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td>${esc(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td>________</td>').join("")}</tr>`).join("")||`<tr><td colspan="${criteria.length+2}" class="empty">暂无参赛名单</td></tr>`}</tbody></table></div></div>`;
+ <div class="card"><h3>纸本评分表预览</h3><div class="muted">${selected?esc(selected):"尚未选择项目"}　／　${esc(state.judges.find(j=>j.id===selectedJudge)?.name||"尚未安排评审")}</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>${c[1]}%</small></th>`).join("")}</tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td>${esc(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td>________</td>').join("")}</tr>`).join("")||`<tr><td colspan="${criteria.length+2}" class="empty">暂无参赛名单</td></tr>`}</tbody></table></div></div>`;
 }
 function printPaperScoringSheets(allJudges){
  const category=document.getElementById("paperProject")?.value||state.activePaperScoringCategory||"";
@@ -5120,10 +5120,10 @@ function printPaperScoringSheets(allJudges){
  const eventName=state.competition?.name||"扯铃比赛";
  const pages=judges.map((judge,jIndex)=>{
   const sheetId=`DPC-${Date.now().toString(36).toUpperCase()}-${jIndex+1}`;
-  return `<section class="sheet"><header><div><h1>${safe(eventName)}</h1><h2>纸本评分表｜${safe(category)}</h2><p class="judge-name">评审：<b>${safe(judge.name)}</b></p><p class="sheet-id-line">评分表编号：${safe(sheetId)}</p></div><div class="sheet-code"><strong>评分表编号</strong><br>${safe(sheetId)}</div></header><table><thead><tr><th class="no">No.</th><th class="name">选手／队伍</th>${criteria.map(c=>`<th>${safe(c[0])}<br><small>满分 ${c[1]}</small></th>`).join("")}<th class="total">总分</th></tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td class="entryname">${safe(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td class="writecell"></td>').join("")}<td class="writecell"></td></tr>`).join("")}</tbody></table><footer><span>请使用清晰数字填写；如需更改，请划线后在旁边重写。</span><span>评审签名：________________　日期：____________</span></footer></section>`;
+  return `<section class="sheet"><header><div><h1>${safe(eventName)}</h1><h2>纸本评分表｜${safe(category)}</h2><p class="judge-name">评审：<b>${safe(judge.name)}</b></p><p class="sheet-id-line">评分表编号：${safe(sheetId)}</p></div><div class="sheet-code"><strong>评分表编号</strong><br>${safe(sheetId)}</div></header><table><thead><tr><th class="no">No.</th><th class="name">选手／队伍</th>${criteria.map(c=>`<th>${safe(c[0])}<br><small>${c[1]}%</small></th>`).join("")}<th class="total">总分</th></tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td class="entryname">${safe(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td class="writecell"></td>').join("")}<td class="writecell"></td></tr>`).join("")}</tbody></table><footer><span>请使用清晰数字填写；如需更改，请划线后在旁边重写。</span><span>评审签名：________________　日期：____________</span></footer></section>`;
  }).join("");
  const w=window.open("about:blank","_blank");if(!w){alert("打印窗口被浏览器拦截。请允许此网站弹出窗口后，再点击打印。");return;}
- w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>纸本评分表</title><style>@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,'Microsoft YaHei',sans-serif;color:#111;margin:0}.sheet{page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto}header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px}h1{font-size:17px;margin:0 0 3px}h2{font-size:14px;margin:0 0 4px}p{font-size:10px;margin:0}.judge-name{font-size:12px;font-weight:600;margin:5px 0 2px}.judge-name b{font-size:14px;letter-spacing:.3px}.sheet-id-line{font-size:9px;color:#444}.sheet-code{text-align:right;font-size:9px;line-height:1.5;border:1px solid #777;padding:5px 7px;min-width:105px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #333;text-align:center;padding:4px 2px;font-size:9px;overflow-wrap:anywhere}th{background:#e9edf1;height:38px}.no{width:27px}.name{width:125px}.total{width:48px}.entryname{font-weight:600}.writecell{height:43px}small{font-size:8px}footer{display:flex;justify-content:space-between;font-size:9px;margin-top:9px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>${pages}<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
+ w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>纸本评分表</title><style>@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,'Microsoft YaHei',sans-serif;color:#111;margin:0}.sheet{page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto}header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px}h1{font-size:17px;margin:0 0 3px}h2{font-size:14px;margin:0 0 4px}p{font-size:10px;margin:0}.judge-name{font-size:12px;font-weight:600;margin:5px 0 2px}.judge-name b{font-size:14px;letter-spacing:.3px}.sheet-id-line{font-size:9px;color:#444}.sheet-code{text-align:right;font-size:9px;line-height:1.5;border:1px solid #777;padding:5px 7px;min-width:105px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #333;text-align:center;padding:4px 2px;font-size:12px;overflow-wrap:anywhere}th{background:#e9edf1;height:38px}.no{width:27px}.name{width:125px}.total{width:48px}.entryname{font-weight:600;font-size:12px}.writecell{height:43px}small{font-size:10px;font-weight:600}footer{display:flex;justify-content:space-between;font-size:11px;margin-top:9px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>${pages}<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
  w.document.close();
 }
 
@@ -5143,7 +5143,7 @@ function printAllPaperScoringSheets(){
   judges.forEach(judge=>{
    sheetNo++;
    const sheetId=`DPC-${Date.now().toString(36).toUpperCase()}-${sheetNo}`;
-   pages.push(`<section class="sheet"><header><div><h1>${safe(eventName)}</h1><h2>纸本评分表｜${safe(category)}</h2><p class="judge-name">评审：<b>${safe(judge.name)}</b></p><p class="sheet-id-line">评分表编号：${safe(sheetId)}</p></div><div class="sheet-code"><strong>评分表编号</strong><br>${safe(sheetId)}</div></header><table><thead><tr><th class="no">No.</th><th class="name">选手／队伍</th>${criteria.map(c=>`<th>${safe(c[0])}<br><small>满分 ${c[1]}</small></th>`).join("")}<th class="total">总分</th></tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td class="entryname">${safe(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td class="writecell"></td>').join("")}<td class="writecell"></td></tr>`).join("")}</tbody></table><footer><span>请使用清晰数字填写；如需更改，请划线后在旁边重写。</span><span>评审签名：________________　日期：____________</span></footer></section>`);
+   pages.push(`<section class="sheet"><header><div><h1>${safe(eventName)}</h1><h2>纸本评分表｜${safe(category)}</h2><p class="judge-name">评审：<b>${safe(judge.name)}</b></p><p class="sheet-id-line">评分表编号：${safe(sheetId)}</p></div><div class="sheet-code"><strong>评分表编号</strong><br>${safe(sheetId)}</div></header><table><thead><tr><th class="no">No.</th><th class="name">选手／队伍</th>${criteria.map(c=>`<th>${safe(c[0])}<br><small>${c[1]}%</small></th>`).join("")}<th class="total">总分</th></tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td class="entryname">${safe(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td class="writecell"></td>').join("")}<td class="writecell"></td></tr>`).join("")}</tbody></table><footer><span>请使用清晰数字填写；如需更改，请划线后在旁边重写。</span><span>评审签名：________________　日期：____________</span></footer></section>`);
   });
  });
  if(!pages.length){alert("已启用项目中，没有同时具备参赛名单及评审安排的项目，暂时无法打印。");return;}
@@ -5157,8 +5157,8 @@ function printAllPaperScoringSheets(){
  p{font-size:10px;margin:0}.judge-name{font-size:12px;font-weight:600;margin:5px 0 2px}.judge-name b{font-size:14px;letter-spacing:.3px}
  .sheet-id-line{font-size:9px;color:#444}.sheet-code{text-align:right;font-size:9px;line-height:1.5;border:1px solid #777;padding:5px 7px;min-width:105px}
  table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #333;text-align:center;padding:4px 2px;font-size:9px;overflow-wrap:anywhere}
- th{background:#e9edf1;height:38px}.no{width:27px}.name{width:125px}.total{width:48px}.entryname{font-weight:600}.writecell{height:43px}
- small{font-size:8px}footer{display:flex;justify-content:space-between;font-size:9px;margin-top:9px}
+ th{background:#e9edf1;height:38px}.no{width:27px}.name{width:125px}.total{width:48px}.entryname{font-weight:600;font-size:12px}.writecell{height:43px}
+ small{font-size:10px;font-weight:600}footer{display:flex;justify-content:space-between;font-size:11px;margin-top:9px}
  @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
  </style></head><body>${pages.join("")}<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
  w.document.close();
