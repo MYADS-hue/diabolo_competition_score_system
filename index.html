@@ -4479,16 +4479,22 @@ function handleScoreKeydown(e,input){
  e.preventDefault(); e.stopPropagation();
  updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
  if(e.key==="Enter"){clearTimeout(cloudSaveTimer);pushStateToCloud();}
- if(e.key==="Enter") focusNextParticipantSameCriterion(input);
+ if(e.key==="Enter") focusNextScoreInParticipant(input);
  else focusScoreCell(input,e.key==="ArrowUp"?-1:1);
 }
-function focusNextParticipantSameCriterion(input){
+function focusNextScoreInParticipant(input){
  const row=input.closest("tr");
  if(!row)return;
- let nextRow=row.nextElementSibling;
- while(nextRow && !nextRow.querySelector(".score-cell:not(:disabled)")) nextRow=nextRow.nextElementSibling;
- const index=input.dataset.index;
- const next=nextRow && nextRow.querySelector(`.score-cell:not(:disabled)[data-index="${CSS.escape(index)}"]`);
+ const cells=[...row.querySelectorAll(".score-cell:not(:disabled)")];
+ const currentIndex=cells.indexOf(input);
+ // Enter moves across the current participant's criteria first.
+ // Only after the last criterion does it move to the next participant's first score.
+ let next=cells[currentIndex+1] || null;
+ if(!next){
+  let nextRow=row.nextElementSibling;
+  while(nextRow && !nextRow.querySelector(".score-cell:not(:disabled)")) nextRow=nextRow.nextElementSibling;
+  next=nextRow && nextRow.querySelector(".score-cell:not(:disabled)");
+ }
  if(next){next.focus({preventScroll:true});try{next.select()}catch(_){}}
 }
 function focusScoreCell(input,direction=1){
@@ -4740,6 +4746,7 @@ function selectJudgeOverviewCategory(groupName,category){
 function finalResultsProjectSheet(category){
  criteria=criteriaForCategory(category);
  const people=getCompetitionEntries(category);
+ const individualEntry=!isDoubleCompetition(category)&&!isTeamCompetition(category);
  const assignment=state.judgeAssignments?.find(x=>x.category===category);
  const judgeCount=Math.max(1,Number(state.competition?.judges||3));
  const judgeIds=Array.from({length:judgeCount},(_,i)=>assignment?.judges?.[i]||"");
@@ -4811,7 +4818,7 @@ function finalResultsProjectSheet(category){
  const rowHtml=rows.map((r,i)=>`
   <tr data-final-rank="${r.withdrawn?"":seatRank.get(r.pid)??""}" data-original-index="${i}" class="${r.withdrawn?"withdrawn-score-row":""}">
    <td class="final-result-no">${i+1}</td>
-   <td class="final-result-name">${esc(r.p.displayName||r.p.teamEntryName||r.p.team||r.p.name||"")}${r.withdrawn?'<small style="display:block;color:#888">弃赛</small>':""}</td>
+   <td class="final-result-name">${esc(individualEntry?(r.p.displayName||r.p.name||""):(r.p.displayName||r.p.teamEntryName||r.p.team||r.p.name||""))}${r.withdrawn?'<small style="display:block;color:#888">弃赛</small>':""}</td>
    ${r.rawTotals.map(v=>`<td class="score-group-a">${fmt(r.withdrawn?null:v)}</td>`).join("")}
    ${r.rawRanks.map(v=>`<td class="score-group-b">${r.withdrawn?"—":v??"—"}</td>`).join("")}
    <td class="score-group-a">${r.withdrawn?"—":fmt(r.average,2)}</td>
@@ -4836,7 +4843,7 @@ function finalResultsProjectSheet(category){
   <div class="final-result-table-wrap"><table class="final-result-table final-result-comparison-table">
    <thead>
     <tr>
-     <th rowspan="2">No</th><th rowspan="2">学校 / 队伍</th>
+     <th rowspan="2">No</th><th rowspan="2">${individualEntry?"选手名字":"学校 / 队伍"}</th>
      <th colspan="${judgeCount}" class="score-group-a">裁判总分（未扣分）</th>
      <th colspan="${judgeCount}" class="score-group-b">裁判总分排名（未扣分）</th>
      <th colspan="2">总分平均法</th>
@@ -5250,6 +5257,7 @@ function exportFinalResultsExcel(){
  if(!category){alert("请先选择比赛项目");return;}
  if(typeof XLSX==="undefined"){alert("Excel 导出组件尚未加载，请检查网络后重试。");return;}
  const people=(state.participants||[]).filter(p=>participantInCategory(p,category));
+ const individualEntry=!isDoubleCompetition(category)&&!isTeamCompetition(category);
  const assignment=state.judgeAssignments?.find(x=>x.category===category);
  const judgeCount=Math.max(1,Number(state.competition?.judges||3));
  const judgeIds=Array.from({length:judgeCount},(_,i)=>assignment?.judges?.[i]||"");
@@ -5282,7 +5290,7 @@ function exportFinalResultsExcel(){
  aoa[1][0]=`比赛组别：${category}`;
  judgeNames.forEach((name,i)=>{aoa[i][judgeCol]=`裁判${i+1}`;aoa[i][judgeCol+1]=name;});
  const groupRow=Array(totalCols).fill(null);
- groupRow[0]="No";groupRow[1]="学校 / 队伍";
+ groupRow[0]="No";groupRow[1]=individualEntry?"选手名字":"学校 / 队伍";
  let c=2;
  groupRow[c]="裁判总分";c+=judgeCount;
  groupRow[c]="总分平均法";c+=2;
@@ -5296,7 +5304,7 @@ function exportFinalResultsExcel(){
  [...Array.from({length:judgeCount},(_,i)=>["一","二","三","四","五","六"][i]||String(i+1)),"平均","排名",...Array.from({length:judgeCount},(_,i)=>["一","二","三","四","五","六"][i]||String(i+1)),"总积分","排名","失误扣分","其他","最终名次"].forEach(v=>subRow[c++]=v);
  aoa[groupRowIndex]=groupRow;aoa[subRowIndex]=subRow;
  rows.forEach((r,i)=>{
-  aoa.push([i+1,r.p.team||r.p.name||"",...r.raw.map(v=>v==null?"—":Number(v).toFixed(1)),r.average==null?"—":Number(r.average).toFixed(2),r.avgRank??"—",...r.ranks.map(v=>v??"—"),r.seatSum??"—",seatRanks.get(r.p.id)??"—",formatDeduction(r.deduction||0),"0.0",seatRanks.get(r.p.id)??"—"]);
+  aoa.push([i+1,(individualEntry?(r.p.displayName||r.p.name||""):(r.p.teamEntryName||r.p.team||r.p.displayName||r.p.name||"")),...r.raw.map(v=>v==null?"—":Number(v).toFixed(1)),r.average==null?"—":Number(r.average).toFixed(2),r.avgRank??"—",...r.ranks.map(v=>v??"—"),r.seatSum??"—",seatRanks.get(r.p.id)??"—",formatDeduction(r.deduction||0),"0.0",seatRanks.get(r.p.id)??"—"]);
  });
  const ws=XLSX.utils.aoa_to_sheet(aoa);
  const merges=[
