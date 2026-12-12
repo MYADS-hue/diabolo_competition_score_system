@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>比赛评分系统 v121.23</title>
+<title>比赛评分系统 v121.24</title>
 <style>
 :root{--navy:#101827;--navy2:#172235;--blue:#c96f12;--bg:#f5f7fb;--card:#fffdf9;--text:#3f2a18;--muted:#7b6a5a;--line:#eadbc9;--green:#198754;--red:#b42318;--amber:#c96f12;--cream:#fff5e9;--cream2:#fff0dc;--brown:#8a4b08;--brown2:#6f3b08}
 *{box-sizing:border-box} body{margin:0;font-family:Arial,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
@@ -4814,15 +4814,15 @@ function finalResultsProjectSheet(category){
    const pos=ranked.findIndex(x=>x.id===pid);
    return pos<0?null:ranked.findIndex(x=>x.value===ranked[pos].value)+1;
   });
+  // 席次法：每位评审按扣除该选手失误分后的最终分独立排名。
   const judgeRanks=judgeIds.map(id=>{
    if(!id||withdrawn)return null;
    const ranked=people.map(person=>{
     const personId=person.entryId||person.id;
-    const score=scoreFor(id,personId);
-    return {id:personId,value:isWithdrawn(personId,category)||!score?null:rawTotal(score)};
+    return {id:personId,value:finalScore(id,personId,category)};
    }).filter(x=>x.value!==null).sort((a,b)=>b.value-a.value);
    const pos=ranked.findIndex(x=>x.id===pid);
-   return pos<0?null:ranked.findIndex(x=>x.value===ranked[pos].value)+1;
+   return pos<0?null:ranked.findIndex(x=>Math.abs(x.value-ranked[pos].value)<0.000001)+1;
   });
   const avgRankList=people.map(person=>{
    const personId=person.entryId||person.id;
