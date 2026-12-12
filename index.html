@@ -4470,28 +4470,31 @@ function handleScoreKeydown(e,input){
  if(value!==null && (!Number.isFinite(value) || value<0 || value>max)){
   input.classList.add("score-invalid");
   input.title=`输入错误：此项最高 ${max} 分，请修改后再继续。`;
-  e.preventDefault();
-  e.stopPropagation();
-  input.focus({preventScroll:true});
-  return;
+  e.preventDefault(); e.stopPropagation(); input.focus({preventScroll:true}); return;
  }
- input.classList.remove("score-invalid");
- input.title="";
- e.preventDefault();
- e.stopPropagation();
+ input.classList.remove("score-invalid"); input.title="";
+ e.preventDefault(); e.stopPropagation();
  updateScore(input.dataset.judge,input.dataset.pid,Number(input.dataset.index),input.value);
  if(e.key==="Enter"){clearTimeout(cloudSaveTimer);pushStateToCloud();}
- focusScoreCell(input,e.key==="ArrowUp"?-1:1);
+ if(e.key==="Enter") focusNextParticipantSameCriterion(input);
+ else focusScoreCell(input,e.key==="ArrowUp"?-1:1);
 }
-
+function focusNextParticipantSameCriterion(input){
+ const row=input.closest("tr");
+ if(!row)return;
+ let nextRow=row.nextElementSibling;
+ while(nextRow && !nextRow.querySelector(".score-cell:not(:disabled)")) nextRow=nextRow.nextElementSibling;
+ const index=input.dataset.index;
+ const next=nextRow && nextRow.querySelector(`.score-cell:not(:disabled)[data-index="${CSS.escape(index)}"]`);
+ if(next){next.focus({preventScroll:true});try{next.select()}catch(_){}}
+}
 function focusScoreCell(input,direction=1){
  const selector=`.score-cell[data-jpid="${CSS.escape(input.dataset.jpid)}"]`;
  const cells=[...document.querySelectorAll(selector)];
  const idx=cells.indexOf(input);
  const next=cells[idx+direction];
  if(!next)return;
- next.focus({preventScroll:true});
- try{next.select()}catch(_){}
+ next.focus({preventScroll:true});try{next.select()}catch(_){}
 }
 
 async function copyPlayMusicEntryLink(){
@@ -5355,6 +5358,10 @@ function confirmLeaveUnsaved(){
  return leave;
 }
 function showPage(nextPage){
+ if(nextPage!==page && page==="scoringDetail"){
+  const leave=confirm("⚠️ 你正在评审输入页面！\\n\\n确定要离开评分输入页面吗？请先确认分数已填写并提交。");
+  if(!leave)return;
+ }
  if(!bypassUnsavedGuard && nextPage!==page && !confirmLeaveUnsaved())return;
  page=nextPage;
  document.querySelectorAll(".nav [data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
@@ -5371,6 +5378,12 @@ function syncNavigationGroups(activePage){
   else if(!g.classList.contains("is-open"))g.querySelector(".nav-group-toggle")?.setAttribute("aria-expanded","false");
  });
 }
+window.addEventListener("beforeunload",function(e){
+ if(page==="scoringDetail"){
+  e.preventDefault();
+  e.returnValue="";
+ }
+});
 function navigate(nextPage){ showPage(nextPage); }
 document.querySelectorAll(".nav [data-page]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.page)));
 document.querySelectorAll(".nav-group-toggle").forEach(toggle=>toggle.addEventListener("click",()=>{
