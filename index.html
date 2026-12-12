@@ -5104,7 +5104,51 @@ function renderPaperScoring(){
  <div class="notice" style="margin-top:12px">参赛单位：${entries.length}　·　评分标准：${criteria.length} 项　·　纸张：A4 直式</div>
  <div class="actions"><button class="btn btn-primary" onclick="printPaperScoringSheets(false)">🖨️ 打印当前评审评分表</button><button class="btn btn-secondary" onclick="printPaperScoringSheets(true)">🖨️ 打印本项目全部评审评分表</button><button class="btn btn-secondary" onclick="printAllPaperScoringSheets()">🖨️ 一键打印所有项目评分表</button></div>
  </div>
- <div class="card"><h3>纸本评分表预览</h3><div class="muted">${selected?esc(selected):"尚未选择项目"}　／　${esc(state.judges.find(j=>j.id===selectedJudge)?.name||"尚未安排评审")}</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>${c[1]}%</small></th>`).join("")}</tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td>${esc(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td>________</td>').join("")}</tr>`).join("")||`<tr><td colspan="${criteria.length+2}" class="empty">暂无参赛名单</td></tr>`}</tbody></table></div></div>`;
+ <div class="card"><h3>纸本评分表预览</h3><div class="muted">${selected?esc(selected):"尚未选择项目"}　／　${esc(state.judges.find(j=>j.id===selectedJudge)?.name||"尚未安排评审")}</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>${c[1]}%</small></th>`).join("")}</tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td>${esc(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td>________</td>').join("")}</tr>`).join("")||`<tr><td colspan="${criteria.length+2}" class="empty">暂无参赛名单</td></tr>`}</tbody></table></div></div>
+ <div class="card"><h3>📷 拍照评分表 → Excel</h3>
+  <p class="muted">先上传已填写的纸本评分表照片作对照，再把照片上的分数填入下方表格，最后导出 Excel。此版本不会自动猜测手写数字，避免错误成绩直接进入系统。</p>
+  <div class="row" style="align-items:end">
+   <div class="field"><label>上传评分表照片</label><input id="paperPhotoFile" type="file" accept="image/*" capture="environment" onchange="previewPaperPhoto(this.files[0])"></div>
+   <div class="field"><label>照片操作</label><button class="btn btn-secondary" onclick="clearPaperPhoto()">清除照片</button></div>
+  </div>
+  <div id="paperPhotoPreview" style="margin:10px 0"></div>
+  <div class="actions"><button class="btn btn-primary" onclick="buildPaperExcelGrid()">根据当前项目建立 Excel 评分表</button><button class="btn btn-secondary" onclick="exportPaperExcel()">⬇️ 导出 Excel</button></div>
+  <div id="paperExcelGrid" style="margin-top:12px"><div class="notice">请先选择比赛项目及评审，再建立评分表。</div></div>
+ </div>`;
+}
+let paperPhotoObjectUrl=null;
+let paperExcelRows=[];
+function previewPaperPhoto(file){
+ const host=document.getElementById('paperPhotoPreview');
+ if(paperPhotoObjectUrl){URL.revokeObjectURL(paperPhotoObjectUrl);paperPhotoObjectUrl=null;}
+ if(!file){host.innerHTML='';return;}
+ if(!file.type.startsWith('image/')){alert('请上传 JPG、PNG 或其他图片格式。');return;}
+ paperPhotoObjectUrl=URL.createObjectURL(file);
+ host.innerHTML=`<div class="notice">照片预览：${esc(file.name)}<br><img src="${paperPhotoObjectUrl}" alt="评分表照片" style="display:block;max-width:100%;max-height:560px;object-fit:contain;margin:10px auto;border:1px solid #ddd;border-radius:8px"></div>`;
+}
+function clearPaperPhoto(){const input=document.getElementById('paperPhotoFile');if(input)input.value='';if(paperPhotoObjectUrl){URL.revokeObjectURL(paperPhotoObjectUrl);paperPhotoObjectUrl=null;}const host=document.getElementById('paperPhotoPreview');if(host)host.innerHTML='';}
+function buildPaperExcelGrid(){
+ const category=document.getElementById('paperProject')?.value||state.activePaperScoringCategory||'';
+ const judgeId=document.getElementById('paperJudge')?.value||state.activePaperScoringJudge||'';
+ if(!category){alert('请先选择比赛项目。');return;}
+ const judge=state.judges.find(j=>String(j.id)===String(judgeId));
+ const entries=getCompetitionEntries(category),criteria=criteriaForCategory(category);
+ if(!entries.length||!criteria.length){alert('此项目没有参赛名单或评分标准。');return;}
+ paperExcelRows=entries.map((e,i)=>({no:i+1,name:e.displayName||e.name||'',scores:criteria.map(()=> '')}));
+ const host=document.getElementById('paperExcelGrid');
+ host.innerHTML=`<div class="notice">项目：${esc(category)}　｜　评审：${esc(judge?.name||'未指定')}<br>请对照上方照片，逐格输入分数。输入内容只用于本次 Excel 导出，不会修改正式成绩。</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>${c[1]}%</small></th>`).join('')}</tr></thead><tbody>${paperExcelRows.map((r,i)=>`<tr><td>${r.no}</td><td>${esc(r.name)}</td>${criteria.map((c,j)=>`<td><input type="number" min="0" max="${Number(c[1])}" step="0.5" data-row="${i}" data-col="${j}" value="" style="width:76px;min-width:60px;text-align:center" aria-label="${esc(r.name)} ${esc(c[0])}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+ host.querySelectorAll('input[data-row]').forEach(input=>input.addEventListener('input',()=>{paperExcelRows[Number(input.dataset.row)].scores[Number(input.dataset.col)]=input.value;}));
+}
+function exportPaperExcel(){
+ if(!paperExcelRows.length){alert('请先建立评分表并输入分数。');return;}
+ if(typeof XLSX==='undefined'){alert('Excel 组件尚未加载，请刷新页面后重试。');return;}
+ const category=document.getElementById('paperProject')?.value||state.activePaperScoringCategory||'';
+ const judge=state.judges.find(j=>String(j.id)===String(document.getElementById('paperJudge')?.value||state.activePaperScoringJudge||''));
+ const criteria=criteriaForCategory(category);
+ const rows=[['比赛项目',category],['评审',judge?.name||''],[],['No.','选手／队伍',...criteria.map(c=>`${c[0]} (${c[1]}%)`),'总分']];
+ paperExcelRows.forEach(r=>{const vals=r.scores.map(v=>v===''?'':Number(v));const total=vals.every(v=>v!=='')?vals.reduce((a,b)=>a+b,0):'';rows.push([r.no,r.name,...vals,total]);});
+ const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:8},{wch:28},...criteria.map(()=>({wch:18})),{wch:12}];XLSX.utils.book_append_sheet(wb,ws,'评分资料');
+ const safeName=category.replace(/[\/:*?"<>|]/g,'_');XLSX.writeFile(wb,`纸本评分转换_${safeName}_${judge?.name||'评审'}.xlsx`);
 }
 function printPaperScoringSheets(allJudges){
  const category=document.getElementById("paperProject")?.value||state.activePaperScoringCategory||"";
