@@ -5081,18 +5081,51 @@ function paperScoringProjects(){
 }
 let paperScanFiles=[];
 let paperScanObjectUrls=[];
+let paperScanOcrPipeline=null;
+let paperScanOcrBusy=false;
 function clearPaperScanPreview(){
  paperScanObjectUrls.forEach(url=>URL.revokeObjectURL(url));
  paperScanObjectUrls=[];paperScanFiles=[];
  const input=document.getElementById("paperScanCamera");if(input)input.value="";
  const preview=document.getElementById("paperScanPreview");if(preview)preview.innerHTML="<p class=\"muted\">尚未拍摄评分表。</p>";
+ const result=document.getElementById("paperScanOcrResult");if(result)result.innerHTML="";
 }
 function handlePaperScanCapture(input){
  paperScanObjectUrls.forEach(url=>URL.revokeObjectURL(url));paperScanObjectUrls=[];
  paperScanFiles=Array.from(input.files||[]).filter(file=>/^image\/(jpeg|png|webp)$/i.test(file.type));
  const preview=document.getElementById("paperScanPreview");if(!preview)return;
+ const result=document.getElementById("paperScanOcrResult");if(result)result.innerHTML="";
  if(!paperScanFiles.length){preview.innerHTML="<p class=\"muted\">没有取得图片。请使用 JPG、PNG 或 WEBP 格式。</p>";return;}
- preview.innerHTML=paperScanFiles.map((file,index)=>{const url=URL.createObjectURL(file);paperScanObjectUrls.push(url);return `<div style=\"display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--border,#ddd);border-radius:10px;margin:8px 0\"><img src=\"${url}\" alt=\"评分表照片 ${index+1}\" style=\"width:104px;height:136px;object-fit:cover;border-radius:6px\"><div><strong>照片 ${index+1}</strong><div class=\"muted\">${esc(file.name||"手机拍摄照片")} · ${(file.size/1024/1024).toFixed(2)} MB</div><div class=\"muted\">已载入预览，尚未进行识别或上传。</div></div></div>`;}).join("")+`<p class=\"muted\">共 ${paperScanFiles.length} 张照片。下一阶段接入本地识别模型后，可在这里开始识别。</p>`;
+ preview.innerHTML=paperScanFiles.map((file,index)=>{const url=URL.createObjectURL(file);paperScanObjectUrls.push(url);return `<div style=\"display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--border,#ddd);border-radius:10px;margin:8px 0\"><img src=\"${url}\" alt=\"评分表照片 ${index+1}\" style=\"width:104px;height:136px;object-fit:cover;border-radius:6px\"><div><strong>照片 ${index+1}</strong><div class=\"muted\">${esc(file.name||"手机拍摄照片")} · ${(file.size/1024/1024).toFixed(2)} MB</div><div class=\"muted\">照片已载入，可以开始本地识别。</div></div></div>`;}).join("")+`<p class=\"muted\">共 ${paperScanFiles.length} 张照片。首次使用需下载约数十 MB 的识别模型，请保持网络连接。</p>`;
+}
+async function runPaperScanOcr(){
+ if(paperScanOcrBusy)return;
+ if(!paperScanFiles.length){alert("请先拍摄或选择评分表照片。");return;}
+ const status=document.getElementById("paperScanOcrStatus"),result=document.getElementById("paperScanOcrResult"),button=document.getElementById("paperScanOcrButton");
+ if(!status||!result||!button)return;
+ paperScanOcrBusy=true;button.disabled=true;button.textContent="识别处理中…";result.innerHTML="";
+ const setStatus=t=>{if(status)status.textContent=t;};
+ try{
+  setStatus("正在载入本地 AI 模型…首次使用需要下载模型，请勿关闭页面。");
+  if(!paperScanOcrPipeline){
+   const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2");
+   env.allowLocalModels=false;env.allowRemoteModels=true;env.useBrowserCache=true;
+   paperScanOcrPipeline=await pipeline("image-to-text","Xenova/trocr-small-handwritten",{progress_callback:(x)=>{if(x?.status==="progress"&&x.total)setStatus(`正在下载识别模型… ${Math.round((x.loaded||0)/x.total*100)}%`);else if(x?.status)setStatus("模型准备中："+x.status);}});
+  }
+  const outputs=[];
+  for(let i=0;i<paperScanFiles.length;i++){
+   setStatus(`正在识别第 ${i+1}/${paperScanFiles.length} 张照片…`);
+   const url=URL.createObjectURL(paperScanFiles[i]);
+   try{
+    const prediction=await paperScanOcrPipeline(url);
+    const textValue=(prediction||[]).map(x=>x.generated_text||"").join("\n").trim();
+    outputs.push({name:paperScanFiles[i].name||`照片 ${i+1}`,text:textValue||"模型没有识别出文字。"});
+   }finally{URL.revokeObjectURL(url);}
+  }
+  result.innerHTML=`<div class=\"notice\"><strong>本地识别完成（实验结果）</strong><br>以下是模型对整张照片的文字转录，不是已核实的逐格评分。请勿直接作为正式成绩。</div>`+outputs.map((o,i)=>`<div class=\"card\" style=\"margin-top:10px\"><strong>照片 ${i+1}：${esc(o.name)}</strong><pre style=\"white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0\">${esc(o.text)}</pre></div>`).join("");
+  setStatus("识别完成。请注意：目前模型只输出整张图片的文字转录，尚未准确定位每个评分格，也不会导入正式成绩。");
+ }catch(err){console.error("Paper scan OCR failed",err);setStatus("识别失败："+(err?.message||String(err))+"。请确认网络连接后重试；若手机内存不足，可改用较清晰、较小的照片。");}
+ finally{paperScanOcrBusy=false;button.disabled=false;button.textContent="🔎 开始本地识别";}
 }
 function renderPaperScoring(){
  pageTitle("纸本评分表／扫描录入");
@@ -5119,7 +5152,7 @@ function renderPaperScoring(){
  <div class="notice" style="margin-top:12px">参赛单位：${entries.length}　·　评分标准：${criteria.length} 项　·　纸张：A4 直式</div>
  <div class="actions"><button class="btn btn-primary" onclick="printPaperScoringSheets(false)">🖨️ 打印当前评审评分表</button><button class="btn btn-secondary" onclick="printPaperScoringSheets(true)">🖨️ 打印本项目全部评审评分表</button><button class="btn btn-secondary" onclick="printAllPaperScoringSheets()">🖨️ 一键打印所有项目评分表</button></div>
  </div>
- <div class="card"><h3>📷 手机拍照录入｜第一步</h3><p class="muted">使用手机后置摄像头拍摄已填写的纸本评分表。拍摄后先显示照片预览；目前只在本页面暂存照片，不会上传 Supabase，也不会更改正式成绩。</p><div class="field"><label for="paperScanCamera">拍摄纸本评分表</label><input id="paperScanCamera" type="file" accept="image/*" capture="environment" onchange="handlePaperScanCapture(this)" style="width:100%;padding:12px;border:1px dashed var(--border,#aaa);border-radius:10px"><small class="muted">手机会优先调用后置摄像头；如浏览器不支持，也可从相册选择照片。建议一次拍摄一张，确保整张 A4 评分表完整入镜。</small></div><div id="paperScanPreview" style="margin-top:12px"><p class="muted">尚未拍摄评分表。</p></div><div class="actions"><button class="btn btn-secondary" type="button" onclick="clearPaperScanPreview()">清除照片</button></div><div class="notice" style="margin-top:10px">下一步：图片校正及本地手写数字识别。识别完成前不会开放导入成绩。</div></div>
+ <div class="card"><h3>📷 手机拍照录入｜本地识别测试</h3><p class="muted">拍摄已填写的纸本评分表，照片暂存在当前网页。点击「开始本地识别」后，浏览器会下载开源手写识别模型并在本机运行，不会把评分照片上传 Supabase。</p><div class="field"><label for="paperScanCamera">拍摄纸本评分表</label><input id="paperScanCamera" type="file" accept="image/*" capture="environment" onchange="handlePaperScanCapture(this)" style="width:100%;padding:12px;border:1px dashed var(--border,#aaa);border-radius:10px"><small class="muted">手机会优先调用后置摄像头；也可从相册选择。建议一次拍摄一张完整 A4 评分表，保持光线充足、纸张平整。</small></div><div id="paperScanPreview" style="margin-top:12px"><p class="muted">尚未拍摄评分表。</p></div><div class="actions"><button class="btn btn-primary" id="paperScanOcrButton" type="button" onclick="runPaperScanOcr()">🔎 开始本地识别</button><button class="btn btn-secondary" type="button" onclick="clearPaperScanPreview()">清除照片</button></div><p id="paperScanOcrStatus" class="muted" style="margin-top:10px">等待拍摄照片。</p><div id="paperScanOcrResult" style="margin-top:12px"></div><div class="notice" style="margin-top:10px">注意：此阶段先测试整张照片的手写文字转录。TrOCR 模型主要针对英文手写文本，可能无法准确读取中文、数字或整张表格；识别结果只供测试，不会写入正式成绩。下一阶段再针对评分格做定位与数字校验。</div></div>
  <div class="card"><h3>纸本评分表预览</h3><div class="muted">${selected?esc(selected):"尚未选择项目"}　／　${esc(state.judges.find(j=>j.id===selectedJudge)?.name||"尚未安排评审")}</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>${c[1]}%</small></th>`).join("")}</tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td>${esc(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td>________</td>').join("")}</tr>`).join("")||`<tr><td colspan="${criteria.length+2}" class="empty">暂无参赛名单</td></tr>`}</tbody></table></div></div>`;
 }
 function printPaperScoringSheets(allJudges){
