@@ -5096,7 +5096,17 @@ function handlePaperScanCapture(input){
  const preview=document.getElementById("paperScanPreview");if(!preview)return;
  const result=document.getElementById("paperScanOcrResult");if(result)result.innerHTML="";
  if(!paperScanFiles.length){preview.innerHTML="<p class=\"muted\">没有取得图片。请使用 JPG、PNG 或 WEBP 格式。</p>";return;}
- preview.innerHTML=paperScanFiles.map((file,index)=>{const url=URL.createObjectURL(file);paperScanObjectUrls.push(url);return `<div style=\"display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--border,#ddd);border-radius:10px;margin:8px 0\"><img src=\"${url}\" alt=\"评分表照片 ${index+1}\" style=\"width:104px;height:136px;object-fit:cover;border-radius:6px\"><div><strong>照片 ${index+1}</strong><div class=\"muted\">${esc(file.name||"手机拍摄照片")} · ${(file.size/1024/1024).toFixed(2)} MB</div><div class=\"muted\">照片已载入，可以开始本地识别。</div></div></div>`;}).join("")+`<p class=\"muted\">共 ${paperScanFiles.length} 张照片。首次使用需下载约数十 MB 的识别模型，请保持网络连接。</p>`;
+ preview.innerHTML=paperScanFiles.map((file,index)=>{const url=URL.createObjectURL(file);paperScanObjectUrls.push(url);return `<div class="card" style="margin:10px 0;padding:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><strong>原始照片 ${index+1}</strong><span class="muted">${(file.size/1024/1024).toFixed(2)} MB</span></div><div style="margin-top:10px;background:#f1f1f1;border-radius:10px;padding:8px;text-align:center"><img src="${url}" alt="完整纸本评分表照片 ${index+1}" style="display:block;width:100%;height:auto;max-height:72vh;object-fit:contain;margin:0 auto;border-radius:6px"></div><div class="muted" style="margin-top:8px;overflow-wrap:anywhere">${esc(file.name||"手机拍摄照片")}</div></div>`;}).join("")+`<p class="muted">共 ${paperScanFiles.length} 张照片。已显示完整原图；首次使用识别模型需保持网络连接。</p>`;
+}
+async function enhancePaperScanImage(file){
+ const bitmap=await createImageBitmap(file);
+ const maxSide=1800,scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));
+ const canvas=document.createElement("canvas");canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+ const image=ctx.getImageData(0,0,canvas.width,canvas.height),d=image.data;
+ for(let i=0;i<d.length;i+=4){const y=.299*d[i]+.587*d[i+1]+.114*d[i+2];const v=Math.max(0,Math.min(255,(y-128)*1.16+128));d[i]=d[i+1]=d[i+2]=v;}
+ ctx.putImageData(image,0,0);bitmap.close?.();
+ return await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));
 }
 async function runPaperScanOcr(){
  if(paperScanOcrBusy)return;
@@ -5117,7 +5127,10 @@ async function runPaperScanOcr(){
    setStatus(`正在识别第 ${i+1}/${paperScanFiles.length} 张照片…`);
    const url=URL.createObjectURL(paperScanFiles[i]);
    try{
-    const prediction=await paperScanOcrPipeline(url);
+    const enhanced=await enhancePaperScanImage(paperScanFiles[i]).catch(()=>null);
+    const inputImage=enhanced?URL.createObjectURL(enhanced):url;
+    let prediction;
+    try{prediction=await paperScanOcrPipeline(inputImage);}finally{if(inputImage!==url)URL.revokeObjectURL(inputImage);}
     const textValue=(prediction||[]).map(x=>x.generated_text||"").join("\n").trim();
     outputs.push({name:paperScanFiles[i].name||`照片 ${i+1}`,text:textValue||"模型没有识别出文字。"});
    }finally{URL.revokeObjectURL(url);}
@@ -5152,7 +5165,7 @@ function renderPaperScoring(){
  <div class="notice" style="margin-top:12px">参赛单位：${entries.length}　·　评分标准：${criteria.length} 项　·　纸张：A4 直式</div>
  <div class="actions"><button class="btn btn-primary" onclick="printPaperScoringSheets(false)">🖨️ 打印当前评审评分表</button><button class="btn btn-secondary" onclick="printPaperScoringSheets(true)">🖨️ 打印本项目全部评审评分表</button><button class="btn btn-secondary" onclick="printAllPaperScoringSheets()">🖨️ 一键打印所有项目评分表</button></div>
  </div>
- <div class="card"><h3>📷 手机拍照录入｜本地识别测试</h3><p class="muted">拍摄已填写的纸本评分表，照片暂存在当前网页。点击「开始本地识别」后，浏览器会下载开源手写识别模型并在本机运行，不会把评分照片上传 Supabase。</p><div class="field"><label for="paperScanCamera">拍摄纸本评分表</label><input id="paperScanCamera" type="file" accept="image/*" capture="environment" onchange="handlePaperScanCapture(this)" style="width:100%;padding:12px;border:1px dashed var(--border,#aaa);border-radius:10px"><small class="muted">手机会优先调用后置摄像头；也可从相册选择。建议一次拍摄一张完整 A4 评分表，保持光线充足、纸张平整。</small></div><div id="paperScanPreview" style="margin-top:12px"><p class="muted">尚未拍摄评分表。</p></div><div class="actions"><button class="btn btn-primary" id="paperScanOcrButton" type="button" onclick="runPaperScanOcr()">🔎 开始本地识别</button><button class="btn btn-secondary" type="button" onclick="clearPaperScanPreview()">清除照片</button></div><p id="paperScanOcrStatus" class="muted" style="margin-top:10px">等待拍摄照片。</p><div id="paperScanOcrResult" style="margin-top:12px"></div><div class="notice" style="margin-top:10px">注意：此阶段先测试整张照片的手写文字转录。TrOCR 模型主要针对英文手写文本，可能无法准确读取中文、数字或整张表格；识别结果只供测试，不会写入正式成绩。下一阶段再针对评分格做定位与数字校验。</div></div>
+ <div class="card"><h3>📷 手机拍照录入｜本地识别测试</h3><p class="muted">拍摄已填写的纸本评分表后，会在这里显示完整原图。点击「开始本地识别」会先进行轻度灰阶及对比增强，再运行本地手写识别模型；照片不会上传 Supabase。</p><div class="field"><label for="paperScanCamera">拍摄纸本评分表</label><input id="paperScanCamera" type="file" accept="image/*" capture="environment" onchange="handlePaperScanCapture(this)" style="width:100%;padding:12px;border:1px dashed var(--border,#aaa);border-radius:10px"><small class="muted">手机会优先调用后置摄像头；也可从相册选择。建议一次拍摄一张完整 A4 评分表，保持光线充足、纸张平整。</small></div><div id="paperScanPreview" style="margin-top:12px"><p class="muted">尚未拍摄评分表。</p></div><div class="actions"><button class="btn btn-primary" id="paperScanOcrButton" type="button" onclick="runPaperScanOcr()">🔎 开始本地识别</button><button class="btn btn-secondary" type="button" onclick="clearPaperScanPreview()">清除照片</button></div><p id="paperScanOcrStatus" class="muted" style="margin-top:10px">等待拍摄照片。</p><div id="paperScanOcrResult" style="margin-top:12px"></div><div class="notice" style="margin-top:10px">注意：当前阶段先确认原图预览及图像增强流程。TrOCR 仍是整张照片文字转录测试，尚未逐格定位分数；中文、数字及表格可能识别错误。结果只供测试，不会写入正式成绩。</div></div>
  <div class="card"><h3>纸本评分表预览</h3><div class="muted">${selected?esc(selected):"尚未选择项目"}　／　${esc(state.judges.find(j=>j.id===selectedJudge)?.name||"尚未安排评审")}</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>${c[1]}%</small></th>`).join("")}</tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td>${esc(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td>________</td>').join("")}</tr>`).join("")||`<tr><td colspan="${criteria.length+2}" class="empty">暂无参赛名单</td></tr>`}</tbody></table></div></div>`;
 }
 function printPaperScoringSheets(allJudges){
