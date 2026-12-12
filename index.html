@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>比赛评分系统 v121.17</title>
+<title>比赛评分系统 v121.22</title>
 <style>
 :root{--navy:#101827;--navy2:#172235;--blue:#c96f12;--bg:#f5f7fb;--card:#fffdf9;--text:#3f2a18;--muted:#7b6a5a;--line:#eadbc9;--green:#198754;--red:#b42318;--amber:#c96f12;--cream:#fff5e9;--cream2:#fff0dc;--brown:#8a4b08;--brown2:#6f3b08}
 *{box-sizing:border-box} body{margin:0;font-family:Arial,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
@@ -1449,24 +1449,54 @@ function isWithdrawn(pid,category){
  return attendance.records?.[`${category}::${pid}`]!=="present";
 }
 function finalScore(j,p,category){if(isWithdrawn(p,category))return null;const s=scoreFor(j,p);return s?rawTotal(s)-deductionsFor(p,category):null}
-function allFinal(p){return [1,2,3].map(j=>finalScore(j,p))}
-function avg(p){const a=allFinal(p).filter(x=>x!==null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
-function rankingsByJudge(j){
- return state.participants.map(p=>({p,score:finalScore(j,p)})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
+function allFinal(p,category){
+ const pid=typeof p==="object"?(p.entryId||p.id):p;
+ const targetCategory=category||((typeof p==="object")?participantPrimaryCategory(p):"");
+ const assignment=state.judgeAssignments?.find(x=>x.category===targetCategory);
+ const judgeIds=assignment?.judges?.length?assignment.judges:[1,2,3];
+ return judgeIds.map(j=>finalScore(j,pid,targetCategory));
+}
+function avg(p,category){const a=allFinal(p,category).filter(x=>x!==null);return a.length?a.reduce((x,y)=>x+y,0)/a.length:null}
+// 各评审席次依未扣失误分的原始总分独立排名，并按比赛项目分组。
+function rankingsByJudge(j,category){
+ const people=state.participants.filter(p=>!category||participantInCategory(p,category));
+ return people.map(p=>{
+  const pid=p.entryId||p.id;
+  if(isWithdrawn(pid,category||participantPrimaryCategory(p)))return {p,score:null};
+  const sc=scoreFor(j,pid);
+  return {p,score:sc?rawTotal(sc):null};
+ }).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
 }
 function ordinalRanks(arr){
  let out=[]; let last=null; let rank=0;
- arr.forEach((x,i)=>{if(last===null||x.score!==last)rank=i+1;out.push({...x,rank});last=x.score});
+ arr.forEach((x,i)=>{if(last===null||Math.abs(x.score-last)>0.000001)rank=i+1;out.push({...x,rank});last=x.score});
  return out;
 }
-function seatData(){
- const maps={1:ordinalRanks(rankingsByJudge(1)),2:ordinalRanks(rankingsByJudge(2)),3:ordinalRanks(rankingsByJudge(3))};
- return state.participants.map(p=>{
-  const rs=[1,2,3].map(j=>maps[j].find(x=>x.p.id===p.id)?.rank??null);
-  const sum=rs.every(x=>x!==null)?rs.reduce((a,b)=>a+b,0):null;
-  const firsts=rs.filter(x=>x===1).length;
-  return {p,rs,sum,average:avg(p),firsts};
- }).filter(x=>x.sum!==null).sort((a,b)=>a.sum-b.sum||b.average-a.average||b.firsts-a.firsts||b.p.id.localeCompare(a.p.id))
+function seatData(category){
+ const categories=category?[category]:[...new Set(state.participants.flatMap(p=>participantProjects(p)))];
+ const output=[];
+ categories.forEach(cat=>{
+  const people=state.participants.filter(p=>participantInCategory(p,cat));
+  const assignment=state.judgeAssignments?.find(x=>x.category===cat);
+  const judgeIds=assignment?.judges?.length?assignment.judges:[1,2,3];
+  const maps=judgeIds.map(j=>ordinalRanks(rankingsByJudge(j,cat)));
+  people.forEach(p=>{
+   const pid=p.entryId||p.id;
+   const rs=maps.map(list=>list.find(x=>(x.p.entryId||x.p.id)===pid)?.rank??null);
+   const sum=rs.length===judgeIds.length&&rs.every(x=>x!==null)?rs.reduce((a,b)=>a+b,0):null;
+   if(sum===null)return;
+   const firsts=rs.filter(x=>x===1).length;
+   output.push({p,category:cat,rs,sum,average:avg(pid,cat),firsts});
+  });
+ });
+ output.sort((a,b)=>a.sum-b.sum||(b.average??-Infinity)-(a.average??-Infinity)||b.firsts-a.firsts);
+ let previous=null,rank=0;
+ output.forEach((r,i)=>{
+  const tied=previous&&r.sum===previous.sum&&Math.abs((r.average??-Infinity)-(previous.average??-Infinity))<0.000001&&r.firsts===previous.firsts;
+  if(!tied)rank=i+1;
+  r.rank=rank;previous=r;
+ });
+ return output;
 }
 
 const defaultCompetitionGroups=[
@@ -4594,14 +4624,22 @@ function setManualDeduction(participantId,value){
 function removeDeduction(i){state.deductions.splice(i,1);save();renderDeductions()}
 function renderAverage(){
  pageTitle("平均法");
- const rows=state.participants.map(p=>({p,fs:allFinal(p),a:avg(p)})).filter(x=>x.a!==null).sort((a,b)=>b.a-a.a);
- document.getElementById("content").innerHTML=`<div class="card"><h2>📊 平均最终分</h2><div class="notice">平均法作为复核及席次同分时的辅助依据。计算的是每位评审的「100分原始评分 − 统一失误扣分」后的最终得分。</div><div style="margin-top:16px">${rows.length?`<table><thead><tr><th>排名</th><th>参赛者</th>${Array.from({length:Number(state.competition.judges||3)},(_,i)=>`<th>评审${i+1}</th>`).join("")}<th>平均最终分</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.p.id)} · ${esc(r.p.name)}</td>${r.fs.map(x=>`<td>${x.toFixed(1)}</td>`).join("")}<td><b>${r.a.toFixed(2)}</b></td></tr>`).join("")}</tbody></table>`:`<div class="empty">尚无完整评分数据</div>`}</div></div>`;
+ const category=state.activeFinalCategory||state.activeLeaderboardCategory||"";
+ const people=state.participants.filter(p=>!category||participantInCategory(p,category));
+ const rows=people.map(p=>({p,fs:allFinal(p,category||participantPrimaryCategory(p)),a:avg(p,category||participantPrimaryCategory(p))})).filter(x=>x.a!==null).sort((a,b)=>b.a-a.a);
+ document.getElementById("content").innerHTML=`<div class="card"><h2>📊 平均最终分${category?` · ${esc(category)}`:""}</h2><div class="notice">平均法作为复核及席次同分时的辅助依据：先计算各评审原始总分的平均，再统一扣除该选手失误分。评审席次本身不扣失误分。</div><div style="margin-top:16px">${rows.length?`<table><thead><tr><th>排名</th><th>参赛者</th><th>评审分数</th><th>平均最终分</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.p.id)} · ${esc(r.p.name)}</td><td>${r.fs.map(x=>x===null?"—":x.toFixed(1)).join(" / ")}</td><td><b>${r.a.toFixed(2)}</b></td></tr>`).join("")}</tbody></table>`:`<div class="empty">尚无完整评分数据，或请先从最终成绩选择比赛项目。</div>`}</div></div>`;
 }
 function renderRanking(){
  pageTitle("席次法");
- const rows=seatData();
- document.getElementById("content").innerHTML=`<div class="card"><h2>🏅 标准席次法</h2><div class="notice"><b>主要排名依据：</b>每位评审分别按照最终得分排名；席次总和越低越好。席次相同先比较平均最终分，再比较第一席次数，仍相同则并列。</div><div style="margin-top:16px">${rows.length?`<table><thead><tr><th>最终名次</th><th>参赛者</th>${Array.from({length:Number(state.competition.judges||3)},(_,i)=>`<th>评审${i+1}席次</th>`).join("")}<th>席次总和</th><th>平均最终分</th><th>第一席次数</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${i<3?"rank"+(i+1):""}"><td>${i+1}</td><td>${esc(r.p.id)} · ${esc(r.p.name)}</td>${r.rs.map(x=>`<td>${x}</td>`).join("")}<td><b>${r.sum}</b></td><td>${r.average.toFixed(2)}</td><td>${r.firsts}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">需要所有已设置评审对参赛者完成评分后才会形成完整席次。</div>`}</div></div>
- <div class="card"><h2>各评审排名</h2>${Array.from({length:Number(state.competition.judges||3)},(_,i)=>i+1).map(j=>`<h3>评审 ${j}</h3><table><thead><tr><th>席次</th><th>参赛者</th><th>最终得分</th></tr></thead><tbody>${ordinalRanks(rankingsByJudge(j)).map(x=>`<tr><td>${x.rank}</td><td>${esc(x.p.id)} · ${esc(x.p.name)}</td><td>${x.score.toFixed(1)}</td></tr>`).join("")||`<tr><td colspan="3" class="empty">暂无完整评分</td></tr>`}</tbody></table>`).join("")}</div>`;
+ const category=state.activeFinalCategory||state.activeLeaderboardCategory||"";
+ const rows=seatData(category||undefined);
+ const judgeCount=Number(state.competition.judges||3);
+ document.getElementById("content").innerHTML=`<div class="card"><h2>🏅 标准席次法${category?` · ${esc(category)}`:""}</h2><div class="notice"><b>主要排名依据：</b>每位评审按照未扣失误分的原始总分独立排名；席次总和越低越好。席次相同先比较扣除统一失误分后的平均最终分，再比较第一席次数；仍相同则并列。</div><div style="margin-top:16px">${rows.length?`<table><thead><tr><th>最终名次</th><th>参赛者</th>${Array.from({length:judgeCount},(_,i)=>`<th>评审${i+1}席次</th>`).join("")}<th>席次总和</th><th>平均最终分</th><th>第一席次数</th></tr></thead><tbody>${rows.map((r,i)=>`<tr class="${r.rank<=3?"rank"+r.rank:""}"><td>${r.rank}</td><td>${esc(r.p.id)} · ${esc(r.p.name)}</td>${r.rs.map(x=>`<td>${x}</td>`).join("")}<td><b>${r.sum}</b></td><td>${r.average.toFixed(2)}</td><td>${r.firsts}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">需要所选比赛项目的所有评审完成评分后，才会形成完整席次。请先在最终成绩页面选择项目。</div>`}</div></div>`;
+ if(category){
+  const assignment=state.judgeAssignments?.find(x=>x.category===category);
+  const judgeIds=assignment?.judges?.length?assignment.judges:[1,2,3];
+  document.getElementById("content").insertAdjacentHTML("beforeend",`<div class="card"><h2>各评审原始分数排名</h2>${judgeIds.map((j,i)=>`<h3>评审 ${i+1}</h3><table><thead><tr><th>席次</th><th>参赛者</th><th>原始总分（未扣分）</th></tr></thead><tbody>${ordinalRanks(rankingsByJudge(j,category)).map(x=>`<tr><td>${x.rank}</td><td>${esc(x.p.id)} · ${esc(x.p.name)}</td><td>${x.score.toFixed(1)}</td></tr>`).join("")||`<tr><td colspan="3" class="empty">暂无完整评分</td></tr>`}</tbody></table>`).join("")}</div>`);
+ }
 }
 // 排名显示顺序只在本次系统运行期间保留；页面切换不重置，重新启动系统才恢复默认。
 const rankingDisplayOrderSession = window.rankingDisplayOrderSession || (window.rankingDisplayOrderSession = {judge:{},final:{}});
@@ -4804,12 +4842,12 @@ function finalResultsProjectSheet(category){
  const seatSorted=rows.filter(r=>r.seatSum!==null&&!r.withdrawn).slice().sort((a,b)=>
   a.seatSum-b.seatSum ||
   (b.average??-Infinity)-(a.average??-Infinity) ||
-  (b.rawSum??-Infinity)-(a.rawSum??-Infinity)
+  b.judgeRanks.filter(v=>v===1).length-a.judgeRanks.filter(v=>v===1).length
  );
  const seatRank=new Map();
  let previous=null, currentRank=0;
  seatSorted.forEach((r,i)=>{
-  const tied=previous&&r.seatSum===previous.seatSum&&r.average===previous.average&&r.rawSum===previous.rawSum;
+  const tied=previous&&r.seatSum===previous.seatSum&&Math.abs((r.average??-Infinity)-(previous.average??-Infinity))<0.000001&&r.judgeRanks.filter(v=>v===1).length===previous.judgeRanks.filter(v=>v===1).length;
   if(!tied)currentRank=i+1;
   seatRank.set(r.pid,currentRank);
   previous=r;
@@ -5269,7 +5307,7 @@ function exportFinalResultsExcel(){
   const average=avgVals.length?avgVals.reduce((a,b)=>a+b,0)/avgVals.length:null;
   const ranks=judgeIds.map(id=>{
    if(!id)return null;
-   const list=people.map(person=>({id:person.id,score:finalScore(id,person.id,category)})).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
+   const list=people.map(person=>{const sc=isWithdrawn(person.id,category)?null:scoreFor(id,person.id);return {id:person.id,score:sc?rawTotal(sc):null};}).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
    const pos=list.findIndex(x=>x.id===p.id);return pos<0?null:list.findIndex(x=>x.score===list[pos].score)+1;
   });
   const avgList=people.map(person=>{const v=judgeIds.map(id=>id?finalScore(id,person.id,category):null).filter(x=>x!==null);return {id:person.id,score:v.length?v.reduce((a,b)=>a+b,0)/v.length:null};}).filter(x=>x.score!==null).sort((a,b)=>b.score-a.score);
