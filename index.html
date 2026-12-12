@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>比赛评分系统 v120.57</title>
+<title>比赛评分系统 v121.16</title>
 <style>
 :root{--navy:#101827;--navy2:#172235;--blue:#c96f12;--bg:#f5f7fb;--card:#fffdf9;--text:#3f2a18;--muted:#7b6a5a;--line:#eadbc9;--green:#198754;--red:#b42318;--amber:#c96f12;--cream:#fff5e9;--cream2:#fff0dc;--brown:#8a4b08;--brown2:#6f3b08}
 *{box-sizing:border-box} body{margin:0;font-family:Arial,"Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
@@ -5105,15 +5105,23 @@ function renderPaperScoring(){
  <div class="actions"><button class="btn btn-primary" onclick="printPaperScoringSheets(false)">🖨️ 打印当前评审评分表</button><button class="btn btn-secondary" onclick="printPaperScoringSheets(true)">🖨️ 打印本项目全部评审评分表</button><button class="btn btn-secondary" onclick="printAllPaperScoringSheets()">🖨️ 一键打印所有项目评分表</button></div>
  </div>
  <div class="card"><h3>纸本评分表预览</h3><div class="muted">${selected?esc(selected):"尚未选择项目"}　／　${esc(state.judges.find(j=>j.id===selectedJudge)?.name||"尚未安排评审")}</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>${c[1]}%</small></th>`).join("")}</tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td>${esc(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td>________</td>').join("")}</tr>`).join("")||`<tr><td colspan="${criteria.length+2}" class="empty">暂无参赛名单</td></tr>`}</tbody></table></div></div>
- <div class="card"><h3>📷 拍照评分表 → Excel</h3>
-  <p class="muted">先上传已填写的纸本评分表照片作对照，再把照片上的分数填入下方表格，最后导出 Excel。此版本不会自动猜测手写数字，避免错误成绩直接进入系统。</p>
+ <div class="card"><h3>📷 拍照识别手写评分 → 核对</h3>
+  <p class="muted">使用免费开源 TrOCR 手写模型，在当前浏览器本机识别评分格。模型首次使用需从 Hugging Face 下载（约数十 MB），之后可使用浏览器缓存；照片不会发送到 AI 推理服务器。识别结果必须核对，暂不自动写入正式成绩。</p>
   <div class="row" style="align-items:end">
-   <div class="field"><label>上传评分表照片</label><input id="paperPhotoFile" type="file" accept="image/*" capture="environment" onchange="previewPaperPhoto(this.files[0])"></div>
+   <div class="field"><label>上传已填写的评分表照片</label><input id="paperPhotoFile" type="file" accept="image/*" capture="environment" onchange="previewPaperPhoto(this.files[0])"></div>
    <div class="field"><label>照片操作</label><button class="btn btn-secondary" onclick="clearPaperPhoto()">清除照片</button></div>
   </div>
   <div id="paperPhotoPreview" style="margin:10px 0"></div>
-  <div class="actions"><button class="btn btn-primary" onclick="buildPaperExcelGrid()">根据当前项目建立 Excel 评分表</button><button class="btn btn-secondary" onclick="exportPaperExcel()">⬇️ 导出 Excel</button></div>
-  <div id="paperExcelGrid" style="margin-top:12px"><div class="notice">请先选择比赛项目及评审，再建立评分表。</div></div>
+  <div class="notice" style="margin-top:10px">识别范围按 A4 直式评分表估算。若照片边缘或表格位置不同，可调整以下百分比；左、右为评分栏范围，顶部、底部为选手数据行范围。</div>
+  <div class="row">
+   <div class="field"><label>评分栏左边 (%)</label><input id="paperCropLeft" type="number" min="0" max="90" value="26"></div>
+   <div class="field"><label>评分栏右边 (%)</label><input id="paperCropRight" type="number" min="10" max="100" value="92"></div>
+   <div class="field"><label>第一行顶部 (%)</label><input id="paperCropTop" type="number" min="0" max="90" value="16.5" step="0.5"></div>
+   <div class="field"><label>最后一行底部 (%)</label><input id="paperCropBottom" type="number" min="10" max="100" value="95" step="0.5"></div>
+  </div>
+  <div class="actions"><button class="btn btn-primary" id="paperOCRButton" onclick="runPaperHandwritingRecognition()">🤖 自动识别手写分数</button><button class="btn btn-secondary" onclick="exportPaperExcel()">⬇️ 导出核对 Excel</button></div>
+  <div id="paperOCRStatus" class="small" style="margin-top:10px">尚未开始识别。首次加载模型需要网络连接及等待下载。</div>
+  <div id="paperExcelGrid" style="margin-top:12px"><div class="notice">请先选择比赛项目、评审，并上传已填写的评分表照片。</div></div>
  </div>`;
 }
 let paperPhotoObjectUrl=null;
@@ -5129,18 +5137,70 @@ function previewPaperPhoto(file){
 function clearPaperPhoto(){const input=document.getElementById('paperPhotoFile');if(input)input.value='';if(paperPhotoObjectUrl){URL.revokeObjectURL(paperPhotoObjectUrl);paperPhotoObjectUrl=null;}const host=document.getElementById('paperPhotoPreview');if(host)host.innerHTML='';}
 function buildPaperExcelGrid(){
  const category=document.getElementById('paperProject')?.value||state.activePaperScoringCategory||'';
- const judgeId=document.getElementById('paperJudge')?.value||state.activePaperScoringJudge||'';
  if(!category){alert('请先选择比赛项目。');return;}
- const judge=state.judges.find(j=>String(j.id)===String(judgeId));
  const entries=getCompetitionEntries(category),criteria=criteriaForCategory(category);
  if(!entries.length||!criteria.length){alert('此项目没有参赛名单或评分标准。');return;}
- paperExcelRows=entries.map((e,i)=>({no:i+1,name:e.displayName||e.name||'',scores:criteria.map(()=> '')}));
- const host=document.getElementById('paperExcelGrid');
- host.innerHTML=`<div class="notice">项目：${esc(category)}　｜　评审：${esc(judge?.name||'未指定')}<br>请对照上方照片，逐格输入分数。输入内容只用于本次 Excel 导出，不会修改正式成绩。</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>${c[1]}%</small></th>`).join('')}</tr></thead><tbody>${paperExcelRows.map((r,i)=>`<tr><td>${r.no}</td><td>${esc(r.name)}</td>${criteria.map((c,j)=>`<td><input type="number" min="0" max="${Number(c[1])}" step="0.5" data-row="${i}" data-col="${j}" value="" style="width:76px;min-width:60px;text-align:center" aria-label="${esc(r.name)} ${esc(c[0])}"></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
- host.querySelectorAll('input[data-row]').forEach(input=>input.addEventListener('input',()=>{paperExcelRows[Number(input.dataset.row)].scores[Number(input.dataset.col)]=input.value;}));
+ paperExcelRows=entries.map((e,i)=>({no:i+1,name:e.displayName||e.name||'',scores:criteria.map(()=>''),review:criteria.map(()=>'待识别')}));
+ renderPaperOCRReview();
+}
+function renderPaperOCRReview(){
+ const category=document.getElementById('paperProject')?.value||state.activePaperScoringCategory||'';
+ const judge=state.judges.find(j=>String(j.id)===String(document.getElementById('paperJudge')?.value||state.activePaperScoringJudge||''));
+ const criteria=criteriaForCategory(category),host=document.getElementById('paperExcelGrid');
+ if(!host)return;
+ host.innerHTML=`<div class="notice">项目：${esc(category)}　｜　评审：${esc(judge?.name||'未指定')}<br>识别数字会先填入下表；所有格子均需核对后才可作为正式资料。红色或空白格代表识别结果不明确。</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>${c[1]}%</small></th>`).join('')}</tr></thead><tbody>${paperExcelRows.map((r,i)=>`<tr><td>${r.no}</td><td>${esc(r.name)}</td>${criteria.map((c,j)=>{const v=r.scores[j]??'';const max=Number(c[1]);const valid=v!==''&&Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<=max;return `<td><input type="number" min="0" max="${max}" step="0.5" data-row="${i}" data-col="${j}" value="${esc(String(v))}" style="width:68px;min-width:56px;text-align:center;border:2px solid ${valid?'#d9c4ad':'#dc2626'};background:${valid?'#fffdf9':'#fff2f2'}" aria-label="${esc(r.name)} ${esc(c[0])}"><div class="small" style="font-size:10px;color:${valid?'#8a6a45':'#b91c1c'}">${esc(r.review?.[j]||'待核对')}</div></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`;
+ host.querySelectorAll('input[data-row]').forEach(input=>input.addEventListener('input',()=>{const r=paperExcelRows[Number(input.dataset.row)],j=Number(input.dataset.col);r.scores[j]=input.value;r.review[j]='人工核对';}));
+}
+async function runPaperHandwritingRecognition(){
+ const file=document.getElementById('paperPhotoFile')?.files?.[0];
+ const category=document.getElementById('paperProject')?.value||state.activePaperScoringCategory||'';
+ const status=document.getElementById('paperOCRStatus'),button=document.getElementById('paperOCRButton');
+ if(!file){alert('请先上传已填写的评分表照片。');return;}
+ if(!category){alert('请先选择比赛项目。');return;}
+ const entries=getCompetitionEntries(category),criteria=criteriaForCategory(category);
+ if(!entries.length||!criteria.length){alert('此项目没有参赛名单或评分标准。');return;}
+ if(!window.loadPaperHandwritingModel||!window.paperHandwritingOCR){alert('本地识别组件尚未加载，请刷新页面后重试。');return;}
+ const left=Number(document.getElementById('paperCropLeft')?.value||26)/100;
+ const right=Number(document.getElementById('paperCropRight')?.value||92)/100;
+ const top=Number(document.getElementById('paperCropTop')?.value||16.5)/100;
+ const bottom=Number(document.getElementById('paperCropBottom')?.value||95)/100;
+ if(!(left>=0&&right<=1&&right>left&&top>=0&&bottom<=1&&bottom>top)){alert('识别范围设置不正确，请检查百分比。');return;}
+ button.disabled=true;button.textContent='模型准备中…';
+ try{
+  status.textContent='正在载入本地手写识别模型。首次使用会下载模型文件，请保持页面开启…';
+  const ocr=await window.loadPaperHandwritingModel((msg)=>{status.textContent=msg;});
+  const bitmap=await createImageBitmap(file),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const rows=entries.length,cols=criteria.length;
+  paperExcelRows=entries.map((e,i)=>({no:i+1,name:e.displayName||e.name||'',scores:criteria.map(()=>''),review:criteria.map(()=>'待识别')}));
+  const cellW=(right-left)/cols,cellH=(bottom-top)/rows;
+  for(let r=0;r<rows;r++){
+   for(let c=0;c<cols;c++){
+    const x=Math.round((left+c*cellW+cellW*.08)*bitmap.width);
+    const y=Math.round((top+r*cellH+cellH*.12)*bitmap.height);
+    const w=Math.max(2,Math.round(cellW*.84*bitmap.width));
+    const h=Math.max(2,Math.round(cellH*.76*bitmap.height));
+    canvas.width=Math.max(256,w*3);canvas.height=Math.max(128,h*3);
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    ctx.drawImage(bitmap,x,y,w,h,12,8,canvas.width-24,canvas.height-16);
+    status.textContent=`正在识别：第 ${r+1}/${rows} 位选手，第 ${c+1}/${cols} 项评分…`;
+    const result=await window.paperHandwritingOCR(canvas,ocr);
+    const raw=String(result||'').trim();
+    const match=raw.match(/\d+(?:\.\d+)?/);
+    const value=match?match[0]:'';
+    const max=Number(criteria[c][1]);
+    if(value!==''&&Number(value)>=0&&Number(value)<=max){paperExcelRows[r].scores[c]=value;paperExcelRows[r].review[c]='AI读取·请核对';}
+    else{paperExcelRows[r].scores[c]='';paperExcelRows[r].review[c]=raw?`无法确认：${raw}`:'未识别';}
+   }
+  }
+  bitmap.close?.();renderPaperOCRReview();
+  const found=paperExcelRows.reduce((n,r)=>n+r.scores.filter(v=>v!=='').length,0),total=rows*cols;
+  status.textContent=`识别完成：读取到 ${found}/${total} 格。请逐格核对，识别结果不会自动写入正式评分。`;
+ }catch(err){console.error('Paper handwriting OCR failed',err);status.textContent='识别失败：'+(err?.message||String(err))+'。请确认网络可连接模型资源，并使用较新的 Chrome 浏览器。';alert('手写识别失败：'+(err?.message||String(err)));}
+ finally{button.disabled=false;button.textContent='🤖 自动识别手写分数';}
 }
 function exportPaperExcel(){
- if(!paperExcelRows.length){alert('请先建立评分表并输入分数。');return;}
+ if(!paperExcelRows.length){alert('请先上传照片并执行自动识别。');return;}
  if(typeof XLSX==='undefined'){alert('Excel 组件尚未加载，请刷新页面后重试。');return;}
  const category=document.getElementById('paperProject')?.value||state.activePaperScoringCategory||'';
  const judge=state.judges.find(j=>String(j.id)===String(document.getElementById('paperJudge')?.value||state.activePaperScoringJudge||''));
@@ -5565,6 +5625,28 @@ if(INITIAL_PAGE==="scoring"){
   initCloudSync();
  }catch(e){console.error("Authentication initialization failed",e);showAuthGate("login");authMessage("无法连接 Supabase 身份验证："+(e.message||"未知错误"));}
 })();
+</script>
+
+<script type="module">
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
+env.allowLocalModels = false;
+env.useBrowserCache = true;
+let paperOCRPromise = null;
+window.loadPaperHandwritingModel = async (progress) => {
+  if (!paperOCRPromise) {
+    paperOCRPromise = pipeline('image-to-text', 'Xenova/trocr-small-handwritten', {
+      quantized: true,
+      progress_callback: (p) => {
+        if (p && p.status) progress(`模型下载／载入中：${p.status}${p.file ? ' · ' + p.file : ''}`);
+      }
+    });
+  }
+  return await paperOCRPromise;
+};
+window.paperHandwritingOCR = async (canvas, model) => {
+  const out = await model(canvas, { max_new_tokens: 16 });
+  return Array.isArray(out) ? (out[0]?.generated_text || '') : (out?.generated_text || '');
+};
 </script>
 </body>
 </html>
