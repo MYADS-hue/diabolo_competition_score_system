@@ -5081,7 +5081,11 @@ function paperScoringProjects(){
 }
 function renderPaperScoring(){
  pageTitle("纸本评分表／扫描录入");
- const projects=paperScoringProjects();
+ const groups=enabledCompetitionGroups().filter(g=>(g.items||[]).some(c=>isCompetitionCategoryEnabled(c)));
+ const activeGroup=groups.some(g=>g.name===state.activePaperScoringGroup)?state.activePaperScoringGroup:(groups[0]?.name||"");
+ state.activePaperScoringGroup=activeGroup;
+ const selectedGroup=groups.find(g=>g.name===activeGroup);
+ const projects=(selectedGroup?.items||[]).filter(c=>isCompetitionCategoryEnabled(c));
  const selected=projects.includes(state.activePaperScoringCategory)?state.activePaperScoringCategory:(projects[0]||"");
  state.activePaperScoringCategory=selected;
  const assignment=state.judgeAssignments?.find(x=>x.category===selected);
@@ -5093,7 +5097,8 @@ function renderPaperScoring(){
  document.getElementById("content").innerHTML=`
  <div class="card"><h2>📝 纸本评分表／扫描录入</h2><p class="muted">第一阶段：按已启用项目及评审安排生成 A4 横向纸本评分表。每位评审一份完整名单，每位选手／队伍一行，附唯一编号及 QR Code。扫描识别与自动导入将在后续阶段接入；目前不会自动修改正式评分。</p>
  <div class="row">
-  <div class="field"><label>比赛项目</label><select id="paperProject" onchange="state.activePaperScoringCategory=this.value;state.activePaperScoringJudge='';save();renderPaperScoring()">${projects.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")||'<option value="">没有已启用的项目</option>'}</select></div>
+  <div class="field"><label>比赛类别</label><select id="paperGroup" onchange="state.activePaperScoringGroup=this.value;state.activePaperScoringCategory='';state.activePaperScoringJudge='';save();renderPaperScoring()">${groups.map(g=>`<option value="${esc(g.name)}" ${g.name===activeGroup?"selected":""}>${esc(g.name)}</option>`).join("")||'<option value="">没有已启用的比赛类别</option>'}</select></div>
+  <div class="field"><label>指定比赛项目</label><select id="paperProject" onchange="state.activePaperScoringCategory=this.value;state.activePaperScoringJudge='';save();renderPaperScoring()">${projects.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")||'<option value="">此类别没有已启用的项目</option>'}</select></div>
   <div class="field"><label>指定评审</label><select id="paperJudge" onchange="state.activePaperScoringJudge=this.value;save();renderPaperScoring()">${assigned.map(j=>`<option value="${esc(j.id)}" ${j.id===selectedJudge?"selected":""}>${esc(j.name)}</option>`).join("")||'<option value="">此项目尚未安排评审</option>'}</select></div>
  </div>
  <div class="notice" style="margin-top:12px">参赛单位：${entries.length}　·　评分标准：${criteria.length} 项　·　纸张：A4 横向</div>
