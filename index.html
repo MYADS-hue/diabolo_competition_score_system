@@ -5079,6 +5079,21 @@ function certificateRowsForProject(category){
 function paperScoringProjects(){
  return enabledCompetitionGroups().flatMap(g=>(g.items||[]).filter(c=>isCompetitionCategoryEnabled(c)));
 }
+let paperScanFiles=[];
+let paperScanObjectUrls=[];
+function clearPaperScanPreview(){
+ paperScanObjectUrls.forEach(url=>URL.revokeObjectURL(url));
+ paperScanObjectUrls=[];paperScanFiles=[];
+ const input=document.getElementById("paperScanCamera");if(input)input.value="";
+ const preview=document.getElementById("paperScanPreview");if(preview)preview.innerHTML="<p class=\"muted\">尚未拍摄评分表。</p>";
+}
+function handlePaperScanCapture(input){
+ paperScanObjectUrls.forEach(url=>URL.revokeObjectURL(url));paperScanObjectUrls=[];
+ paperScanFiles=Array.from(input.files||[]).filter(file=>/^image\/(jpeg|png|webp)$/i.test(file.type));
+ const preview=document.getElementById("paperScanPreview");if(!preview)return;
+ if(!paperScanFiles.length){preview.innerHTML="<p class=\"muted\">没有取得图片。请使用 JPG、PNG 或 WEBP 格式。</p>";return;}
+ preview.innerHTML=paperScanFiles.map((file,index)=>{const url=URL.createObjectURL(file);paperScanObjectUrls.push(url);return `<div style=\"display:flex;align-items:center;gap:12px;padding:10px;border:1px solid var(--border,#ddd);border-radius:10px;margin:8px 0\"><img src=\"${url}\" alt=\"评分表照片 ${index+1}\" style=\"width:104px;height:136px;object-fit:cover;border-radius:6px\"><div><strong>照片 ${index+1}</strong><div class=\"muted\">${esc(file.name||"手机拍摄照片")} · ${(file.size/1024/1024).toFixed(2)} MB</div><div class=\"muted\">已载入预览，尚未进行识别或上传。</div></div></div>`;}).join("")+`<p class=\"muted\">共 ${paperScanFiles.length} 张照片。下一阶段接入本地识别模型后，可在这里开始识别。</p>`;
+}
 function renderPaperScoring(){
  pageTitle("纸本评分表／扫描录入");
  const groups=enabledCompetitionGroups().filter(g=>(g.items||[]).some(c=>isCompetitionCategoryEnabled(c)));
@@ -5101,10 +5116,10 @@ function renderPaperScoring(){
   <div class="field"><label>指定比赛项目</label><select id="paperProject" onchange="state.activePaperScoringCategory=this.value;state.activePaperScoringJudge='';save();renderPaperScoring()">${projects.map(c=>`<option value="${esc(c)}" ${c===selected?"selected":""}>${esc(c)}</option>`).join("")||'<option value="">此类别没有已启用的项目</option>'}</select></div>
   <div class="field"><label>指定评审</label><select id="paperJudge" onchange="state.activePaperScoringJudge=this.value;save();renderPaperScoring()">${assigned.map(j=>`<option value="${esc(j.id)}" ${j.id===selectedJudge?"selected":""}>${esc(j.name)}</option>`).join("")||'<option value="">此项目尚未安排评审</option>'}</select></div>
  </div>
- <div class="notice" style="margin-top:12px">参赛单位：${entries.length}　·　评分标准：${criteria.length} 项　·　纸张：A4 横向</div>
+ <div class="notice" style="margin-top:12px">参赛单位：${entries.length}　·　评分标准：${criteria.length} 项　·　纸张：A4 直式</div>
  <div class="actions"><button class="btn btn-primary" onclick="printPaperScoringSheets(false)">🖨️ 打印当前评审评分表</button><button class="btn btn-secondary" onclick="printPaperScoringSheets(true)">🖨️ 打印本项目全部评审评分表</button><button class="btn btn-secondary" onclick="printAllPaperScoringSheets()">🖨️ 一键打印所有项目评分表</button></div>
  </div>
- <div class="card"><h3>📷 第二阶段：扫描识别（待接入）</h3><p class="muted">后续可上传手机拍摄的 JPG、PNG 或 PDF。系统将读取表格编号、评审及手写分数，显示原图与识别结果供人工核对，再确认导入。</p><div class="field"><label>扫描文件上传入口（第二阶段启用）</label><input type="file" accept="image/*,.pdf" disabled><small class="muted">当前版本先建立固定纸本格式及编号，避免未完成识别验证就将错误分数写入正式成绩。</small></div></div>
+ <div class="card"><h3>📷 手机拍照录入｜第一步</h3><p class="muted">使用手机后置摄像头拍摄已填写的纸本评分表。拍摄后先显示照片预览；目前只在本页面暂存照片，不会上传 Supabase，也不会更改正式成绩。</p><div class="field"><label for="paperScanCamera">拍摄纸本评分表</label><input id="paperScanCamera" type="file" accept="image/*" capture="environment" onchange="handlePaperScanCapture(this)" style="width:100%;padding:12px;border:1px dashed var(--border,#aaa);border-radius:10px"><small class="muted">手机会优先调用后置摄像头；如浏览器不支持，也可从相册选择照片。建议一次拍摄一张，确保整张 A4 评分表完整入镜。</small></div><div id="paperScanPreview" style="margin-top:12px"><p class="muted">尚未拍摄评分表。</p></div><div class="actions"><button class="btn btn-secondary" type="button" onclick="clearPaperScanPreview()">清除照片</button></div><div class="notice" style="margin-top:10px">下一步：图片校正及本地手写数字识别。识别完成前不会开放导入成绩。</div></div>
  <div class="card"><h3>纸本评分表预览</h3><div class="muted">${selected?esc(selected):"尚未选择项目"}　／　${esc(state.judges.find(j=>j.id===selectedJudge)?.name||"尚未安排评审")}</div><div class="table-wrap"><table><thead><tr><th>No.</th><th>选手／队伍</th>${criteria.map(c=>`<th>${esc(c[0])}<br><small>${c[1]}%</small></th>`).join("")}</tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td>${esc(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td>________</td>').join("")}</tr>`).join("")||`<tr><td colspan="${criteria.length+2}" class="empty">暂无参赛名单</td></tr>`}</tbody></table></div></div>`;
 }
 function printPaperScoringSheets(allJudges){
