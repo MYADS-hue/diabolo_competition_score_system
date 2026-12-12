@@ -5123,7 +5123,7 @@ function printPaperScoringSheets(allJudges){
   return `<section class="sheet"><header><div><h1>${safe(eventName)}</h1><h2>纸本评分表｜${safe(category)}</h2><p class="judge-name">评审：<b>${safe(judge.name)}</b></p><p class="sheet-id-line">评分表编号：${safe(sheetId)}</p></div><div class="sheet-code"><strong>评分表编号</strong><br>${safe(sheetId)}</div></header><table><thead><tr><th class="no">No.</th><th class="name">选手／队伍</th>${criteria.map(c=>`<th>${safe(c[0])}<br><small>满分 ${c[1]}</small></th>`).join("")}<th class="total">总分</th></tr></thead><tbody>${entries.map((e,i)=>`<tr><td>${i+1}</td><td class="entryname">${safe(e.displayName||e.name||"")}</td>${criteria.map(()=>'<td class="writecell"></td>').join("")}<td class="writecell"></td></tr>`).join("")}</tbody></table><footer><span>请使用清晰数字填写；如需更改，请划线后在旁边重写。</span><span>评审签名：________________　日期：____________</span></footer></section>`;
  }).join("");
  const w=window.open("about:blank","_blank");if(!w){alert("打印窗口被浏览器拦截。请允许此网站弹出窗口后，再点击打印。");return;}
- w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>纸本评分表</title><style>@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{font-family:Arial,'Microsoft YaHei',sans-serif;color:#111;margin:0}.sheet{page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto}header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #333;padding-bottom:7px;margin-bottom:10px}h1{font-size:19px;margin:0 0 4px}h2{font-size:16px;margin:0 0 5px}p{font-size:11px;margin:0}.judge-name{font-size:13px;font-weight:600;margin:6px 0 3px}.judge-name b{font-size:15px;letter-spacing:.5px}.sheet-id-line{font-size:10px;color:#444}.sheet-code{text-align:right;font-size:10px;line-height:1.7;border:1px solid #777;padding:7px 10px;min-width:125px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #333;text-align:center;padding:5px 4px;font-size:11px}th{background:#e9edf1;height:42px}.no{width:38px}.name{width:210px}.total{width:70px}.entryname{font-weight:600}.writecell{height:49px}small{font-size:9px}footer{display:flex;justify-content:space-between;font-size:10px;margin-top:12px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>${pages}<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
+ w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>纸本评分表</title><style>@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,'Microsoft YaHei',sans-serif;color:#111;margin:0}.sheet{page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto}header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px}h1{font-size:17px;margin:0 0 3px}h2{font-size:14px;margin:0 0 4px}p{font-size:10px;margin:0}.judge-name{font-size:12px;font-weight:600;margin:5px 0 2px}.judge-name b{font-size:14px;letter-spacing:.3px}.sheet-id-line{font-size:9px;color:#444}.sheet-code{text-align:right;font-size:9px;line-height:1.5;border:1px solid #777;padding:5px 7px;min-width:105px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #333;text-align:center;padding:4px 2px;font-size:9px;overflow-wrap:anywhere}th{background:#e9edf1;height:38px}.no{width:27px}.name{width:125px}.total{width:48px}.entryname{font-weight:600}.writecell{height:43px}small{font-size:8px}footer{display:flex;justify-content:space-between;font-size:9px;margin-top:9px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>${pages}<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
  w.document.close();
 }
 
@@ -5150,15 +5150,15 @@ function printAllPaperScoringSheets(){
  const w=window.open("","_blank");
  if(!w){alert("浏览器阻止了打印窗口，请允许此网站开启弹出窗口后重试。");return;}
  w.document.write(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>所有项目纸本评分表</title><style>
- @page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{font-family:Arial,'Microsoft YaHei',sans-serif;color:#111;margin:0}
+ @page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,'Microsoft YaHei',sans-serif;color:#111;margin:0}
  .sheet{page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto}
- header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #333;padding-bottom:7px;margin-bottom:10px}
- h1{font-size:19px;margin:0 0 4px}h2{font-size:16px;margin:0 0 5px}
- p{font-size:11px;margin:0}.judge-name{font-size:13px;font-weight:600;margin:6px 0 3px}.judge-name b{font-size:15px;letter-spacing:.5px}
- .sheet-id-line{font-size:10px;color:#444}.sheet-code{text-align:right;font-size:10px;line-height:1.7;border:1px solid #777;padding:7px 10px;min-width:125px}
- table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #333;text-align:center;padding:5px 4px;font-size:11px}
- th{background:#e9edf1;height:42px}.no{width:38px}.name{width:210px}.total{width:70px}.entryname{font-weight:600}.writecell{height:49px}
- small{font-size:9px}footer{display:flex;justify-content:space-between;font-size:10px;margin-top:12px}
+ header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #333;padding-bottom:6px;margin-bottom:8px}
+ h1{font-size:17px;margin:0 0 3px}h2{font-size:14px;margin:0 0 4px}
+ p{font-size:10px;margin:0}.judge-name{font-size:12px;font-weight:600;margin:5px 0 2px}.judge-name b{font-size:14px;letter-spacing:.3px}
+ .sheet-id-line{font-size:9px;color:#444}.sheet-code{text-align:right;font-size:9px;line-height:1.5;border:1px solid #777;padding:5px 7px;min-width:105px}
+ table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #333;text-align:center;padding:4px 2px;font-size:9px;overflow-wrap:anywhere}
+ th{background:#e9edf1;height:38px}.no{width:27px}.name{width:125px}.total{width:48px}.entryname{font-weight:600}.writecell{height:43px}
+ small{font-size:8px}footer{display:flex;justify-content:space-between;font-size:9px;margin-top:9px}
  @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
  </style></head><body>${pages.join("")}<script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`);
  w.document.close();
