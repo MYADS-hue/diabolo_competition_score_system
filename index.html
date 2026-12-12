@@ -4322,20 +4322,21 @@ function selectJudgeForDirectProject(judgeId){
 function renderScoringTableCard(category,judgeId,judge){
  criteria=criteriaForCategory(category);
  const participants=getCompetitionEntries(category);
+ const individualEntry=!isDoubleCompetition(category)&&!isTeamCompetition(category);
  const maxes=criteria.map(x=>Number(x[1]));
  return `
   <div class="table-wrap scoring-table-wrap">
    <table class="scoring-table">
     <thead>
      <tr>
-      <th>队伍</th>
-      <th>选手</th>
+      <th>${individualEntry?"选手名字/队伍":"队伍"}</th>
+      ${individualEntry?"":`<th>选手</th>`}
       ${criteria.map(([name,score])=>`<th>${esc(name)}<br><small>${Number(score)}</small></th>`).join("")}
       <th>总分</th><th>弃赛</th>
      </tr>
     </thead>
     <tbody>
-     ${participants.length ? participants.map(p=>renderScoreRow(p,judgeId,category)).join("") : `<tr><td colspan="${criteria.length+4}" class="empty">这个比赛项目目前没有参赛选手</td></tr>`}
+     ${participants.length ? participants.map(p=>renderScoreRow(p,judgeId,category)).join("") : `<tr><td colspan="${criteria.length+(individualEntry?3:4)}" class="empty">这个比赛项目目前没有参赛选手</td></tr>`}
     </tbody>
    </table>
   </div>
@@ -4368,9 +4369,11 @@ function renderScoreRow(p,judgeId,category){
   return Number(value)===0 ? "" : value;
  });
  const total=values.reduce((a,v)=>a+(parseFloat(v)||0),0);
+ const individualEntry=!isDoubleCompetition(category)&&!isTeamCompetition(category);
+ const playerName=String(p.displayName||p.name||"");
  return `<tr class="${withdrawn ? "withdrawn-score-row" : ""}">
-  <td class="score-team-name">${esc(scoringTeamLabel(p,category))}</td>
-  <td class="score-player-name">${esc(p.displayName||p.name||"")}</td>
+  <td class="score-team-name">${esc(individualEntry?playerName:scoringTeamLabel(p,category))}</td>
+  ${individualEntry?"":`<td class="score-player-name">${esc(playerName)}</td>`}
   ${maxes.map((max,i)=>{
    const shown=values[i]===""||values[i]===null||values[i]===undefined?"":values[i];
    return `<td class="score-input-cell"><input class="score-cell" ${withdrawn?"disabled":""} type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-max="${max}" data-jpid="${esc(judgeId)}-${esc(p.id)}" data-judge="${esc(judgeId)}" data-pid="${esc(pid)}" data-index="${i}" value="${esc(String(shown))}" oninput="handleScoreInput(this)" onkeydown="handleScoreKeydown(event,this)" onchange="handleScoreChange(this)"></td>`;
