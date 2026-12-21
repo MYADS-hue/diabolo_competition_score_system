@@ -4907,7 +4907,7 @@ function finalResultsProjectSheet(category){
   <div class="card final-performance-analysis" style="margin-top:20px">
    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
     <div><h2 style="margin-bottom:5px">📈 选手表现分析</h2><div class="muted">根据本项目实际评分及失误扣分记录分析，不改变最终成绩及排名。</div></div>
-    <div class="field" style="max-width:360px;min-width:220px"><label>选择选手</label><select id="finalPerformanceSelect" onchange="renderFinalPerformanceAnalysis('${category.replace(chr(92),chr(92)*2).replace(chr(39),chr(92)+chr(39))}',this.value)">${people.map(p=>{const id=p.entryId||p.id;const label=individualEntry?(p.displayName||p.name||id):(p.displayName||p.teamEntryName||p.team||p.name||id);return `<option value="${esc(id)}">${esc(label)}</option>`}).join('')}</select></div>
+    <div class="field" style="max-width:360px;min-width:220px"><label>选择选手</label><select id="finalPerformanceSelect" onchange="renderFinalPerformanceAnalysis('${String(category).replace(/\\/g,"\\\\").replace(/'/g,"\\'")}',this.value)">${people.map(p=>{const id=p.entryId||p.id;const label=individualEntry?(p.displayName||p.name||id):(p.displayName||p.teamEntryName||p.team||p.name||id);return `<option value="${esc(id)}">${esc(label)}</option>`}).join('')}</select></div>
    </div><div id="finalPerformanceAnalysisBody" style="margin-top:16px"></div>
   </div>
  </section>`;
