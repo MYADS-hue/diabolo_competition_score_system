@@ -1127,6 +1127,11 @@ html,body,button,input,select,textarea,table{
  }
 }
 
+
+/* 最终成绩：选手表现分析模块响应式布局 */
+.final-performance-analysis .stat{padding:14px}
+.final-performance-analysis .stat .label{font-size:12px}
+@media(max-width:760px){.final-performance-analysis>div[style*="grid-template-columns:repeat(4"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}.final-performance-analysis>div[style*="grid-template-columns:minmax(260px"]{grid-template-columns:1fr!important}.final-performance-analysis .card{padding:14px}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -4899,7 +4904,43 @@ function finalResultsProjectSheet(category){
     </tr>
    </thead><tbody>${rowHtml||`<tr><td colspan="${emptyCols}" class="empty">这个项目目前没有参赛队伍</td></tr>`}</tbody>
   </table></div>
+  <div class="card final-performance-analysis" style="margin-top:20px">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div><h2 style="margin-bottom:5px">📈 选手表现分析</h2><div class="muted">根据本项目实际评分及失误扣分记录分析，不改变最终成绩及排名。</div></div>
+    <div class="field" style="max-width:360px;min-width:220px"><label>选择选手</label><select id="finalPerformanceSelect" onchange="renderFinalPerformanceAnalysis('${category.replace(chr(92),chr(92)*2).replace(chr(39),chr(92)+chr(39))}',this.value)">${people.map(p=>{const id=p.entryId||p.id;const label=individualEntry?(p.displayName||p.name||id):(p.displayName||p.teamEntryName||p.team||p.name||id);return `<option value="${esc(id)}">${esc(label)}</option>`}).join('')}</select></div>
+   </div><div id="finalPerformanceAnalysisBody" style="margin-top:16px"></div>
+  </div>
  </section>`;
+}
+function renderFinalPerformanceAnalysis(category,pid){
+ const host=document.getElementById("finalPerformanceAnalysisBody");if(!host)return;
+ const entries=getCompetitionEntries(category);const entry=entries.find(p=>(p.entryId||p.id)===pid)||entries[0];
+ if(!entry){host.innerHTML='<div class="empty">暂无选手资料</div>';return;}
+ const id=entry.entryId||entry.id, defs=criteriaForCategory(category);
+ const assignment=state.judgeAssignments?.find(x=>x.category===category);
+ const judgeIds=assignment?.judges?.length?assignment.judges:Array.from({length:Number(state.competition?.judges||3)},(_,i)=>i+1);
+ const judgeNames=judgeIds.map((j,i)=>state.judges?.find(x=>x.id===j)?.name||`评审${i+1}`);
+ const scores=judgeIds.map(j=>scoreFor(j,id));
+ const raw=scores.map(sc=>sc?rawTotal(sc):null), deduction=deductionsFor(id,category);
+ const finals=raw.map(v=>v===null?null:v-deduction), valid=finals.filter(v=>v!==null), rawValid=raw.filter(v=>v!==null);
+ const average=valid.length?valid.reduce((a,b)=>a+b,0)/valid.length:null, rawAverage=rawValid.length?rawValid.reduce((a,b)=>a+b,0)/rawValid.length:null;
+ const ranked=entries.map(p=>{const pid2=p.entryId||p.id,fs=judgeIds.map(j=>finalScore(j,pid2,category)),validFs=fs.filter(v=>v!==null),rs=judgeIds.map(j=>{const own=finalScore(j,pid2,category);if(own===null)return null;const list=entries.map(q=>{const qid=q.entryId||q.id;return finalScore(j,qid,category)}).filter(v=>v!==null).sort((a,b)=>b-a);return list.findIndex(v=>Math.abs(v-own)<0.000001)+1;});return {p,id:pid2,avg:validFs.length?validFs.reduce((a,b)=>a+b,0)/validFs.length:null,seatSum:rs.every(v=>v!==null)?rs.reduce((a,b)=>a+b,0):null,firsts:rs.filter(v=>v===1).length};}).filter(x=>x.avg!==null&&x.seatSum!==null).sort((a,b)=>a.seatSum-b.seatSum||b.avg-a.avg||b.firsts-a.firsts);
+ const pos=ranked.findIndex(x=>x.id===id), rank=pos<0?null:pos+1, above=pos>0?ranked[pos-1]:null, below=pos>=0&&pos<ranked.length-1?ranked[pos+1]:null;
+ const vals=defs.map(([name,max],i)=>{const a=scores.map(sc=>sc?(Array.isArray(sc.values)?Number(sc.values[i]||0):Number(sc[name]||0)):null).filter(v=>v!==null&&!Number.isNaN(v));return {name,max:Number(max)||0,a,mean:a.length?a.reduce((x,y)=>x+y,0)/a.length:0};});
+ const f=(v,d=2)=>v===null||v===undefined?'—':Number(v).toFixed(d), n=vals.length,cx=150,cy=130,rad=82;
+ const xy=(i,k)=>{const a=-Math.PI/2+2*Math.PI*i/Math.max(n,1),rr=rad*k;return `${cx+rr*Math.cos(a)},${cy+rr*Math.sin(a)}`};
+ const rings=[.25,.5,.75,1].map(k=>`<polygon points="${vals.map((_,i)=>xy(i,k)).join(' ')}" fill="none" stroke="#d8dfe5"/>`).join('');
+ const axes=vals.map((v,i)=>`<line x1="${cx}" y1="${cy}" x2="${xy(i,1).split(',')[0]}" y2="${xy(i,1).split(',')[1]}" stroke="#d8dfe5"/>`).join('');
+ const dataPoly=vals.map((v,i)=>xy(i,v.max?Math.max(0,Math.min(1,v.mean/v.max)):0)).join(' ');
+ const labels=vals.map((v,i)=>{const a=-Math.PI/2+2*Math.PI*i/Math.max(n,1);return `<text x="${cx+(rad+20)*Math.cos(a)}" y="${cy+(rad+20)*Math.sin(a)}" text-anchor="middle" dominant-baseline="middle" font-size="10" fill="#5b6570">${esc(v.name)}</text>`}).join('');
+ const bars=vals.map(v=>`<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:13px"><b>${esc(v.name)}</b><span>${f(v.mean,1)} / ${f(v.max,1)}</span></div><div style="height:9px;background:#edf1f4;border-radius:9px;overflow:hidden;margin-top:5px"><div style="height:100%;width:${v.max?Math.max(0,Math.min(100,v.mean/v.max*100)):0}%;background:#477b9e"></div></div></div>`).join('');
+ const criterionRows=vals.map((v,i)=>`<tr><td>${esc(v.name)}</td>${scores.map(sc=>`<td>${sc?(Array.isArray(sc.values)?f(sc.values[i]||0,1):f(sc[v.name]||0,1)):'—'}</td>`).join('')}<td><b>${f(v.mean,1)} / ${f(v.max,1)}</b></td></tr>`).join('');
+ host.innerHTML=`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+ <div class="stat"><div class="label">平均最终分</div><div class="num" style="font-size:25px">${f(average)}</div></div><div class="stat"><div class="label">项目排名</div><div class="num" style="font-size:25px">${rank===null?'—':`${rank} / ${ranked.length}`}</div></div><div class="stat"><div class="label">失误扣分</div><div class="num" style="font-size:25px;color:#b42318">-${f(deduction)}</div></div><div class="stat"><div class="label">原始平均分</div><div class="num" style="font-size:25px">${f(rawAverage)}</div></div></div>
+ <div style="display:grid;grid-template-columns:minmax(260px,.9fr) minmax(300px,1.1fr);gap:16px;margin-top:16px"><div class="card" style="margin:0"><h3>五项表现雷达图</h3>${n?`<svg viewBox="0 0 300 260" style="width:100%;max-width:380px;display:block;margin:auto">${rings}${axes}<polygon points="${dataPoly}" fill="rgba(59,117,153,.22)" stroke="#3b7599" stroke-width="2"/>${labels}</svg>`:'<div class="empty">尚未设置评分项目</div>'}</div><div class="card" style="margin:0"><h3>各评分项目表现</h3>${bars}</div></div>
+ <div class="card" style="margin-top:16px"><h3>评审评分比较</h3><div style="overflow-x:auto"><table><thead><tr><th>评审</th><th>原始总分</th><th>扣分后最终分</th></tr></thead><tbody>${judgeNames.map((name,i)=>`<tr><td>${esc(name)}</td><td>${f(raw[i],1)}</td><td>${f(finals[i],1)}</td></tr>`).join('')}</tbody></table></div><div class="small">失误扣分由计算员统一扣除，因此每位评审的最终分均按同一扣分额计算。</div></div>
+ <div class="card" style="margin-top:16px"><h3>五项评分明细</h3><div style="overflow-x:auto"><table><thead><tr><th>评分项目</th>${judgeNames.map(x=>`<th>${esc(x)}</th>`).join('')}<th>平均得分 / 满分</th></tr></thead><tbody>${criterionRows}</tbody></table></div></div>
+ <div class="card" style="margin-top:16px"><h3>名次差距</h3><div class="row"><div class="field"><label>上一名</label><div>${above?`${esc(above.p.displayName||above.p.name||above.p.teamEntryName||above.id)}（高 ${f(above.avg-average)} 分）`:'目前排名第一或无上一名'}</div></div><div class="field"><label>下一名</label><div>${below?`${esc(below.p.displayName||below.p.name||below.p.teamEntryName||below.id)}（领先 ${f(average-below.avg)} 分）`:'目前排名最后或无下一名'}</div></div></div></div>`;
 }
 function sortFinalResultRows(select){
  const section=select.closest(".final-result-sheet");
@@ -5283,6 +5324,7 @@ function renderResults(){
   <div class="card final-result-controls"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2>🏆 最终成绩</h2><div class="muted">汇总各位评审评分、各评审排名及该项目失误扣分；本页面只供查看与打印。</div></div><div class="actions" style="margin:0"><button class="btn btn-secondary" onclick="saveFinalResultsPDF()">📄 保存 PDF / 打印</button><button class="btn btn-primary" onclick="exportFinalResultsExcel()">📊 保存 Excel</button></div></div></div>
   <div class="card final-result-filters-card" style="margin-top:18px"><h2>选择比赛项目</h2><div class="final-result-filters">${filters}</div></div>
   <div class="final-result-content">${sheet}</div>`;
+ if(activeGroup&&activeCategory){const first=getCompetitionEntries(activeCategory)[0];if(first)renderFinalPerformanceAnalysis(activeCategory,first.entryId||first.id);}
 }
 
 function saveFinalResultsPDF(){
